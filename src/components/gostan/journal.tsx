@@ -1,6 +1,16 @@
 'use client'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger
+} from '@/components/ui/dialog'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Workspace } from './shell'
 import { Glyph } from './brand'
 import { clean, clearJournal, ladderName, stepNames, useJournal, type SessionRecord } from '@/lib/gostan/device'
@@ -43,7 +53,7 @@ function CardLabel({ icon, children }: { icon: string; children: React.ReactNode
   return (
     <span className="ll-card-label">
       <Glyph name={icon} size={17} />
-      {children}
+      <span>{children}</span>
       <Glyph name="arrow-up-right" size={15} />
     </span>
   )
@@ -75,7 +85,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
   return (
     <>
       <h1>Practice Overview</h1>
-      <div className="ll-overview-top">
+      <div className="ll-overview">
         <Link href={nextDrill} className="ll-card ll-practice-tile">
           <CardLabel icon="map-trifold">Current Practice</CardLabel>
           <h2>{latest ? ladderName(latest.trigger) : 'Your First Practice'}</h2>
@@ -95,8 +105,6 @@ function Overview({ records }: { records: SessionRecord[] }) {
           <Chart records={records} mini />
           <p className="ll-caption">{latest ? 'Kerb touches across your latest attempts' : 'No sessions yet'}</p>
         </Link>
-      </div>
-      <div className="ll-overview-bottom">
         <Link href="/practice#pair" className="ll-card">
           <CardLabel icon="device-mobile">Controller</CardLabel>
           <h2>Phone Steering</h2>
@@ -196,7 +204,7 @@ function Analytics({ records }: { records: SessionRecord[] }) {
 }
 function History({ records }: { records: SessionRecord[] }) {
   const [filter, setFilter] = useState('all')
-  const dialog = useRef<HTMLDialogElement>(null)
+  const emptyHeading = useRef<HTMLHeadingElement>(null)
   const list = records.filter((r) => filter === 'all' || (filter === 'clean' ? clean(r) : !clean(r)))
   return (
     <>
@@ -205,14 +213,21 @@ function History({ records }: { records: SessionRecord[] }) {
         <span>
           {records.length} {records.length === 1 ? 'session' : 'sessions'}
         </span>
-        <label className="ll-filter">
-          Show{' '}
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">All runs</option>
-            <option value="clean">Clean parks</option>
-            <option value="retry">Practice retries</option>
-          </select>
-        </label>
+        <div className="ll-filter">
+          <label htmlFor="history-filter">Show</label>
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger id="history-filter">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="ll-product ll-history-picker" position="popper">
+              <SelectGroup>
+                <SelectItem value="all">All runs</SelectItem>
+                <SelectItem value="clean">Clean parks</SelectItem>
+                <SelectItem value="retry">Practice retries</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       {list.length ? (
         <ol className="ll-session-list">
@@ -233,7 +248,9 @@ function History({ records }: { records: SessionRecord[] }) {
       ) : (
         <section className="ll-card ll-history-empty">
           <Glyph name="clock-counter-clockwise" size={32} />
-          <h2>{records.length ? 'No Matching Runs' : 'No Sessions Yet'}</h2>
+          <h2 ref={records.length ? undefined : emptyHeading} tabIndex={-1}>
+            {records.length ? 'No Matching Runs' : 'No Sessions Yet'}
+          </h2>
           <p>
             {records.length
               ? 'Choose another filter to see your attempts.'
@@ -244,30 +261,43 @@ function History({ records }: { records: SessionRecord[] }) {
           </Link>
         </section>
       )}
-      <div className="ll-history-foot">
-        <p>Each entry records the street condition and kerb touches on this device.</p>
-        {records.length > 0 && (
-          <button className="ll-text-button" onClick={() => dialog.current?.showModal()}>
-            Clear history
-          </button>
-        )}
-      </div>
-      <dialog ref={dialog} aria-labelledby="clear-history-title" className="ll-dialog">
-        <h2 id="clear-history-title">Clear This Device’s History?</h2>
-        <p>This removes your recorded attempts from this browser.</p>
-        <button className="ll-soft" autoFocus onClick={() => dialog.current?.close()}>
-          Keep history
-        </button>{' '}
-        <button
-          className="ll-action"
-          onClick={() => {
-            clearJournal()
-            dialog.current?.close()
+      <Dialog>
+        <div className="ll-history-foot">
+          <p>Each entry records the street condition and kerb touches on this device.</p>
+          {records.length > 0 && (
+            <DialogTrigger asChild>
+              <Button variant="ghost" className="ll-text-button">
+                Clear history
+              </Button>
+            </DialogTrigger>
+          )}
+        </div>
+        <DialogContent
+          className="ll-product ll-history-dialog"
+          showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            if (emptyHeading.current) {
+              event.preventDefault()
+              emptyHeading.current.focus()
+            }
           }}
         >
-          Clear attempts
-        </button>
-      </dialog>
+          <DialogTitle>Clear This Device’s History?</DialogTitle>
+          <DialogDescription>This removes your recorded attempts from this browser.</DialogDescription>
+          <div className="ll-history-dialog-actions">
+            <DialogClose asChild>
+              <Button variant="secondary" className="ll-soft">
+                Keep history
+              </Button>
+            </DialogClose>
+            <DialogClose asChild>
+              <Button className="ll-action" onClick={clearJournal}>
+                Clear attempts
+              </Button>
+            </DialogClose>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
@@ -275,13 +305,15 @@ export function Journal({ screen }: { screen: Screen }) {
   const records = useJournal()
   return (
     <Workspace title={titles[screen]}>
-      {screen === 'overview' ? (
-        <Overview records={records} />
-      ) : screen === 'analytics' ? (
-        <Analytics records={records} />
-      ) : (
-        <History records={records} />
-      )}
+      <div className="ll-journal">
+        {screen === 'overview' ? (
+          <Overview records={records} />
+        ) : screen === 'analytics' ? (
+          <Analytics records={records} />
+        ) : (
+          <History records={records} />
+        )}
+      </div>
     </Workspace>
   )
 }
