@@ -1,6 +1,18 @@
-import { advance, condition, start, tick, walkersAt, type Mix, type Trigger, type State } from '@/lib/street/simulation'
+import {
+  advance,
+  condition,
+  start,
+  tick,
+  walkerPoses,
+  walkersAt,
+  type Mix,
+  type Trigger,
+  type State,
+  type WalkerPose
+} from '@/lib/street/simulation'
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
+import { rampDrive } from '@/lib/street/drive-ramp'
 import { planView } from './plan-view'
 export type Perspective = 'Training' | 'Follow' | "Driver's Seat"
 export const perspectives: Perspective[] = ['Training', 'Follow', "Driver's Seat"]
@@ -28,7 +40,7 @@ export async function runStreet(
         state: State,
         perspective: Perspective,
         look?: number,
-        people?: { x: number; z: number }[],
+        people?: (WalkerPose | null)[],
         speed?: number
       ) => boolean | void
       theme: (dark: boolean) => void
@@ -65,7 +77,10 @@ export async function runStreet(
     settleUntil = 0
   let lastSpeed = 0,
     drawnSpeed = 0,
-    settling = false
+    settling = false,
+    // The drive that moves the car ramps toward the driver's input, so speed builds up and
+    // braking takes distance. Reference parks and replays call advance() directly, unramped.
+    applied = 0
   function speed(value: number) {
     if (lastSpeed !== value) {
       lastSpeed = value
@@ -84,14 +99,17 @@ export async function runStreet(
     look = turned ? look + (aim - look) * Math.min(1, elapsed * 9) : aim
     while (accumulator >= tick && !paused) {
       accumulator -= tick
-      const next = advance(state, input.drive, input.steer, setting, input.hint)
-      speed(Math.sign(input.drive) * Math.round((Math.hypot(next.x - state.x, next.z - state.z) / tick) * 3.6))
+      const ramped = rampDrive(applied, input.drive)
+      const next = advance(state, ramped, input.steer, setting, input.hint)
+      // A contact keeps the old pose: the collision stops the car.
+      const blocked = ramped !== 0 && next.x === state.x && next.z === state.z
+      speed(Math.sign(ramped) * Math.round((Math.hypot(next.x - state.x, next.z - state.z) / tick) * 3.6))
       if (!hasStarted && (next.x !== state.x || next.z !== state.z)) {
         hasStarted = true
         cb.started()
       }
       if (hasStarted) {
-        record(track, next, ++frame, input.drive, input.steer)
+        record(track, next, ++frame, ramped, input.steer)
       }
       if (!state.cueFired && next.cueFired) cb.status('Turn in now.')
       if (next.contact && next.contact !== state.contact) {
@@ -121,9 +139,13 @@ export async function runStreet(
         cb.finish(track)
       }
       state = next
+      applied = blocked ? 0 : ramped
     }
     const people = setting.walkers.length ? walkersAt(setting.walkers, state.clock, course, vehicle) : []
-    if (people.length !== crowd) {
+    // Drawn people walk on past the road and off the map; redraw while any is shown and when the crowd changes.
+    const shown = setting.walkers.length ? walkerPoses(setting.walkers, state.clock, course, vehicle) : []
+    const crowdChanged = people.length !== crowd
+    if (crowdChanged) {
       if (people.length > crowd) cb.status('Someone is crossing behind the car. Wait before you reverse.')
       else if (!people.length) cb.status('The road behind is clear.')
       crowd = people.length
@@ -138,14 +160,16 @@ export async function runStreet(
       turned ||
       // The seated view draws the cockpit wheel, which turns even while the car stands still.
       (camera === "Driver's Seat" && state.steering !== before.steering) ||
-      people.length > 0 ||
+      crowdChanged ||
+      shown.some(Boolean) ||
       state.waitingX !== before.waitingX ||
       (camera !== 'Training' && now < settleUntil) ||
       // Keep drawing while the body settles after a speed change (visual only).
       settling ||
       lastSpeed !== drawnSpeed
     ) {
-      settling = !!view.draw(state, camera, look, people, lastSpeed)
+      settling = !!view.draw(state, camera, look, shown, lastSpeed)
+      canvas.dataset.walkers = JSON.stringify(shown.flatMap((p) => (p ? [[+p.x.toFixed(2), +p.z.toFixed(2)]] : [])))
       drawnSpeed = lastSpeed
       redraw = false
     }
@@ -191,11 +215,13 @@ export async function runStreet(
       reviewOnRelease = false
       hasStarted = false
       crowd = 0
+      applied = 0
       speed(0)
       cb.travel(false)
     },
     pause(value: boolean) {
       paused = value || state.complete
+      applied = 0
       previous = performance.now()
       accumulator = 0
       speed(0)

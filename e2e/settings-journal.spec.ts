@@ -134,6 +134,11 @@ test('journal counts a personal replay once, excludes the example and survives r
     await page.keyboard.up('s')
   }
   await page.getByRole('button', { name: 'Review my attempt' }).click()
+  const debrief = page.getByRole('region', { name: 'Attempt debrief' })
+  await expect(debrief.getByRole('heading', { name: 'Park Incomplete' })).toBeVisible()
+  await expect(debrief).toContainText('0 kerb touches')
+  await expect(debrief).toContainText('Finish reversing into the marked bay without contact to unlock step 2')
+  await expect(debrief.getByRole('button', { name: /Advance/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to street' }).click()
   await page.getByRole('button', { name: 'Review my attempt' }).click()
   await page.getByRole('link', { name: /View Session History/ }).click()

@@ -20,7 +20,8 @@ test('the body dips when braking and settles back level', async ({ page }) => {
   await page.clock.runFor(800)
   await page.keyboard.up('w')
   await page.keyboard.press(' ')
-  await page.clock.runFor(96)
+  // The brake takes about 0.4 s, so the dip builds over the first 0.2 s.
+  await page.clock.runFor(200)
   expect(Number(await canvas.getAttribute('data-pitch'))).toBeGreaterThan(0.01)
   await page.clock.runFor(2400)
   await expect(canvas).toHaveAttribute('data-pitch', '0.000')
