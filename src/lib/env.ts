@@ -22,7 +22,8 @@ export const env = createEnv({
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
     AI_PROVIDER: z.enum(['openai', 'google', 'fake']).optional(),
     // Blank = provider default (gpt-6-astra or gemini-3.5-flash-lite). `bun hack models` lists ids.
-    AI_MODEL: z.string().optional()
+    AI_MODEL: z.string().optional(),
+    AI_REALTIME_MODEL: z.string().optional()
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.url().default('http://localhost:3000')

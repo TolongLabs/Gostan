@@ -406,6 +406,9 @@ export function Practice({
                 </span>
               )}
               <CoachPanel
+                trigger={trigger}
+                note={reading?.cause}
+                voice={prefs.voice}
                 language={prefs.language}
                 disabled={!!review || paused || mode === 'Loading street'}
                 onTalkStart={() => {
