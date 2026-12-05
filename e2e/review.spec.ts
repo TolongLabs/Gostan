@@ -13,6 +13,8 @@ async function kerbTouch(page: Page) {
   await page.keyboard.up('a')
   await page.keyboard.up('s')
   await page.clock.runFor(48)
+  // A kerb touch no longer ends the attempt; the learner ends it here.
+  await page.getByRole('button', { name: 'End and review' }).first().click()
 }
 
 for (const width of [1440, 390]) {

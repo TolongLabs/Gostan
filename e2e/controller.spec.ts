@@ -64,7 +64,7 @@ test('a phone pairs, drives the desktop and loses authority when disconnected', 
     await page.keyboard.down('w')
     await page.waitForTimeout(450)
     await page.keyboard.up('w')
-    await page.getByRole('button', { name: 'Review my attempt' }).click()
+    await page.getByRole('button', { name: 'End and review' }).click()
     await expect(phone.getByRole('heading', { name: 'Attempt Saved' })).toBeVisible()
     await expect(phone.getByRole('button', { name: 'Accelerator' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Retry this step' }).click()
@@ -111,7 +111,7 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await expect.poll(() => phone.evaluate(() => Reflect.get(window, 'vibrationCalls'))).toContain(15)
     await phone.screenshot({ path: 'test-results/phone-landscape.png' })
     const speed = page.getByText('Speed', { exact: true }).locator('..').locator('b')
-    const attempt = page.getByRole('button', { name: 'Review my attempt' })
+    const attempt = page.getByRole('button', { name: 'End and review' })
     const acceptedInput = (drive: number) =>
       phone.waitForResponse((response) => {
         const request = response.request()
