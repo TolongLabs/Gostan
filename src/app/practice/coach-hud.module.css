@@ -1,0 +1,102 @@
+/* Long or repeated feedback scrolls here instead of growing over the street. */
+.dialogue {
+  max-height: min(26svh, 220px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
+/* Hidden, not removed: the lines stay readable to assistive technology. */
+.dialogue[data-shown='false'] {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+
+.hub {
+  position: relative;
+  /* Open bubbles sit above the dialogue where they meet. */
+  z-index: 1;
+  flex: none;
+  pointer-events: auto;
+}
+
+.face[type='button'] {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.face:focus-visible {
+  outline: 3px solid #f5ea4c;
+  outline-offset: 3px;
+}
+
+.bubbles {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0s linear 0.18s;
+}
+
+.bubbles[data-open='false'] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.bubbles[data-open='true'] {
+  transition-delay: 0s;
+}
+
+.bubbles button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid rgb(250 248 231/0.8);
+  border-radius: 999px;
+  background: rgb(243 240 226/0.96);
+  color: #22271f;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 2px 12px #1115;
+  touch-action: none;
+  user-select: none;
+}
+
+.bubbles button:disabled {
+  opacity: 0.6;
+}
+
+.bubbles button[aria-pressed='true'] {
+  background: var(--act);
+  color: var(--act-ink);
+}
+
+.bubbles button:focus-visible {
+  outline: 2px solid #f5ea4c;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogue,
+  .bubbles {
+    transition: none;
+  }
+}
