@@ -30,6 +30,17 @@ const blocksOffered =
   'Drills can add a car waiting behind you, take away the turn cue, or have people walk behind the car.'
 const refuse = (refusal: string): Checked => ({ ok: false, refusal })
 const plural = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many)
+const letter = /[\p{L}\p{N}]/u
+/** A quote counts only as whole words copied exactly from the note. */
+function quoted(note: string, q: string) {
+  if (q.trim().length < 3) return false
+  for (let i = note.indexOf(q); i !== -1; i = note.indexOf(q, i + 1)) {
+    const opens = !letter.test(q[0]) || !letter.test(note[i - 1] ?? ' ')
+    const closes = !letter.test(q.at(-1)!) || !letter.test(note[i + q.length] ?? ' ')
+    if (opens && closes) return true
+  }
+  return false
+}
 
 export function checkComposition(note: string, raw: unknown): Checked {
   const parsed = compositionSchema.safeParse(raw)
@@ -40,7 +51,7 @@ export function checkComposition(note: string, raw: unknown): Checked {
   if (!isVehicleId(c.vehicle))
     return refuse('The AI chose a car this app does not have. Cars are a Myvi, a compact sedan and a family MPV.')
   const quotes = [c.waitingCar, c.turnCue, c.people, c.unsupported].filter((b) => b !== null).map((b) => b.quote)
-  if (quotes.some((q) => !q.trim() || !note.includes(q)))
+  if (quotes.some((q) => !quoted(note, q)))
     return refuse('The AI quoted words that are not in your note. A drill is only built from your own words.')
   if (c.waitingCar && ![1, 2, 3].includes(c.waitingCar.lengths))
     return refuse(
@@ -63,6 +74,10 @@ export function checkComposition(note: string, raw: unknown): Checked {
       c.unsupported
         ? '“' + c.unsupported.quote + '” is not something these drills can show yet. ' + blocksOffered
         : 'Your note did not name a worry these drills can show. ' + blocksOffered
+    )
+  if ((c.waitingCar?.lengths ?? 3) === 3 && (c.turnCue?.cue ?? 'auto') === 'auto' && !c.people)
+    return refuse(
+      'Your note did not ask for anything harder than the easy start, so there is no drill to build. ' + blocksOffered
     )
   return {
     ok: true,
@@ -203,7 +218,7 @@ export const compositions: Fixture[] = [
     note: 'When a car waits two lengths behind me I rush the turn. I also want to practise parking on a slope.',
     composition: {
       course: 'parallel',
-      vehicle: 'sedan',
+      vehicle: 'myvi',
       waitingCar: { lengths: 2, quote: 'a car waits two lengths behind me' },
       turnCue: null,
       people: null,

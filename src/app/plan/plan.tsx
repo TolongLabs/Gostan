@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { PracticeSetupPicker, defaultSetup, type PracticeSetup } from '@/components/gostan/practice-setup'
 import { isCourseId, isVehicleId } from '@/lib/street/courses'
 import { Practice } from '../practice/practice'
@@ -12,6 +12,7 @@ import { checkComposition, mix, primary, quotes } from '@/lib/street/compose'
 import { DrillReview, SavedDrillOffer, readyDrill, type Composed } from './drill-review'
 import styles from './plan.module.css'
 
+const unfinished = 'The AI could not build your drill in time. Drive the saved drill below or try again.'
 type Draft = { note: string; reading: Reading | null; source: string }
 const empty: Draft = { note: examples.traffic.note, reading: null, source: '' }
 const draftKey = 'gostan.plan.v1'
@@ -100,7 +101,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       const result = await res.json()
       if (composer.current !== controller) return
       if (res.status === 422 && typeof result.refusal === 'string') return setRefusal(result.refusal)
-      if (!res.ok) throw Error(result.error)
+      if (!res.ok) throw Error(result.error || unfinished)
       // Code checks every value again before play.
       const checked = checkComposition(asked, result.drill)
       if (!checked.ok) return setRefusal(checked.refusal)
@@ -108,11 +109,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       chooseSetup({ course: checked.drill.course, vehicle: checked.drill.vehicle })
     } catch (e) {
       if (composer.current === controller)
-        setComposeError(
-          e instanceof Error && e.name === 'Error'
-            ? e.message
-            : 'The AI could not build your drill in time. Drive the saved drill below or try again.'
-        )
+        setComposeError(e instanceof Error && e.name === 'Error' ? e.message : unfinished)
     } finally {
       clearTimeout(timer)
       if (composer.current === controller) setComposing(false)
@@ -172,16 +169,20 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       if (request.current === controller) setBusy(false)
     }
   }
+  // One object per drive, so a toast re-render never restarts the replay.
+  const ladder = useMemo(() => (driving ? mix(driving.drill) : undefined), [driving])
   if (driving)
     return (
       <>
         {waited && (
-          <p className={styles.toast} role="status">
+          <p className={'ll-product ' + styles.toast} role="status">
             {composing
               ? 'Building your drill from your words…'
               : composed
                 ? 'Your drill is ready.'
-                : 'Your note could not become a drill.'}{' '}
+                : refusal
+                  ? 'Your note could not become a drill.'
+                  : 'The AI did not finish your drill.'}{' '}
             {!composing && (
               <button className="ll-action" onClick={() => setDriving(null)}>
                 {composed ? 'See my drill' : 'See why'}
@@ -193,7 +194,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           key={driving.note}
           livePortrait={livePortrait}
           initialTrigger={primary(driving.drill)}
-          drill={mix(driving.drill)}
+          drill={ladder}
           initialCourse={setup.course}
           initialVehicle={setup.vehicle}
           onSetupChange={chooseSetup}
@@ -286,8 +287,9 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           {composing && (
             <div className={'ll-card ' + styles.offer} role="status">
               <p>Building your drill from your words. This can take a few seconds.</p>
+              <small>Saved drill · not built from your note</small>
               <button className="ll-action" onClick={() => drive(readyDrill, true)}>
-                Drive a ready-made drill while you wait
+                Drive a saved drill while you wait
               </button>
             </div>
           )}

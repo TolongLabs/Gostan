@@ -60,6 +60,10 @@ describe('composing a drill from building blocks', () => {
     expect(refusal(note, change({ vehicle: 'lorry' }))).toContain('car')
     expect(refusal(note, change({ people: { count: 2, quote: 'children run behind' } }))).toContain('not in your note')
     expect(refusal(note, { blocks: 'everything' })).toContain('nothing was built')
+    expect(refusal(note, change({ people: { count: 2, quote: 'a' } }))).toContain('not in your note')
+    expect(refusal(note, change({ people: { count: 2, quote: 'eople wal' } }))).toContain('not in your note')
+    const easy = { ...base, people: null, waitingCar: { lengths: 3, quote: quoteCar } }
+    expect(refusal(note, easy)).toContain('anything harder than the easy start')
     expect(refusal('I struggle with basement pillars at night.', compositions.at(-1)!.composition)).toBe(
       '“basement pillars at night” is not something these drills can show yet. Drills can add a car waiting behind you, take away the turn cue, or have people walk behind the car.'
     )

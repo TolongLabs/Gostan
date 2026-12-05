@@ -94,16 +94,15 @@ export function Practice({
     mute = useRef(false),
     reviewing = useRef(false)
   function keep(track: Attempt) {
+    // The journal names single-worry ladders; a composed drill has no such name, so it is not kept.
+    if (composed.current) return
     if (!attemptId.current) attemptId.current = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
     saveAttempt(
       attemptId.current,
       config.current.trigger,
       config.current.step,
       track,
-      turnError(
-        track,
-        replay(composed.current ?? config.current.trigger, config.current.step, false, track.course, track.vehicle)
-      ),
+      turnError(track, replay(config.current.trigger, config.current.step, false, track.course, track.vehicle)),
       track.course,
       track.vehicle
     )

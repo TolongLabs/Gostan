@@ -35,7 +35,10 @@ test('a learner drives a ready-made drill while theirs is composed, then sees it
   await page.goto('/plan')
   await page.getByRole('textbox').fill(twoWorries)
   await page.getByRole('button', { name: 'Build a drill from my words' }).click()
-  await page.getByRole('button', { name: 'Drive a ready-made drill while you wait' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Building your drill' })).toContainText(
+    'Saved drill · not built from your note'
+  )
+  await page.getByRole('button', { name: 'Drive a saved drill while you wait' }).click()
   await expect(page.getByText('Saved drill · “A car waiting behind me” · “without the turn cue”')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Building your drill' })).toBeVisible()
   release()
