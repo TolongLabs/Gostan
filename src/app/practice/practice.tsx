@@ -138,7 +138,7 @@ export function Practice({
     unlocked.current = false
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
-      if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h'].includes(k)) return
+      if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h', 'q', 'e'].includes(k)) return
       if (e.type === 'keyup') {
         keys.current.delete(k)
         return
@@ -165,7 +165,8 @@ export function Practice({
         return {
           drive: k.has('s') || k.has('w') || k.has('arrowup') || k.has('arrowdown') ? drive : p.drive,
           steer: steer || p.steer,
-          hint: k.has('h')
+          hint: k.has('h'),
+          look: Number(k.has('e')) - Number(k.has('q'))
         }
       },
       started: () => setStarted(true),
@@ -486,7 +487,9 @@ export function Practice({
                 Hold for cue
               </button>
             )}
-            <p className={styles.help}>WASD or arrows · Release to stop</p>
+            <p className={styles.help}>
+              WASD or arrows · Release to stop{camera === "Driver's Seat" && ' · Hold Q or E to look'}
+            </p>
           </div>
           <div className={styles.actions}>
             <button
