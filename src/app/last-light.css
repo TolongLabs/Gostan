@@ -1053,16 +1053,9 @@ body:has([data-slot='select-content'][data-state='open'])::before {
 .ll-course-reverse-bay {
   background-image: url('/gostan/last-light/court-course.webp');
 }
-/* A painted yellow box between striped poles on yard asphalt. */
+/* A still of the range itself, like the other course cards (captured from the app's Training view). */
 .ll-course-training-range {
-  background-image:
-    linear-gradient(90deg, #1d1f20 0 8%, #f2c230 8% 12%, #1d1f20 12% 88%, #f2c230 88% 92%, #1d1f20 92%) 50% 50% / 42%
-      6px no-repeat,
-    linear-gradient(90deg, #f2c230 0 2px, transparent 2px calc(100% - 2px), #f2c230 calc(100% - 2px)) 50% 55% / 34% 38%
-      no-repeat,
-    linear-gradient(#f2c230, #f2c230) 50% 36% / 34% 2px no-repeat,
-    linear-gradient(#f2c230, #f2c230) 50% 74% / 34% 2px no-repeat,
-    linear-gradient(170deg, #5b6063, #3d4144);
+  background-image: url('/gostan/last-light/training-range-course.webp');
 }
 .ll-course-title {
   padding: 10px 0 11px 12px;
