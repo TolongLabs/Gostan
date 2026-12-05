@@ -12,10 +12,11 @@ function run(from: number, target: number) {
 }
 
 describe('rampDrive', () => {
-  it('builds up from rest to full speed in about 0.6 s', () => {
+  it('builds up from rest to full speed in about 0.45 s, the same both ways', () => {
     const seconds = (run(0, 1).length - 1) * tick
-    expect(seconds).toBeGreaterThan(0.55)
-    expect(seconds).toBeLessThan(0.65)
+    expect(seconds).toBeGreaterThan(0.4)
+    expect(seconds).toBeLessThan(0.5)
+    expect(run(0, -1).map(Math.abs)).toEqual(run(0, 1))
   })
 
   it('brakes from full speed in about 0.4 s over about 0.3 m', () => {

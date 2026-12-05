@@ -110,7 +110,15 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await expect(phone.getByRole('radio', { name: /Forward/ })).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => phone.evaluate(() => Reflect.get(window, 'vibrationCalls'))).toContain(15)
     await phone.screenshot({ path: 'test-results/phone-landscape.png' })
-    const canvas = page.locator('div[tabindex="0"] canvas')
+    const speed = page.getByText('Speed', { exact: true }).locator('..').locator('b')
+    const attempt = page.getByRole('button', { name: 'Review my attempt' })
+    const acceptedInput = (drive: number) =>
+      phone.waitForResponse((response) => {
+        const request = response.request()
+        if (!response.ok() || !request.url().endsWith('/api/controller') || request.method() !== 'POST') return false
+        const input = request.postDataJSON()
+        return input.action === 'input' && input.drive === drive
+      })
     const brake = phone.getByRole('button', { name: 'Brake' }),
       accelerator = phone.getByRole('button', { name: 'Accelerator' })
     // Hold the brake with one finger, then the accelerator with another: the car stays put.
@@ -119,11 +127,15 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await tap(brake, 'pointerdown', 1)
     await tap(accelerator, 'pointerdown', 2)
     await expect(phone.getByRole('radio', { name: /Reverse/ })).toBeDisabled()
-    const held = await canvas.screenshot()
-    await page.waitForTimeout(500)
-    expect((await canvas.screenshot()).equals(held)).toBe(true)
-    await tap(brake, 'pointerup', 1)
-    await expect(async () => expect((await canvas.screenshot()).equals(held)).toBe(false)).toPass({ timeout: 4000 })
+    await acceptedInput(0)
+    await acceptedInput(0)
+    await expect(speed).toHaveText(/^0\s*km\/h$/)
+    await expect(attempt).toBeDisabled()
+    await Promise.all([acceptedInput(1), tap(brake, 'pointerup', 1)])
+    await expect(attempt).toBeEnabled({ timeout: 10000 })
+    await expect(speed).toHaveText(/^[1-9]\d*\s*km\/h$/, { timeout: 10000 })
+    await Promise.all([acceptedInput(0), tap(brake, 'pointerdown', 1)])
+    await expect(speed).toHaveText(/^0\s*km\/h$/, { timeout: 10000 })
   } finally {
     await mobile.close()
   }
