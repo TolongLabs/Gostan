@@ -1,7 +1,8 @@
 'use client'
 import { useSyncExternalStore } from 'react'
 import { isCourseId, isVehicleId, type CourseId, type VehicleId } from '@/lib/street/courses'
-import type { Trigger } from '@/lib/street/simulation'
+import type { Mix, Trigger } from '@/lib/street/simulation'
+import { isTrigger, journalDrill, type JournalDrill } from '@/lib/street/journal-drill'
 import type { Attempt } from '@/lib/street/replay'
 
 export type Preferences = {
@@ -19,7 +20,6 @@ const event = 'gostan:device-change'
 export type SessionRecord = {
   id: string
   ended: number
-  trigger: Trigger
   step: number
   course: CourseId
   vehicle: VehicleId
@@ -27,7 +27,7 @@ export type SessionRecord = {
   parked: boolean
   contact: boolean
   turn: number | null
-}
+} & ({ trigger: Trigger } | { trigger: 'custom'; primary: Trigger; drill: JournalDrill })
 const memory = new Map<string, string>()
 const erased = new Set<string>()
 
@@ -112,30 +112,41 @@ function snapshot() {
   lastSignature = signature
   cached = data
     .map(parse)
-    .map((s) =>
-      s && s.course === undefined && s.vehicle === undefined ? { ...s, course: 'parallel', vehicle: 'myvi' } : s
-    )
-    .filter(
-      (s): s is SessionRecord =>
-        s !== null &&
-        typeof s?.id === 'string' &&
-        Number.isSafeInteger(s.ended) &&
-        s.ended >= 0 &&
-        s.ended <= 8_640_000_000_000_000 &&
-        (s.trigger === 'traffic' || s.trigger === 'marker' || s.trigger === 'pedestrian') &&
-        isCourseId(s.course) &&
-        isVehicleId(s.vehicle) &&
-        Number.isInteger(s.step) &&
-        s.step >= 0 &&
-        s.step < 3 &&
-        Number.isInteger(s.touches) &&
-        s.touches >= 0 &&
-        typeof s.parked === 'boolean' &&
-        typeof s.contact === 'boolean' &&
-        (s.turn === null || Number.isFinite(s.turn))
-    )
+    .map(readRecord)
+    .filter((s): s is SessionRecord => s !== null)
     .sort((a, b) => b.ended - a.ended || b.id.localeCompare(a.id))
   return cached
+}
+function readRecord(s: ReturnType<typeof parse>): SessionRecord | null {
+  if (s && isTrigger(s.trigger) && s.course === undefined && s.vehicle === undefined)
+    s = { ...s, course: 'parallel', vehicle: 'myvi' }
+  if (
+    !s ||
+    typeof s.id !== 'string' ||
+    !Number.isSafeInteger(s.ended) ||
+    s.ended < 0 ||
+    s.ended > 8_640_000_000_000_000 ||
+    !isCourseId(s.course) ||
+    !isVehicleId(s.vehicle) ||
+    !Number.isInteger(s.step) ||
+    s.step < 0 ||
+    s.step >= 3 ||
+    !Number.isInteger(s.touches) ||
+    s.touches < 0 ||
+    typeof s.parked !== 'boolean' ||
+    typeof s.contact !== 'boolean' ||
+    (s.turn !== null && !Number.isFinite(s.turn))
+  )
+    return null
+  const { id, ended, step, course, vehicle, touches, parked, contact, turn } = s
+  const outcome = { id, ended, step, course, vehicle, touches, parked, contact, turn }
+  if (s.trigger === 'custom') {
+    const drill = journalDrill(s.drill)
+    return drill && isTrigger(s.primary) ? { ...outcome, trigger: 'custom', primary: s.primary, drill } : null
+  }
+  return isTrigger(s.trigger) && s.drill === undefined && s.primary === undefined
+    ? { ...outcome, trigger: s.trigger }
+    : null
 }
 export function useJournal() {
   return useSyncExternalStore(subscribe, snapshot, () => empty)
@@ -147,15 +158,18 @@ export function saveAttempt(
   attempt: Attempt,
   turn: number | null,
   course: CourseId = 'parallel',
-  vehicle: VehicleId = 'myvi'
+  vehicle: VehicleId = 'myvi',
+  drill?: Mix
 ) {
   if (attempt.frames.length < 2) return
+  const custom = journalDrill(drill)
+  if (drill !== undefined && !custom) return
   const key = prefix + id
-  const previous = parse(read(key))
+  const previous = readRecord(parse(read(key)))
   const entry: SessionRecord = {
     id,
     ended: previous?.ended ?? Date.now(),
-    trigger,
+    ...(custom ? ({ trigger: 'custom', primary: trigger, drill: custom } as const) : { trigger }),
     step,
     course,
     vehicle,

@@ -15,6 +15,8 @@ import { Workspace } from './shell'
 import { Glyph } from './brand'
 import { clean, clearJournal, ladderName, stepNames, useJournal, type SessionRecord } from '@/lib/gostan/device'
 import { courses, vehicles } from '@/lib/street/courses'
+import { customPracticeQuery, customStepName } from '@/lib/street/journal-drill'
+import { summary } from '@/lib/street/compose'
 import './journal.css'
 type Screen = 'overview' | 'analytics' | 'history'
 function Chart({ records, mini = false }: { records: SessionRecord[]; mini?: boolean }) {
@@ -79,7 +81,20 @@ function setupName(record: SessionRecord) {
   return `${courses[record.course].name} · ${vehicles[record.vehicle].name}`
 }
 function practiceHref(record: SessionRecord, step = record.step) {
+  if (record.trigger === 'custom')
+    return '/practice?' + customPracticeQuery(record.drill, record.primary, step, record.course, record.vehicle)
   return `/practice?ladder=${record.trigger}&step=${step + 1}&course=${record.course}&vehicle=${record.vehicle}`
+}
+function stepName(record: SessionRecord, step = record.step) {
+  return record.trigger === 'custom' ? customStepName(step) : stepNames[record.trigger][step]
+}
+function practiceName(record: SessionRecord) {
+  return record.trigger === 'custom' ? 'Custom Drill' : ladderName(record.trigger)
+}
+function sameDrill(a: SessionRecord, b: SessionRecord) {
+  if (a.trigger === 'custom' && b.trigger === 'custom')
+    return JSON.stringify(a.drill.stages) === JSON.stringify(b.drill.stages)
+  return a.trigger === b.trigger
 }
 function Overview({ records }: { records: SessionRecord[] }) {
   const latest = records[0],
@@ -106,7 +121,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
       <div className="ll-overview">
         <Link href={nextDrill} className="ll-card ll-practice-tile">
           <CardLabel icon="map-trifold">Current Practice</CardLabel>
-          <h2>{latest ? ladderName(latest.trigger) : 'Your First Practice'}</h2>
+          <h2>{latest ? practiceName(latest) : 'Your First Practice'}</h2>
           <small>
             {latest ? `Step ${level + 1} of 3 · ${setupName(latest)}` : 'One moment you find hard. Three steps.'}
           </small>
@@ -136,7 +151,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
         </Link>
         <Link href={nextDrill} className="ll-card ll-subtle">
           <CardLabel icon="flag-checkered">{nextLabel}</CardLabel>
-          <h2>{latest ? stepNames[latest.trigger][level] : 'Choose Your Drill'}</h2>
+          <h2>{latest ? stepName(latest, level) : 'Choose Your Drill'}</h2>
           <p>
             {finalStepComplete
               ? 'All three steps parked without contact.'
@@ -185,11 +200,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
 function Analytics({ records }: { records: SessionRecord[] }) {
   const [latest, ...earlier] = records
   const prior = earlier.find(
-    (r) =>
-      r.trigger === latest.trigger &&
-      r.step === latest.step &&
-      r.course === latest.course &&
-      r.vehicle === latest.vehicle
+    (r) => sameDrill(r, latest) && r.step === latest.step && r.course === latest.course && r.vehicle === latest.vehicle
   )
   return (
     <>
@@ -231,7 +242,7 @@ function Analytics({ records }: { records: SessionRecord[] }) {
               (clean(latest)
                 ? 'The latest attempt completed the park without contact.'
                 : 'The latest attempt did not finish contact-free.')
-            : 'Repeat the same step on the same course with the same car to compare your attempts.'}
+            : 'Repeat the same drill and step on the same course with the same car to compare your attempts.'}
         </p>
         <Link className="ll-action" href={latest ? practiceHref(latest) : '/plan'}>
           {latest ? 'Retry this exercise' : 'Open practice plan'}
@@ -273,8 +284,9 @@ function History({ records }: { records: SessionRecord[] }) {
             <li key={r.id}>
               <time dateTime={new Date(r.ended).toISOString()}>{shortDate(r.ended)}</time>
               <div>
-                <b>{stepNames[r.trigger][r.step]}</b>
+                <b>{stepName(r)}</b>
                 <small>{setupName(r)}</small>
+                {r.trigger === 'custom' && <small>{summary(r.drill.stages[r.step])}</small>}
               </div>
               <em className={'ll-status ' + (clean(r) ? 'clean' : r.parked ? 'contact' : 'unfinished')}>
                 {clean(r) ? 'Clean park' : r.parked ? 'Parked with contact' : 'Unfinished attempt'}

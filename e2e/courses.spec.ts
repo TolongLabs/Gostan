@@ -77,7 +77,7 @@ test.describe('course and vehicle selection', () => {
     await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
     await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
     const street = page.getByLabel(/Reverse Bay Parking\. Drive the Compact Sedan/)
-    const reviewAttempt = page.getByRole('button', { name: 'Review my attempt', includeHidden: true })
+    const reviewAttempt = page.getByRole('button', { name: 'End and review', includeHidden: true })
     const drive = page.getByRole('button', { name: 'Drive this setup' })
     const keep = page.getByRole('button', { name: 'Keep current setup' })
     const currentUrl = page.url()

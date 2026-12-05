@@ -40,7 +40,7 @@ test("switching to Follow or the driver's seat preserves the same turn and keeps
     page.getByRole('button', { name, exact: true }).evaluate((el: HTMLButtonElement) => el.click())
   const review = page.getByRole('region', { name: 'Attempt debrief' })
   async function snapshot() {
-    await press('Review my attempt')
+    await press('End and review')
     await expect(review).toContainText('0 kerb touches')
     await expect(review).toContainText('Attempt ended before parking.')
     await page.clock.runFor(64)
@@ -107,7 +107,7 @@ test('the full-course map locates the driven MPV in the 3D market court', async 
   await page.keyboard.press('Escape')
   await page.clock.runFor(64)
   await expect(page.getByText('Session paused')).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Review my attempt' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'End and review' })).toBeEnabled()
 })
 
 test("the driver's seat view turns the cockpit wheel with the steering keys", async ({ page }) => {

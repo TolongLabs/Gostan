@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { SetupDrawer } from './setup-drawer'
 import { CourseMap } from './course-map'
 import { condition, type Mix, type Trigger, type State } from '@/lib/street/simulation'
-import { drillStepNames, summary } from '@/lib/street/compose'
+import { summary } from '@/lib/street/compose'
+import { customStepName } from '@/lib/street/journal-drill'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
@@ -23,6 +24,7 @@ import { usePhoneRelay } from './pair-phone'
 import { usePhoneQuestions } from './phone-questions'
 import { perspectives, runStreet, type Perspective } from './run-street'
 import { SteeringWheel } from './steering-wheel'
+import { SteerGuide } from './steer-guide'
 import { drivingSound } from './driving-sound'
 import { Debrief } from './debrief'
 import { Portrait } from './portrait'
@@ -69,7 +71,7 @@ export function Practice({
   onPlan
 }: {
   livePortrait: boolean
-  /** A composed drill replaces the single-worry ladder; `initialTrigger` still names it for the journal. */
+  /** A composed drill replaces the single-worry ladder; `initialTrigger` still guides the coach. */
   drill?: Mix
   onPlan?: () => void
   initialCourse?: CourseId
@@ -133,17 +135,17 @@ export function Practice({
     mute = useRef(false),
     reviewing = useRef(false)
   function keep(track: Attempt) {
-    // The journal names single-worry ladders; a composed drill has no such name, so it is not kept.
-    if (composed.current) return
     if (!attemptId.current) attemptId.current = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
+    const exercise = composed.current ?? config.current.trigger
     saveAttempt(
       attemptId.current,
       config.current.trigger,
       config.current.step,
       track,
-      turnError(track, replay(config.current.trigger, config.current.step, false, track.course, track.vehicle)),
+      turnError(track, replay(exercise, config.current.step, false, track.course, track.vehicle)),
       track.course,
-      track.vehicle
+      track.vehicle,
+      composed.current
     )
   }
   function say(cue: CoachCue) {
@@ -353,7 +355,7 @@ export function Practice({
       const link = new URL(window.location.href)
       link.searchParams.set('course', nextSetup.course)
       link.searchParams.set('vehicle', nextSetup.vehicle)
-      link.searchParams.set('ladder', trigger)
+      if (!drill) link.searchParams.set('ladder', trigger)
       link.searchParams.set('step', '1')
       window.history.replaceState(window.history.state, '', link)
     }
@@ -463,10 +465,13 @@ export function Practice({
             }
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
+          {camera === "Driver's Seat" && mode === 'Street view' && (
+            <SteerGuide read={() => runtime.current?.pose()} hint={() => keys.current.has('h')} cue={rules.cue} />
+          )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
-              <h1>{drill ? (drill.names?.[step] ?? drillStepNames[step]) : stepNames[trigger][step]}</h1>
+              <h1>{drill ? (drill.names?.[step] ?? customStepName(step)) : stepNames[trigger][step]}</h1>
               <Button
                 variant="ghost"
                 className={styles.setupLink}
@@ -675,7 +680,7 @@ export function Practice({
                   )}
                 </div>
                 <p className={styles.hint}>
-                  WASD or arrows · Space to brake · Hold T to talk · P to pause
+                  WASD or arrows · Space to brake · The car creeps until you brake · Hold T to talk · P to pause
                   {camera === "Driver's Seat" && ' · Hold Q or E to look'}
                 </p>
               </div>
@@ -699,7 +704,7 @@ export function Practice({
                   {muted ? 'Unmute sound' : 'Mute sound'}
                 </Button>
                 <Button variant="secondary" disabled={!started} onClick={() => openReview(false)}>
-                  Review my attempt
+                  End and review
                 </Button>
                 <Button variant="secondary" onClick={() => openReview(true)}>
                   Watch an example correction
@@ -720,6 +725,14 @@ export function Practice({
               )}
             </div>
           </div>
+          {touches > 0 && !review && (
+            // After a kerb touch the attempt goes on; this stays in every view so a stuck learner can stop.
+            <div className={styles.kerbPrompt} role="group" aria-label="After a kerb touch">
+              <span>Pull clear and keep going, or</span>
+              <button onClick={() => openReview(false)}>End and review</button>
+              <button onClick={() => restart()}>Restart</button>
+            </div>
+          )}
           {paused && (
             <div className={styles.pauseNotice}>
               Session paused <small>Press P or open GostanAI to resume</small>
@@ -753,6 +766,7 @@ export function Practice({
           step={step}
           prior={prior}
           cue={subtitle ? transcript[subtitle][prefs.language] : null}
+          voice={prefs.voice && !muted}
           onSettings={openSettings}
           onRetry={() => restart()}
           onAdvance={done && step < 2 && !review.example ? () => restart(trigger, step + 1) : undefined}
