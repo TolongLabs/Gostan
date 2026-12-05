@@ -401,6 +401,7 @@ export function Practice({
         <div className={styles.street} data-seated={camera === "Driver's Seat" || undefined}>
           <div
             ref={host}
+            role="region"
             tabIndex={0}
             className={styles.viewport}
             aria-label={
