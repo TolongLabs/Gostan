@@ -517,7 +517,7 @@ export function Practice({
               <CoachPanel
                 trigger={trigger}
                 note={reading?.cause}
-                voice={prefs.voice}
+                voice={prefs.voice && !muted}
                 language={prefs.language}
                 disabled={!!review || paused || mode === 'Loading street'}
                 talkTarget={talkTarget}
