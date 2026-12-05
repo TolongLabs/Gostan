@@ -187,7 +187,6 @@ export function Debrief({
           <ThemeSwitch />
         </div>
       </header>
-      {!example && <AttemptReview actual={actual} reference={reference} trigger={trigger} step={step} />}
       <small>
         {example ? 'Illustrated example' : 'Personal replay'} · {courses[actual.course].name} ·{' '}
         {vehicles[actual.vehicle].name} · Step {step + 1} of 3
@@ -220,6 +219,7 @@ export function Debrief({
           </button>
         )}
       </div>
+      {!example && <AttemptReview actual={actual} reference={reference} trigger={trigger} step={step} />}
       <canvas
         width={700}
         height={220}
