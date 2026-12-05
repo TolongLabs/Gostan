@@ -17,19 +17,54 @@
   grid-column: span 2;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.ll-overview > .ll-card:nth-child(-n + 2) {
-  grid-column: span 3;
   display: flex;
   flex-direction: column;
 }
+.ll-overview > .ll-card:nth-child(-n + 2) {
+  grid-column: span 3;
+  min-height: 236px;
+}
 .ll-overview > .ll-card:nth-child(n + 3) h2 {
-  font-size: clamp(23px, 2.1vw, 33px);
-  margin: 26px 0 9px;
+  font-size: clamp(22px, 1.9vw, 28px);
+  margin: 18px 0 6px;
 }
 .ll-overview p {
-  margin-top: 14px;
+  margin-top: 0;
   line-height: 1.35;
+}
+.ll-overview .ll-card-cta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: auto;
+  padding-top: 14px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.ll-overview .ll-practice-tile .ll-card-cta {
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+}
+.ll-step-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: min(100%, 260px);
+  margin: 16px 0 22px;
+}
+.ll-step-track i {
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(245 242 230 / 0.28);
+}
+.ll-step-track i.done {
+  background: #f5f2e6;
+}
+.ll-step-track i.current {
+  background: var(--signal);
 }
 .ll-card-label {
   display: flex;
@@ -55,23 +90,21 @@
   color: #f5f2e6;
 }
 .ll-practice-tile h2 {
-  font-size: clamp(26px, 2.3vw, 38px);
-  margin: 30px 0 9px;
+  font-size: clamp(26px, 2.3vw, 36px);
+  margin: 22px 0 6px;
 }
 .ll-practice-tile small {
   color: #ede9c8;
 }
 .ll-practice-tile p {
-  margin-top: auto;
-  padding-top: 18px;
   max-width: 34em;
 }
 .ll-overview-total {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
-  margin-top: 26px;
+  gap: 4px 12px;
+  margin-top: 18px;
 }
 .ll-overview-total strong {
   font-size: clamp(32px, 3.2vw, 50px);
@@ -146,13 +179,15 @@
 }
 .ll-activity {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  width: min(100%, 108px);
-  gap: 4px;
-  margin: 11px 0;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  width: min(100%, 320px);
+  gap: 3px;
+  margin: 12px 0 0;
 }
 .ll-activity i {
   aspect-ratio: 1;
+  max-height: 20px;
+  border-radius: 3px;
   background: var(--panel);
   border: 1px solid rgb(92 99 73/0.18);
 }
@@ -180,6 +215,14 @@
 .ll-analysis-chart,
 .ll-insight {
   margin-top: 18px;
+}
+.ll-chart-note {
+  margin-top: 4px;
+  font-size: 14px;
+  opacity: 0.8;
+}
+.ll-insight .ll-action {
+  margin-top: 6px;
 }
 .ll-insight p {
   margin: 12px 0;
@@ -241,12 +284,32 @@
   background: var(--panel);
 }
 .ll-session-list li {
-  padding: 17px;
+  padding: 14px 17px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto minmax(0, 8rem);
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   overflow-wrap: anywhere;
+}
+.ll-status {
+  justify-self: start;
+  font: 13px/1.4 var(--mono);
+  font-style: normal;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--secondary);
+}
+.ll-status.clean {
+  background: var(--ready);
+  color: var(--ready-ink);
+  border-color: transparent;
+}
+.ll-status.contact {
+  background: var(--bad);
+  color: var(--bad-ink);
+  border-color: transparent;
 }
 .ll-session-list li:nth-child(even) {
   background: color-mix(in srgb, var(--card) 38%, transparent);
@@ -260,6 +323,9 @@
 }
 .ll-session-list li > span {
   text-align: right;
+}
+.ll-session-list li b {
+  display: block;
 }
 .ll-history-empty {
   padding: 32px;
