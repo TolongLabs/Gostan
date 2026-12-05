@@ -238,17 +238,17 @@ GitHub theme.
 
 ### Features
 
-| Feature                          | What A Learner Gets                                                                                         |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Note Reading**                 | Fine and Trigger quotes from the learner's own words, or a clear refusal                                    |
-| **Drill Composer**               | Several worries combined into one drill from tested building blocks                                         |
-| **Three Courses And Three Cars** | Shophouse parallel parking, market reverse bay and a JPJ-style parallel training range. Myvi, sedan and MPV |
-| **Three Camera Views**           | Training, Follow and Driver's Seat on the same attempt                                                      |
-| **Counted Contacts And Replay**  | One count per scrape, path versus reference, first-turn offset in metres                                    |
-| **Phone Controller**             | QR or six-digit pairing; hold to move, brake wins, tilt or button steering                                  |
-| **GostanAI Coach**               | Spoken cues in English or Bahasa Melayu, captions and a live portrait                                       |
-| **Journal And Settings**         | History, analytics and preferences kept in this browser                                                     |
-| **Works Offline**                | Saved examples and a fake model when no key is set                                                          |
+| Feature                         | What A Learner Gets                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Note Reading**                | Fine and Trigger quotes from the learner's own words, or a clear refusal                                                                    |
+| **Drill Composer**              | Several worries combined into one drill from tested building blocks                                                                         |
+| **Courses And Cars**            | Reverse into a bay at the market, parallel park by the shophouses, or practise on the JPJ-style training range. Choose a Myvi, sedan or MPV |
+| **Three Camera Views**          | Training, Follow and Driver's Seat on the same attempt                                                                                      |
+| **Counted Contacts And Replay** | One count per scrape, path versus reference, first-turn offset in metres                                                                    |
+| **Phone Controller**            | QR or six-digit pairing; hold to move, brake wins, tilt or button steering                                                                  |
+| **GostanAI Coach**              | Spoken cues in English or Bahasa Melayu, captions and a live portrait                                                                       |
+| **Journal And Settings**        | History, analytics and preferences kept in this browser                                                                                     |
+| **Works Offline**               | Saved examples and a fake model when no key is set                                                                                          |
 
 See [`docs/PRD.md`](docs/PRD.md) for requirements and
 [`docs/TRD.md`](docs/TRD.md) for how each part works.
