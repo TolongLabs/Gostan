@@ -63,16 +63,18 @@ export function Workspace({ title, children }: { title: string; children: React.
         {links()}
         <Link href="/" className="ll-website">
           <Glyph name="arrow-up-right" />
-          <span>Product Website</span>
+          <span>Gostan Home</span>
         </Link>
       </aside>
       <div className="ll-mobilebar">
         <button
           className="ll-icon-button"
           aria-label="Open workspace navigation"
+          aria-haspopup="dialog"
           onClick={() => menu.current?.showModal()}
         >
           <Glyph name="list" />
+          Menu
         </button>
         <b>{title}</b>
         <ThemeSwitch />
@@ -97,7 +99,7 @@ export function Workspace({ title, children }: { title: string; children: React.
           </button>
         </div>
         {links()}
-        <Link href="/">Product Website ↗</Link>
+        <Link href="/">Gostan Home ↗</Link>
       </dialog>
       <section className="ll-reading" aria-label={title}>
         <div className="ll-shell-theme">

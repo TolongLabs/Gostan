@@ -35,7 +35,7 @@ export function duration(ms: number): string {
 }
 
 /** Paths `bun hack new` leaves behind: build history of the template itself, local state, caches. */
-const NEVER_COPY = [/^docs\/superpowers\//, /^\.fanout\//, /^\.data\//, /^node_modules\//, /^graphify-out\//]
+const NEVER_COPY = [/^docs\/superpowers\//, /^\.data\//, /^node_modules\//, /^graphify-out\//]
 
 export function shouldCopy(path: string): boolean {
   return !NEVER_COPY.some((re) => re.test(path))

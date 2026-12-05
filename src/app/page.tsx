@@ -11,10 +11,14 @@ export default function HomePage() {
           <br />
           Last Metre.
         </h1>
-        <span className="ll-location">George Town</span>
-        <a className="ll-hero-explore" href="#parking-drill">
-          Explore the drill <Glyph name="caret-down" size={16} />
-        </a>
+        <div className="ll-hero-links">
+          <Link className="ll-hero-start" href="/plan">
+            Start parking practice <Glyph name="arrow-right" size={16} />
+          </Link>
+          <a href="#parking-drill">
+            Explore the drill <Glyph name="caret-down" size={16} />
+          </a>
+        </div>
       </section>
       <div className="ll-editorial">
         <section className="ll-intro" id="parking-drill">
@@ -22,7 +26,7 @@ export default function HomePage() {
             <h2>Practise the Moment That Makes You Hesitate</h2>
             <p>
               A horn behind you. A gap that looks too tight. Tell Gostan which moment feels hard and rehearse it on a
-              shophouse street or in a market parking court.
+              George Town shophouse street or in a market parking court.
             </p>
           </div>
           <Link className="ll-action" href="/plan">
@@ -50,8 +54,8 @@ export default function HomePage() {
           <div>
             <h3>Your Phone Is the Wheel</h3>
             <p>
-              Keep the street on the desktop. Pair your phone, centre it and turn it to steer. Your thumbs control
-              movement and braking.
+              Drive using the keyboard, or pair your phone to steer. The street stays on your desktop. On the phone,
+              turn to steer and use the pedals to move or brake.
             </p>
           </div>
           <div className="ll-phone-illustration" aria-hidden="true">

@@ -290,6 +290,63 @@
   }
 }
 
-.phone [hidden] {
+.lever {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 6px;
+  width: min(100%, 220px);
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  border-radius: 18px;
+  background: #1b1e17;
+  box-shadow: inset 0 0 0 2px #8c917b;
+}
+.lever button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  border-radius: 13px;
+  background: transparent;
+  color: #b9bca9;
+  font: 600 clamp(14px, 2.2vw, 20px) var(--mono);
+  touch-action: none;
+  user-select: none;
+}
+.lever button b {
+  font-size: clamp(26px, 5vw, 44px);
+}
+.lever button[aria-checked='true'] {
+  background: linear-gradient(#f2f0e2, #b9b8aa);
+  color: #23261f;
+  box-shadow: 0 4px 0 #6d7064;
+}
+.lever button:disabled {
+  opacity: 0.45;
+}
+.brake[aria-pressed='true'] {
+  background: #f6daca;
+  box-shadow: inset 0 0 0 4px #bc7647;
+}
+.rotate {
+  display: none;
+}
+@media (orientation: portrait) {
+  .remote .rotate {
+    display: block;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: #f5ea4c;
+    color: #23261f;
+    font-weight: 600;
+    text-align: center;
+  }
+}
+
+.phone [hidden],
+.remote [hidden] {
   display: none !important;
 }

@@ -617,7 +617,7 @@
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: min(30%, 280px);
+  width: min(46%, 420px);
   aspect-ratio: 10 / 7;
   overflow: hidden;
   transform: translateX(-50%);
