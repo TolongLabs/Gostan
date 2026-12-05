@@ -44,22 +44,25 @@
 .ll-card-label > .ll-icon:last-child {
   margin-left: auto;
 }
-.ll-overview a:hover {
-  text-decoration: none;
+.ll-overview a:is(:hover, :focus-visible) {
   box-shadow: inset 0 0 0 2px var(--secondary);
 }
 .ll-overview .ll-practice-tile {
   background:
-    linear-gradient(110deg, rgb(20 25 21/0.83), rgb(20 25 21/0.5)),
+    linear-gradient(var(--photo-scrim), var(--photo-scrim)),
     var(--art) center/cover;
-  color: #f5f2e6;
+  color: var(--photo-ink);
+  border-color: var(--photo-ink);
+}
+.ll-overview .ll-practice-tile:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--photo-ink);
 }
 .ll-practice-tile h2 {
   font-size: clamp(26px, 2.3vw, 38px);
   margin: 30px 0 9px;
 }
 .ll-practice-tile small {
-  color: #ede9c8;
+  color: var(--photo-ink);
 }
 .ll-practice-tile p {
   margin-top: auto;
@@ -154,7 +157,7 @@
 .ll-activity i {
   aspect-ratio: 1;
   background: var(--panel);
-  border: 1px solid rgb(92 99 73/0.18);
+  border: 1px solid var(--secondary);
 }
 .ll-activity i.active {
   background: var(--secondary);
@@ -186,6 +189,10 @@
 }
 .ll-insight a {
   font-weight: 600;
+}
+.ll-insight a:is(:hover, :focus-visible) {
+  background: var(--act);
+  color: var(--act-ink);
 }
 .ll-history-tools,
 .ll-history-foot {
