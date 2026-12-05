@@ -6,6 +6,9 @@ test('with no key, holding T asks GostanAI and shows a measured chip within 3 se
   await expect(talk).toBeEnabled()
   await expect(page.getByText('Coach offline · scripted answer')).toBeVisible()
 
+  const session = page.waitForResponse(
+    (res) => res.url().endsWith('/api/coach/session') && res.request().method() === 'POST'
+  )
   await page.keyboard.down('t')
   await expect(page.getByText('Listening…')).toBeVisible()
   await page.keyboard.up('t')
@@ -16,6 +19,7 @@ test('with no key, holding T asks GostanAI and shows a measured chip within 3 se
   const value = (await chip.locator('b').textContent())?.trim()
   expect(value).toMatch(/^\d+\.\d\d m$/)
   await expect(page.getByText(`Kerb clearance is ${value}.`, { exact: false })).toBeVisible()
+  expect((await session).status()).toBe(503)
 })
 
 test('holding the Talk button stops at release and leaves keyboard driving unchanged', async ({ page }) => {

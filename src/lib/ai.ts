@@ -2,7 +2,9 @@ import { google } from '@ai-sdk/google'
 import { openai } from '@ai-sdk/openai'
 import { type LanguageModel, simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
+import { realtimeSession } from '@/lib/coach/live-config'
 import { env } from '@/lib/env'
+import type { Trigger } from '@/lib/street/simulation'
 
 export type AiProvider = 'openai' | 'google' | 'fake'
 
@@ -23,6 +25,27 @@ export function aiModelId(provider: AiProvider = aiProvider()): string {
   if (provider === 'fake') return 'fake'
   if (env.AI_MODEL) return env.AI_MODEL
   return provider === 'openai' ? 'gpt-6-astra' : 'gemini-3.5-flash-lite'
+}
+
+export function realtimeModelId(): string {
+  return env.AI_REALTIME_MODEL || 'gpt-realtime-2.1'
+}
+
+export async function createRealtimeSecret(
+  input: { trigger: Trigger; note?: string },
+  fetchImpl: typeof fetch = fetch
+): Promise<{ value: string; expiresAt: number | null; model: string } | null> {
+  if (aiProvider() !== 'openai' || !env.OPENAI_API_KEY) return null
+  const model = realtimeModelId()
+  const response = await fetchImpl('https://api.openai.com/v1/realtime/client_secrets', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session: realtimeSession({ model, ...input }) })
+  })
+  if (!response.ok) throw new Error(`Realtime secret failed: ${response.status}`)
+  const { value, expires_at } = await response.json()
+  if (typeof value !== 'string' || !value) throw new Error('Realtime secret missing')
+  return { value, expiresAt: typeof expires_at === 'number' ? expires_at : null, model }
 }
 
 /** The one place a language model is created. Import this, never a provider. */
