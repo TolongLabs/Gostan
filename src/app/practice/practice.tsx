@@ -1,8 +1,10 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
-import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
+import type { PracticeSetup } from '@/components/gostan/practice-setup'
+import { Button } from '@/components/ui/button'
+import { SetupDrawer } from './setup-drawer'
 import { CourseMap } from './course-map'
 import { condition, type Mix, type Trigger, type State } from '@/lib/street/simulation'
 import { drillStepNames, summary } from '@/lib/street/compose'
@@ -266,6 +268,7 @@ export function Practice({
         if (!run || controller.signal.aborted) return
         runtime.current = run
         run.reset(composed.current ?? config.current.trigger, config.current.step)
+        if (held.current) run.pause(true)
         const initial = run.is3D ? getPreferences().camera : 'Training'
         run.camera(initial)
         setCamera(initial)
@@ -347,7 +350,7 @@ export function Practice({
     reviewing.current = false
     if (changedSetup) return
     runtime.current?.reset(drill ?? next, level)
-    if (!review) {
+    if (!review && !setupOpen) {
       host.current?.focus({ preventScroll: true })
       host.current?.scrollIntoView({ block: 'nearest' })
     }
@@ -364,7 +367,7 @@ export function Practice({
     reviewing.current = true
     setReview({ track, example })
   }
-  const readSteering = useRef(() => runtime.current?.pose().steering).current
+  const readSteering = useCallback(() => runtime.current?.pose().steering, [])
   const rules = condition(drill ?? trigger, step, course, vehicle)
   function togglePause(value: boolean) {
     release()
@@ -375,6 +378,23 @@ export function Practice({
     runtime.current?.pause(value)
   }
   const pausedBeforeOverlay = useRef(false)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const setupFocus = useRef<HTMLElement | null>(null)
+  function openSetup() {
+    setupFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    pausedBeforeOverlay.current = held.current
+    togglePause(true)
+    setSetupOpen(true)
+  }
+  function closeSetup() {
+    setSetupOpen(false)
+    if (!pausedBeforeOverlay.current) togglePause(false)
+  }
+  function driveSetup() {
+    setupFocus.current = host.current
+    setSetupOpen(false)
+    togglePause(false)
+  }
   function openMap() {
     const pose = runtime.current?.pose()
     if (!pose) return
@@ -415,9 +435,35 @@ export function Practice({
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
               <h1>{drill ? drillStepNames[step] : stepNames[trigger][step]}</h1>
-              <a className={styles.setupLink} href="#practice-setup">
+              <Button
+                variant="ghost"
+                className={styles.setupLink}
+                aria-haspopup="dialog"
+                aria-expanded={setupOpen}
+                onClick={openSetup}
+              >
                 {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
-              </a>
+              </Button>
+              <div className={styles.conditionReadout}>
+                <span>
+                  {drill
+                    ? summary(rules)
+                    : trigger === 'traffic'
+                      ? 'Waiting car · ' + rules.lengths + ' lengths'
+                      : trigger === 'pedestrian'
+                        ? rules.walkers.length +
+                          (rules.walkers.length === 1 ? ' person' : ' people') +
+                          ' crossing behind'
+                        : rules.cue === 'auto'
+                          ? 'Automatic turn cue'
+                          : rules.cue === 'request'
+                            ? touch
+                              ? 'Hold the cue button when you need help turning'
+                              : 'Hold H for the turn cue'
+                            : 'No turn cue'}
+                </span>
+                <span>{mode}</span>
+              </div>
             </div>
             <div className={styles.hudTools}>
               <button
@@ -457,205 +503,192 @@ export function Practice({
               </Link>
             </div>
           </div>
-          <div className={styles.hudBottom}>
-            <div className={styles.gauges}>
-              <div>
-                <small>Speed</small>
-                <b>
-                  {Math.abs(speed)} <i>km/h</i>
-                </b>
+          <div className={styles.bottomStack}>
+            <div className={styles.hudBottom}>
+              <div className={styles.gauges}>
+                <div>
+                  <small>Speed</small>
+                  <b>
+                    {Math.abs(speed)} <i>km/h</i>
+                  </b>
+                </div>
+                <div>
+                  <small>Gear</small>
+                  <b>{speed < 0 ? 'R' : speed > 0 ? 'D' : 'N'}</b>
+                </div>
+                <div>
+                  <small>Kerb touches</small>
+                  <b>{touches}</b>
+                </div>
               </div>
-              <div>
-                <small>Gear</small>
-                <b>{speed < 0 ? 'R' : speed > 0 ? 'D' : 'N'}</b>
+              <div className={styles.coach}>
+                <CoachFold
+                  headClassName={styles.coachHead}
+                  head={
+                    <>
+                      <small>GostanAI</small>
+                      <button
+                        aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
+                        aria-pressed={!prefs.voice}
+                        onClick={() => {
+                          if (prefs.voice) stopSpeech()
+                          setPreferences({ voice: !prefs.voice })
+                        }}
+                      >
+                        <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
+                      </button>
+                    </>
+                  }
+                >
+                  <p role="status">{status}</p>
+                  {subtitle && (
+                    <span className={styles.caption} lang={prefs.language}>
+                      {transcript[subtitle][prefs.language]}
+                    </span>
+                  )}
+                  <CoachPanel
+                    trigger={trigger}
+                    note={reading?.cause}
+                    voice={prefs.voice && !muted}
+                    language={prefs.language}
+                    disabled={!!review || paused || mode === 'Loading street'}
+                    onTalkStart={() => {
+                      stopSpeech()
+                      setSubtitle(null)
+                    }}
+                    getSnapshot={() => {
+                      const state = runtime.current?.pose()
+                      const track = runtime.current?.track()
+                      return state && track
+                        ? captureSnapshot({
+                            state,
+                            track,
+                            trigger: config.current.trigger,
+                            step: config.current.step,
+                            speedKmh: speed
+                          })
+                        : null
+                    }}
+                  />
+                </CoachFold>
               </div>
+              <div className={styles.face}>
+                <Portrait available={livePortrait} reaction={reaction} />
+              </div>
+              <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
+                <Glyph name={paused ? 'play' : 'pause'} size={17} />
+                {paused ? 'Resume session' : 'Pause session'}
+              </button>
             </div>
-            <div className={styles.coach}>
-              <CoachFold
-                headClassName={styles.coachHead}
-                head={
-                  <>
-                    <small>GostanAI</small>
-                    <button
-                      aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
-                      aria-pressed={!prefs.voice}
-                      onClick={() => {
-                        if (prefs.voice) stopSpeech()
-                        setPreferences({ voice: !prefs.voice })
-                      }}
-                    >
-                      <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
-                    </button>
-                  </>
-                }
-              >
-                <p role="status">{status}</p>
-                {subtitle && (
-                  <span className={styles.caption} lang={prefs.language}>
-                    {transcript[subtitle][prefs.language]}
-                  </span>
+            <div className={styles.controlRow}>
+              <div className={styles.drivingKeys} role="group" aria-label="Driving keys">
+                {controls.map(([symbol, key, label]) => (
+                  <Button
+                    variant="secondary"
+                    className={symbol.length > 1 ? `${styles.key} ${styles.wordKey}` : styles.key}
+                    key={key}
+                    aria-label={label}
+                    disabled={paused || mode === 'Loading street'}
+                    onPointerDown={(e) => {
+                      if (reviewing.current || held.current) return
+                      unlock()
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      if (key === ' ') gear.current = 0
+                      keys.current.add(key)
+                    }}
+                    onLostPointerCapture={() => keys.current.delete(key)}
+                  >
+                    {symbol}
+                  </Button>
+                ))}
+                {rules.cue === 'request' && (
+                  <Button
+                    variant="secondary"
+                    disabled={paused}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      keys.current.add('h')
+                    }}
+                    onLostPointerCapture={() => keys.current.delete('h')}
+                  >
+                    Hold for cue
+                  </Button>
                 )}
-                <CoachPanel
-                  trigger={trigger}
-                  note={reading?.cause}
-                  voice={prefs.voice && !muted}
-                  language={prefs.language}
-                  disabled={!!review || paused || mode === 'Loading street'}
-                  onTalkStart={() => {
+              </div>
+              <p className={styles.hint}>
+                WASD or arrows · Space to brake
+                {camera === "Driver's Seat" && ' · Hold Q or E to look'}
+              </p>
+            </div>
+            <div className={styles.actionBar} role="group" aria-label="Practice controls">
+              <Button
+                variant="secondary"
+                disabled={mode !== 'Street view'}
+                onClick={() => {
+                  const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
+                  runtime.current?.camera(next)
+                  setCamera(next)
+                }}
+              >
+                View: {camera}
+              </Button>
+              {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
+              <Button
+                variant="secondary"
+                aria-pressed={muted}
+                onClick={() => {
+                  mute.current = !mute.current
+                  setMuted(mute.current)
+                  if (mute.current) {
                     stopSpeech()
-                    setSubtitle(null)
-                  }}
-                  getSnapshot={() => {
-                    const state = runtime.current?.pose()
-                    const track = runtime.current?.track()
-                    return state && track
-                      ? captureSnapshot({
-                          state,
-                          track,
-                          trigger: config.current.trigger,
-                          step: config.current.step,
-                          speedKmh: speed
-                        })
-                      : null
-                  }}
-                />
-              </CoachFold>
+                    unlocked.current = false
+                    audio.current?.mute()
+                  } else unlock()
+                }}
+              >
+                {muted ? 'Unmute sound' : 'Mute sound'}
+              </Button>
+              <Button variant="secondary" disabled={!started} onClick={() => openReview(false)}>
+                Review my attempt
+              </Button>
+              <Button variant="secondary" onClick={() => openReview(true)}>
+                Watch an example correction
+              </Button>
+              <Button variant="secondary" onClick={() => restart()}>
+                Reset attempt
+              </Button>
+              {connection !== 'Keyboard ready' && (
+                <Button variant="secondary" onClick={disconnectPhone}>
+                  Disconnect phone
+                </Button>
+              )}
             </div>
-            <div className={styles.face}>
-              <Portrait available={livePortrait} reaction={reaction} />
-            </div>
-            <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
-              <Glyph name={paused ? 'play' : 'pause'} size={17} />
-              {paused ? 'Resume session' : 'Pause session'}
-            </button>
+            {phoneError && (
+              <p className={styles.phoneError} role="alert">
+                {phoneError}
+              </p>
+            )}
           </div>
           {paused && <div className={styles.pauseNotice}>Session paused</div>}
-        </div>
-        <section className={styles.deck} aria-label="Practice controls">
-          <div className={styles.condition}>
-            <div>
-              <small>George Town, Penang</small>
-              <h2>{course === 'parallel' ? 'Shophouse Street' : 'Market Court'}</h2>
-            </div>
-            <div>
-              <b>
-                {drill
-                  ? summary(rules)
-                  : trigger === 'traffic'
-                    ? 'Waiting car · ' + rules.lengths + ' lengths'
-                    : trigger === 'pedestrian'
-                      ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
-                      : rules.cue === 'auto'
-                        ? 'Automatic turn cue'
-                        : rules.cue === 'request'
-                          ? touch
-                            ? 'Hold the cue button when you need help turning'
-                            : 'Hold H for the turn cue'
-                          : 'No turn cue'}
-              </b>
-              <span>{mode}</span>
-            </div>
-          </div>
-          <div className={styles.actions}>
-            {controls.map(([symbol, key, label]) => (
-              <button
-                className={symbol.length > 1 ? `${styles.key} ${styles.wordKey}` : styles.key}
-                key={key}
-                aria-label={label}
-                disabled={paused || mode === 'Loading street'}
-                onPointerDown={(e) => {
-                  if (reviewing.current || held.current) return
-                  unlock()
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                  if (key === ' ') gear.current = 0
-                  keys.current.add(key)
-                }}
-                onLostPointerCapture={() => keys.current.delete(key)}
-              >
-                {symbol}
-              </button>
-            ))}
-            {rules.cue === 'request' && (
-              <button
-                disabled={paused}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                  keys.current.add('h')
-                }}
-                onLostPointerCapture={() => keys.current.delete('h')}
-              >
-                Hold for cue
-              </button>
-            )}
-            <p className={styles.help}>
-              {touch
-                ? 'Drive on this phone. Hold ↑ or ↓ to move and ← or → to steer. Tap Brake to stop.'
-                : 'WASD or arrows · Space to brake · The car creeps until you brake'}
-              {!touch && camera === "Driver's Seat" && ' · Hold Q or E to look'}
-            </p>
-          </div>
-          <div className={styles.actions}>
-            <button
-              disabled={mode !== 'Street view'}
-              onClick={() => {
-                const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
-                runtime.current?.camera(next)
-                setCamera(next)
-              }}
-            >
-              View: {camera}
-            </button>
-            {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
-            <button
-              aria-pressed={muted}
-              onClick={() => {
-                mute.current = !mute.current
-                setMuted(mute.current)
-                if (mute.current) {
-                  stopSpeech()
-                  unlocked.current = false
-                  audio.current?.mute()
-                } else unlock()
-              }}
-            >
-              {muted ? 'Unmute sound' : 'Mute sound'}
-            </button>
-            <button disabled={!started} onClick={() => openReview(false)}>
-              Review my attempt
-            </button>
-            <button onClick={() => openReview(true)}>Watch an example correction</button>
-            <button onClick={() => restart()}>Reset attempt</button>
-            {connection !== 'Keyboard ready' && <button onClick={disconnectPhone}>Disconnect phone</button>}
-          </div>
-          {phoneError && <p role="alert">{phoneError}</p>}
-          <div className={styles.details}>
-            <b>Kerb touches · {touches}</b>
-            <small>{vehicles[vehicle].name} · stylised model</small>
-          </div>
-          <PracticeSetupPicker
+          <SetupDrawer
+            open={setupOpen}
+            onOpenChange={(open) => (open ? openSetup() : closeSetup())}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              setupFocus.current?.focus({ preventScroll: true })
+            }}
             setup={setup}
             onChange={changeSetup}
-            onDrive={() => {
-              if (paused) togglePause(false)
-              host.current?.focus({ preventScroll: true })
-              host.current?.scrollIntoView({ block: 'start' })
+            onDrive={driveSetup}
+            trigger={trigger}
+            onExampleChange={(next) => {
+              restart(next, 0)
+              togglePause(true)
             }}
+            reading={reading}
+            onPlan={onPlan}
           />
-          {reading ? (
-            <p>
-              {reading.source} · “{reading.cause}”
-            </p>
-          ) : (
-            <label className={styles.drill}>
-              Saved example{' '}
-              <select value={trigger} onChange={(e) => restart(e.target.value as Trigger, 0)}>
-                <option value="traffic">When a car waits behind me, I rush the turn.</option>
-                <option value="marker">Waiting cars are fine. I lose my turn-in marker.</option>
-                <option value="pedestrian">People walking behind the car make me panic.</option>
-              </select>
-            </label>
-          )}
-        </section>
+        </div>
       </div>
       {review && (
         <Debrief
@@ -675,14 +708,6 @@ export function Practice({
           }}
         />
       )}
-      <nav className={styles.foot} aria-label="Practice navigation">
-        {onPlan ? (
-          <button onClick={onPlan}>Return to my practice plan</button>
-        ) : (
-          <Link href="/plan">Create a practice plan</Link>
-        )}
-        <Link href="/journal">Practice journal ↗</Link>
-      </nav>
       <dialog
         ref={mapDialog}
         className={'ll-dialog ' + styles.mapDialog}
