@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>GostanAI review coach</title>
+    <style>
+      * {
+        margin: 0;
+      }
+      html,
+      body,
+      canvas {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+    <link rel="preload" href="live/model/TaigaReiya.model3.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="live/model/TaigaReiya.moc3" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="live/model/TaigaReiya.4096/texture_00.png" as="image" crossorigin="anonymous" />
+    <script src="live/pixi.js"></script>
+    <script src="live/core.js"></script>
+    <script src="live/display.js"></script>
+  </head>
+  <body>
+    <script>
+      // The large review coach: the same model as portrait.html, framed from head to knees.
+      ;(async () => {
+        const loading = PIXI.live2d.Live2DModel.from('live/model/TaigaReiya.model3.json', { autoInteract: false })
+        const renderer = new PIXI.Renderer({
+          width: innerWidth,
+          height: innerHeight,
+          resolution: Math.min(2, devicePixelRatio || 1),
+          autoDensity: true,
+          backgroundAlpha: 0,
+          antialias: true
+        })
+        document.body.append(renderer.view)
+        const model = await loading
+        const natural = model.height
+        model.anchor.set(0.5, 0)
+        function fit() {
+          renderer.resize(innerWidth, innerHeight)
+          model.scale.set((innerHeight * 1.55) / natural)
+          model.position.set(innerWidth / 2, innerHeight * 0.03)
+        }
+        fit()
+        addEventListener('resize', fit)
+        const stage = new PIXI.Container()
+        stage.addChild(model)
+        const ticker = PIXI.Ticker.shared
+        ticker.maxFPS = 30
+        ticker.add(() => renderer.render(stage), undefined, PIXI.UPDATE_PRIORITY.LOW)
+        const motions = { relaxed: 'Idle', determined: 'Lean', sheepish: 'Nod', happy: 'Greet' }
+        let desired = 'relaxed',
+          running = false
+        async function react() {
+          if (running) return
+          running = true
+          try {
+            let previous
+            do {
+              previous = desired
+              await model.expression('neutral')
+              model.internalModel.motionManager.stopAllMotions()
+              await model.motion(motions[previous], 0, 3)
+              await model.expression(previous)
+            } while (previous !== desired)
+          } finally {
+            running = false
+          }
+        }
+        addEventListener('message', (e) => {
+          if (e.origin !== location.origin || e.source !== parent) return
+          if (Object.hasOwn(motions, e.data?.reaction)) {
+            desired = e.data.reaction
+            void react()
+          } else if (e.data?.talk) void model.motion('Nod', 0, 2)
+        })
+        void react()
+        renderer.render(stage)
+        parent.postMessage({ gostanHero: 'ready' }, location.origin)
+      })().catch(() => parent.postMessage({ gostanHero: 'failed' }, location.origin))
+    </script>
+  </body>
+</html>
