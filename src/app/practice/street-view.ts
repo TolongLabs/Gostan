@@ -88,8 +88,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     aim = new T.Vector3()
   let speedKmh = 0,
     mirrorFrame = 0
-  // Two simple walkers, reused: body, head and a bright shirt so they read from every camera.
-  const walkers = [0xbc4f2f, 0x2f6fbc].map((shirt) => {
+  // Three simple walkers, reused: body, head and a bright shirt so they read from every camera.
+  const walkers = [0xbc4f2f, 0x2f6fbc, 0x3f8f4a].map((shirt) => {
     const figure = new T.Group()
     const body = new T.Mesh(new T.CapsuleGeometry(0.22, 0.85, 4, 10), new T.MeshStandardMaterial({ color: shirt }))
     body.position.y = 0.75
