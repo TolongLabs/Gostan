@@ -6,7 +6,7 @@ import { buildDistrict } from './district'
 import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
 import { level, settle } from './weight'
-import { buildCockpit } from './cockpit'
+import { buildCockpit, seatEye } from './cockpit'
 import { makePerson } from './people'
 import type { State, WalkerPose } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
@@ -14,10 +14,9 @@ import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/c
 
 // Road-wheel full lock (0.58 rad) is one and a quarter turns of the steering wheel, as on the overlay wheel.
 const wheelTurns = (2.5 * Math.PI) / 0.58
-// Each mirror camera, in car-local terms: outward yaw and downward pitch (radians), vertical fov and image width.
-const mirrorAim = { left: [-0.14, 0.12, 24, 256], rear: [0, 0.03, 13, 384], right: [0.14, 0.08, 24, 256] } as const
-// Turn the seated eye a little toward the cabin, so the nearside mirror is in view without looking left.
-const seatYaw = -0.17
+// The seated view looks straight down the driver's line, pitched 7 degrees down; Q shows the nearside mirror.
+const seatYaw = 0,
+  seatPitch = 0.122
 
 export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle: VehicleId) {
   const layout = courses[course]
@@ -46,8 +45,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   scene.fog = haze
   const follow = new T.PerspectiveCamera(50, 1, 0.1, 160)
   // Right-hand drive: the eye sits on the offside of the cabin, above the steering column.
-  const driver = new T.PerspectiveCamera(75, 1, 0.05, 160)
-  const body = vehicles[vehicle]
+  const driver = new T.PerspectiveCamera(64, 1, 0.05, 160)
   const mirror = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 65)
   const target = new T.Vector3(),
     eye = new T.Vector3(),
@@ -68,25 +66,15 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   const chassis = player.userData.chassis as T.Group
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   // The cabin follows the car rigidly (no exterior y scale); only the seated main view shows it.
-  const cabin = buildCockpit(vehicle)
+  const cabin = buildCockpit(vehicle),
+    seat = seatEye(vehicle)
   cabin.group.visible = false
   scene.add(cabin.group)
-  // Each mirror camera renders into a small target shown on its glass; the pane flips it like a mirror.
-  const mirrors = (['left', 'rear', 'right'] as const).map((side) => {
-    const [, , fov, across] = mirrorAim[side]
-    const pane = cabin.panes[side]
-    const { width, height } = (pane.geometry as T.PlaneGeometry).parameters
-    const image = new T.WebGLRenderTarget(across, Math.round((across * height) / width), {
-      type: T.HalfFloatType,
-      samples: software ? 0 : 4
-    })
-    ;(pane.material as T.Material).dispose()
-    pane.material = new T.MeshBasicMaterial({ map: image.texture })
-    return { side, image, view: new T.PerspectiveCamera(fov, width / height, 0.05, 90) }
-  })
-  const carFrame = new T.Matrix4(),
-    glass = new T.Vector3(),
-    aim = new T.Vector3()
+  // Compile the cockpit's shaders while the street loads, not on the first seated frame.
+  cabin.group.visible = true
+  renderer.compile(scene, driver)
+  cabin.group.visible = false
+  const carFrame = new T.Matrix4()
   let speedKmh = 0,
     mirrorFrame = 0
   // One figure per look, reused. Each course starts at a different look, so both streets show variety.
@@ -123,8 +111,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       renderer.shadowMap.needsUpdate = true
       lastShadow = now
     }
-    // Refresh the mirror glass every other seated frame (every third on a software renderer).
-    if (seated && mirrorFrame++ % (software ? 3 : 2) === 0) paintMirrors()
+    if (seated && mirrorFrame++ === 0) cabin.setMirrorScene(player)
     // Inside the cabin, swap the body for the cockpit; the mirrors still show the body.
     player.visible = !seated
     cabin.group.visible = seated
@@ -143,24 +130,6 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     renderer.render(scene, mirror)
     renderer.setScissorTest(false)
   }
-  // Each camera sits at its glass and looks back. The cabin stays hidden, so no pane samples its own target.
-  function paintMirrors() {
-    carFrame.makeRotationY(player.rotation.y).setPosition(player.position)
-    cabin.group.visible = false
-    for (const { side, image, view } of mirrors) {
-      const [yaw, pitch] = mirrorAim[side]
-      glass.copy(cabin.mirrors[side])
-      aim.set(glass.x - 10, glass.y - 10 * Math.tan(pitch), glass.z + 10 * Math.tan(yaw))
-      view.position.copy(glass.applyMatrix4(carFrame))
-      view.lookAt(aim.applyMatrix4(carFrame))
-      // The wing mirrors show the car's flank; the rear-view mirror looks out through the cabin.
-      player.visible = side !== 'rear'
-      renderer.setRenderTarget(image)
-      renderer.render(scene, view)
-    }
-    renderer.setRenderTarget(null)
-    player.visible = true
-  }
   const resize = new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
@@ -175,6 +144,12 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     driver.aspect = w / h
     driver.updateProjectionMatrix()
     renderer.setSize(w, h, false)
+    // A Reflector maps the whole view frustum into its target, and a mirror covers only a small part of it.
+    // Half the canvas resolution keeps the glass sharp at a modest cost.
+    // A software renderer gets a quarter, so the first seated frame stays quick.
+    const scale = renderer.getPixelRatio() / (software ? 4 : 2)
+    for (const pane of Object.values(cabin.panes))
+      pane.getRenderTarget().setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)))
     paint()
   })
   resize.observe(canvas)
@@ -215,6 +190,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         person.pose(p.walked, p.moving)
       })
       player.position.set(-s.x, 0, s.z)
+      // Lets browser tests compare how far the car travels in each view.
+      canvas.dataset.pose = s.x.toFixed(2) + ' ' + s.z.toFixed(2)
       player.rotation.y = Math.PI + s.heading
       waiting.position.set(-s.waitingX, 0, layout.waitingZ)
       const centreX = -Math.sign(s.x) * Math.max(0, Math.abs(s.x) - 7)
@@ -235,19 +212,16 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       if (perspective === "Driver's Seat") {
         const dx = -Math.cos(s.heading),
           dz = Math.sin(s.heading)
-        // Offside (right) of the cabin, a little behind the centre, at seated eye height.
-        const side = body.width * 0.22,
-          back = body.length * 0.08
-        driver.position.set(-s.x - back * dx - dz * side, body.height * 0.8, s.z - back * dz + dx * side)
+        // Offside (right) of the cabin, leaning in toward the wheel (see seatEye in cockpit.ts).
+        carFrame.makeRotationY(player.rotation.y).setPosition(player.position)
+        driver.position.copy(seat).applyMatrix4(carFrame)
         // Positive look turns the head to the right: rotate the heading toward the offside.
         const turn = look + seatYaw
         const lx = dx * Math.cos(turn) - dz * Math.sin(turn),
           lz = dz * Math.cos(turn) + dx * Math.sin(turn)
-        driver.lookAt(
-          driver.position.x + 10 * lx,
-          body.height * 0.8 - 0.9 - 10 * Math.tan(weight.pitch),
-          driver.position.z + 10 * lz
-        )
+        // The car's weight pitch (braking, moving off) adds to the seated look-down.
+        const { x, y, z } = driver.position
+        driver.lookAt(x + 10 * lx, y - 10 * Math.tan(seatPitch + weight.pitch), z + 10 * lz)
         cabin.group.position.copy(player.position)
         cabin.group.rotation.y = player.rotation.y
         const wheel = s.steering * wheelTurns
@@ -264,7 +238,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     },
     dispose() {
       resize.disconnect()
-      for (const { image } of mirrors) image.dispose()
+      for (const pane of Object.values(cabin.panes)) pane.getRenderTarget().dispose()
       const geometries = new Set<T.BufferGeometry>(),
         materials = new Set<T.Material>(),
         textures = new Set<T.Texture>()

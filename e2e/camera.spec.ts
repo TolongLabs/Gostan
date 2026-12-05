@@ -11,7 +11,8 @@ test.describe('a first visit with no saved settings', () => {
   test("starts in the driver's seat", async ({ page }) => {
     test.setTimeout(90000)
     await page.goto('/practice')
-    await expect(page.getByText('Street view', { exact: true })).toBeVisible()
+    // The first frame builds the cockpit and its mirrors, which is slow on CI's software renderer.
+    await expect(page.getByText('Street view', { exact: true })).toBeVisible({ timeout: 30000 })
     await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
     await expect(page.getByText('Hold Q or E to look', { exact: false })).toBeVisible()
   })
