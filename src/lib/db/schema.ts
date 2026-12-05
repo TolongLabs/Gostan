@@ -53,7 +53,9 @@ export const controllerQuestions = pgTable(
       .references(() => controllerSessions.code, { onDelete: 'cascade' }),
     seq: integer('seq').notNull(),
     text: text('text').notNull(),
-    created: timestamp('created', { withTimezone: true }).notNull().defaultNow()
+    created: timestamp('created', { withTimezone: true }).notNull().defaultNow(),
+    // 'question' for Talk, or a phone command such as 'retry'.
+    kind: text('kind').notNull().default('question')
   },
   (table) => [primaryKey({ columns: [table.code, table.seq] })]
 )
