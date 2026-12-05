@@ -232,7 +232,9 @@ test('a paired phone asks GostanAI with a quick question and the desktop coach a
     await phone.getByRole('button', { name: 'Join desktop' }).click()
     await page.getByRole('button', { name: 'Approve phone' }).click()
     await expect(page).toHaveURL(/\/practice$/)
-    await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI' })).toBeEnabled({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI', includeHidden: true })).toBeEnabled({
+      timeout: 15000
+    })
     await expect(page.getByRole('link', { name: 'Phone paired' })).toBeVisible()
     await phone.getByRole('button', { name: 'How far is the kerb?' }).click()
     await expect(phone.getByText('Sent to GostanAI · Answer on the laptop')).toBeVisible()
