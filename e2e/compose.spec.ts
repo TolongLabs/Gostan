@@ -9,7 +9,7 @@ const twoWorries = 'I panic when people walk behind my car while I reverse, and 
 test('a note naming two worries builds one drill with both, next to the exact words', async ({ page }) => {
   await page.goto('/plan')
   await page.getByRole('textbox').fill(twoWorries)
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   const drill = page.getByRole('region', { name: 'Your drill' })
   const people = drill.getByRole('row', { name: /People walking behind the car/ })
   const car = drill.getByRole('row', { name: /A car waiting behind you/ })
@@ -40,7 +40,7 @@ test('stages that do not get harder are refused in one sentence and fixed rising
   )
   await page.goto('/plan')
   await page.getByRole('textbox').fill(twoWorries)
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   const drill = page.getByRole('region', { name: 'Your drill' })
   await expect(drill.getByRole('note')).toHaveText(
     "The AI's stages did not get harder each time, so these stages follow fixed rules built from your words instead."
@@ -60,7 +60,7 @@ test('a learner drives a ready-made drill while theirs is composed, then sees it
   })
   await page.goto('/plan')
   await page.getByRole('textbox').fill(twoWorries)
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Building your drill' })).toContainText(
     'Saved drill · not built from your note'
   )
@@ -77,7 +77,7 @@ test('a learner drives a ready-made drill while theirs is composed, then sees it
 test('a failed AI call offers a saved drill that says it is saved', async ({ page }) => {
   await page.goto('/plan')
   await page.getByRole('textbox').fill('Bila van tunggu belakang I rush the turn.')
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   await expect(page.getByRole('main').getByRole('alert')).toContainText('offline')
   const saved = page.getByRole('region', { name: 'Saved drill' })
   await expect(saved).toContainText('Saved drill · not built from your note')
@@ -89,7 +89,7 @@ test('a stalled AI call stops waiting and offers the saved drill', async ({ page
   await page.route('**/api/compose', () => {})
   await page.goto('/plan')
   await page.getByRole('textbox').fill(twoWorries)
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   await expect(page.getByRole('main').getByRole('alert')).toContainText('could not build your drill in time', {
     timeout: 20_000
   })
@@ -99,8 +99,19 @@ test('a stalled AI call stops waiting and offers the saved drill', async ({ page
 test('a worry the drills cannot show is refused in plain words', async ({ page }) => {
   await page.goto('/plan')
   await page.getByRole('textbox').fill('I struggle with basement pillars at night.')
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+  await page.getByRole('button', { name: 'Build my drill' }).click()
+  // The note reader runs next as the fallback; offline it adds one line after the refusal.
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
     'We could not build this drill. “basement pillars at night” is not something these drills can show yet. Drills can add a car waiting behind you, take away the turn cue, or have people walk behind the car.'
   )
+  await expect(page.getByRole('region', { name: 'Saved drill' })).toBeVisible()
+})
+
+test('one button falls back to the note reader when no drill can be built', async ({ page }) => {
+  await page.goto('/plan')
+  await expect(page.getByRole('button', { name: 'Read my note' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Build my drill' }).click()
+  const reading = page.getByRole('region', { name: 'Note reading' })
+  await expect(reading).toContainText('the car behind creeps closer')
+  await expect(reading).toContainText('Saved example')
 })

@@ -637,8 +637,8 @@ body:has([data-slot='select-content'][data-state='open'])::before {
   min-width: 0;
 }
 .ll-reading h1 {
-  font-size: clamp(32px, 3.1vw, 52px);
-  margin: 4px 54px 32px 0;
+  font-size: clamp(30px, 2.7vw, 39px);
+  margin: 4px 54px 24px 0;
 }
 .ll-shell-theme {
   position: absolute;
@@ -1129,4 +1129,30 @@ body:has([data-slot='select-content'][data-state='open'])::before {
 }
 .ll-setup-footer .ll-vehicle-choice {
   margin-top: 0;
+}
+/* Frosted-glass shell: the canvas stipple stays faintly visible through the rail and panels. */
+.ll-rail,
+.ll-reading,
+.ll-mobilebar,
+.ll-drawer {
+  --glass-dots: radial-gradient(color-mix(in srgb, var(--secondary) 18%, transparent) 0.85px, transparent 1.1px) 0 0 /
+    16px 16px fixed;
+  background: var(--glass-dots), color-mix(in srgb, var(--surface) var(--glass-mix, 62%), transparent);
+  border: 1px solid color-mix(in srgb, var(--edge) 70%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.2);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.2);
+}
+.ll-rail {
+  background: var(--glass-dots), color-mix(in srgb, var(--panel) var(--glass-mix, 62%), transparent);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ll-rail,
+  .ll-reading,
+  .ll-mobilebar,
+  .ll-drawer {
+    background: var(--surface);
+  }
+  .ll-rail {
+    background: var(--panel);
+  }
 }
