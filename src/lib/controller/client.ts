@@ -3,7 +3,8 @@ export type Packet = { drive: number; steer: number; expires: number }
 export class RelayRejected extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly reason?: string
   ) {
     super(message)
   }
@@ -18,7 +19,7 @@ export async function relay<T>(action: string, fields: object = {}, signal?: Abo
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline
   })
   const data = await res.json()
-  if (!res.ok) throw new RelayRejected(data.error || 'Controller disconnected.', res.status)
+  if (!res.ok) throw new RelayRejected(data.error || 'Controller disconnected.', res.status, data.reason)
   return data as T
 }
 export const neutral = (): Packet => ({ drive: 0, steer: 0, expires: 0 })

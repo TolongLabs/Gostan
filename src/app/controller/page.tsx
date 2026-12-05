@@ -140,23 +140,51 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
   useEffect(() => {
     if (!phone || !active) return
     const abort = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
+    // Send on a fixed 100 ms beat without waiting for replies. A hosted round trip can exceed the
+    // 650 ms lease, so waiting for each reply let the lease lapse and paused a connected phone.
+    let inFlight = 0,
+      lastOk = performance.now(),
+      rearming = false
+    function fail(e: unknown) {
+      stop()
+      setError((e as Error).message)
+      if (e instanceof RelayRejected && e.status === 410) {
+        setPhone(null)
+        setApproved(false)
+      }
+    }
+    async function rearm() {
+      rearming = true
+      try {
+        const r = await relay<{ seq: number }>('arm', phone!, abort.signal)
+        seq.current = Math.max(seq.current, r.seq)
+        lastOk = performance.now()
+        setError('')
+      } catch (e) {
+        if (!abort.signal.aborted) fail(e)
+      } finally {
+        rearming = false
+      }
+    }
     async function send() {
+      if (!activeNow.current || rearming || inFlight >= 3) return
+      if (performance.now() - lastOk > 2500) return fail(Error('Phone connection lost. Enable controls again.'))
+      inFlight++
       try {
         const { drive, steer } = motion.current
         await relay('input', { ...phone, seq: ++seq.current, drive, steer: steerButton.current || steer }, abort.signal)
-        if (!abort.signal.aborted && activeNow.current) timer = setTimeout(send, 100)
+        lastOk = performance.now()
       } catch (e) {
-        if (!abort.signal.aborted) {
-          stop()
-          setError((e as Error).message)
-          if (e instanceof RelayRejected && e.status === 410) {
-            setPhone(null)
-            setApproved(false)
-          }
-        }
+        if (abort.signal.aborted || !(e instanceof RelayRejected)) return
+        if (e.reason === 'lease' && !document.hidden) {
+          setError(e.message)
+          if (!rearming) void rearm()
+        } else fail(e)
+      } finally {
+        inFlight--
       }
     }
+    const beat = setInterval(() => void send(), 100)
     const pause = () => {
       stop()
     }
@@ -168,7 +196,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     void send()
     return () => {
       abort.abort()
-      clearTimeout(timer)
+      clearInterval(beat)
       window.removeEventListener('blur', pause)
       document.removeEventListener('visibilitychange', hidden)
       clear()
