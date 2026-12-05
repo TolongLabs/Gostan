@@ -8,6 +8,8 @@ import { Glyph } from '@/components/gostan/brand'
 import { examples, validatedReading, type Reading } from '@/lib/street/reading'
 import type { Trigger } from '@/lib/street/simulation'
 import { ladderName, stepNames } from '@/lib/gostan/device'
+import { checkComposition, mix, primary, quotes } from '@/lib/street/compose'
+import { DrillReview, SavedDrillOffer, readyDrill, type Composed } from './drill-review'
 import styles from './plan.module.css'
 
 type Draft = { note: string; reading: Reading | null; source: string }
@@ -63,6 +65,64 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     [start, setStart] = useState<Trigger | null>(null)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
+  // The drill composer runs beside the note reader; driving a ready-made drill never cancels it.
+  const [composed, setComposed] = useState<Composed | null>(null),
+    [composing, setComposing] = useState(false),
+    [refusal, setRefusal] = useState(''),
+    [composeError, setComposeError] = useState(''),
+    [driving, setDriving] = useState<Composed | null>(null),
+    [waited, setWaited] = useState(false)
+  const composer = useRef<AbortController | null>(null)
+  useEffect(() => () => composer.current?.abort(), [])
+  function resetCompose() {
+    composer.current?.abort()
+    composer.current = null
+    setComposing(false)
+    setComposed(null)
+    setRefusal('')
+    setComposeError('')
+    setWaited(false)
+  }
+  async function compose() {
+    cancel()
+    const asked = note.trim()
+    const controller = new AbortController()
+    composer.current = controller
+    setComposing(true)
+    const timer = setTimeout(() => controller.abort(), 10000)
+    try {
+      const res = await fetch('/api/compose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: asked }),
+        signal: controller.signal
+      })
+      const result = await res.json()
+      if (composer.current !== controller) return
+      if (res.status === 422 && typeof result.refusal === 'string') return setRefusal(result.refusal)
+      if (!res.ok) throw Error(result.error)
+      // Code checks every value again before play.
+      const checked = checkComposition(asked, result.drill)
+      if (!checked.ok) return setRefusal(checked.refusal)
+      setComposed({ note: asked, drill: checked.drill, source: result.source })
+      chooseSetup({ course: checked.drill.course, vehicle: checked.drill.vehicle })
+    } catch (e) {
+      if (composer.current === controller)
+        setComposeError(
+          e instanceof Error && e.name === 'Error'
+            ? e.message
+            : 'The AI could not build your drill in time. Drive the saved drill below or try again.'
+        )
+    } finally {
+      clearTimeout(timer)
+      if (composer.current === controller) setComposing(false)
+    }
+  }
+  function drive(next: Composed, whileWaiting = false) {
+    if (next === readyDrill) chooseSetup({ course: next.drill.course, vehicle: next.drill.vehicle })
+    setWaited(whileWaiting)
+    setDriving(next)
+  }
   useEffect(() => {
     if (remember)
       try {
@@ -77,6 +137,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     setBusy(false)
     setError('')
     setCorrect(false)
+    resetCompose()
   }
   function edit() {
     cancel()
@@ -111,6 +172,36 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       if (request.current === controller) setBusy(false)
     }
   }
+  if (driving)
+    return (
+      <>
+        {waited && (
+          <p className={styles.toast} role="status">
+            {composing
+              ? 'Building your drill from your words…'
+              : composed
+                ? 'Your drill is ready.'
+                : 'Your note could not become a drill.'}{' '}
+            {!composing && (
+              <button className="ll-action" onClick={() => setDriving(null)}>
+                {composed ? 'See my drill' : 'See why'}
+              </button>
+            )}
+          </p>
+        )}
+        <Practice
+          key={driving.note}
+          livePortrait={livePortrait}
+          initialTrigger={primary(driving.drill)}
+          drill={mix(driving.drill)}
+          initialCourse={setup.course}
+          initialVehicle={setup.vehicle}
+          onSetupChange={chooseSetup}
+          reading={{ source: driving.source, cause: quotes(driving.drill).join('” · “') }}
+          onPlan={() => setDriving(null)}
+        />
+      </>
+    )
   if (start)
     return (
       <Practice
@@ -125,8 +216,16 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     )
   const supported = reading && reading.trigger !== 'unsupported' ? reading.trigger : null
   return (
-    <Workspace title={reading ? 'Your Practice Plan' : 'Create Practice Plan'}>
-      {!reading ? (
+    <Workspace title={composed ? 'Your Practice Drill' : reading ? 'Your Practice Plan' : 'Create Practice Plan'}>
+      {composed ? (
+        <DrillReview
+          composed={composed}
+          setup={setup}
+          onSetup={chooseSetup}
+          onEdit={resetCompose}
+          onStart={() => drive(composed)}
+        />
+      ) : !reading ? (
         <div className={styles.create}>
           <h1>What Makes Parking Hard?</h1>
           <p className={styles.intro}>
@@ -166,10 +265,40 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 {error}
               </p>
             )}
-            <button className="ll-action" disabled={busy || !note.trim()}>
-              {busy ? 'Reading your note…' : 'Read my note'}
-            </button>
+            <div className={styles.buttons}>
+              <button className="ll-action" disabled={busy || !note.trim()}>
+                {busy ? 'Reading your note…' : 'Read my note'}
+              </button>
+              <button
+                type="button"
+                className="ll-soft"
+                disabled={composing || !note.trim()}
+                onClick={() => void compose()}
+              >
+                {composing ? 'Building your drill…' : 'Build a drill from my words'}
+              </button>
+            </div>
+            <p className={styles.source}>
+              More than one worry? AI composes your drill from tested building blocks: a car waiting behind you, the
+              turn cue, and people walking behind the car.
+            </p>
           </form>
+          {composing && (
+            <div className={'ll-card ' + styles.offer} role="status">
+              <p>Building your drill from your words. This can take a few seconds.</p>
+              <button className="ll-action" onClick={() => drive(readyDrill, true)}>
+                Drive a ready-made drill while you wait
+              </button>
+            </div>
+          )}
+          {(refusal || composeError) && (
+            <>
+              <p role="alert" className={styles.error}>
+                {refusal ? 'We could not build this drill. ' + refusal : composeError}
+              </p>
+              <SavedDrillOffer onDrive={() => drive(readyDrill)} />
+            </>
+          )}
           <div className={styles.examples}>
             <small>Or try a saved example</small>
             <div>

@@ -1,4 +1,4 @@
-import { advance, condition, start, walkersClear, type State, type Trigger, type Pose } from './simulation'
+import { advance, condition, start, walkersClear, type Mix, type State, type Trigger, type Pose } from './simulation'
 import type { CourseId, VehicleId } from './courses'
 export type Frame = Pose & { frame: number; drive: number; steer: number; waitingX: number }
 export type Attempt = {
@@ -75,7 +75,7 @@ function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean):
   ]
 }
 export function replay(
-  trigger: Trigger,
+  trigger: Trigger | Mix,
   step: number,
   exampleFault = false,
   course: CourseId = 'parallel',

@@ -1,4 +1,4 @@
-import { advance, condition, start, tick, walkersAt, type Trigger, type State } from '@/lib/street/simulation'
+import { advance, condition, start, tick, walkersAt, type Mix, type Trigger, type State } from '@/lib/street/simulation'
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { planView } from './plan-view'
@@ -164,7 +164,7 @@ export async function runStreet(
   )
   return {
     is3D,
-    reset(trigger: Trigger, step: number) {
+    reset(trigger: Trigger | Mix, step: number) {
       state = start(course, vehicle)
       setting = condition(trigger, step, course, vehicle)
       track = begin(course, vehicle)

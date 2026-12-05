@@ -4,7 +4,8 @@ import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
 import { CourseMap } from './course-map'
-import { condition, type Trigger, type State } from '@/lib/street/simulation'
+import { condition, type Mix, type Trigger, type State } from '@/lib/street/simulation'
+import { drillStepNames, summary } from '@/lib/street/compose'
 import Link from 'next/link'
 import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
@@ -43,9 +44,12 @@ export function Practice({
   initialVehicle = 'myvi',
   onSetupChange,
   reading,
+  drill,
   onPlan
 }: {
   livePortrait: boolean
+  /** A composed drill replaces the single-worry ladder; `initialTrigger` still names it for the journal. */
+  drill?: Mix
   onPlan?: () => void
   initialCourse?: CourseId
   initialVehicle?: VehicleId
@@ -83,7 +87,8 @@ export function Practice({
     keys = useRef(new Set<string>()),
     phone = useRef(neutral())
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
-    config = useRef({ trigger: initialTrigger, step: initialStep })
+    config = useRef({ trigger: initialTrigger, step: initialStep }),
+    composed = useRef(drill)
   const audio = useRef<ReturnType<typeof drivingSound> | null>(null),
     unlocked = useRef(false),
     mute = useRef(false),
@@ -95,7 +100,10 @@ export function Practice({
       config.current.trigger,
       config.current.step,
       track,
-      turnError(track, replay(config.current.trigger, config.current.step, false, track.course, track.vehicle)),
+      turnError(
+        track,
+        replay(composed.current ?? config.current.trigger, config.current.step, false, track.course, track.vehicle)
+      ),
       track.course,
       track.vehicle
     )
@@ -217,7 +225,7 @@ export function Practice({
       .then((run) => {
         if (!run || controller.signal.aborted) return
         runtime.current = run
-        run.reset(config.current.trigger, config.current.step)
+        run.reset(composed.current ?? config.current.trigger, config.current.step)
         const initial = run.is3D ? getPreferences().camera : 'Training'
         run.camera(initial)
         setCamera(initial)
@@ -292,14 +300,14 @@ export function Practice({
     setReview(null)
     reviewing.current = false
     if (changedSetup) return
-    runtime.current?.reset(next, level)
+    runtime.current?.reset(drill ?? next, level)
     if (!review) {
       host.current?.focus({ preventScroll: true })
       host.current?.scrollIntoView({ block: 'nearest' })
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(trigger, step, true, course, vehicle) : runtime.current?.track()
+    const track = example ? replay(drill ?? trigger, step, true, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
@@ -311,7 +319,7 @@ export function Practice({
     setReview({ track, example })
   }
   const readSteering = useRef(() => runtime.current?.pose().steering).current
-  const rules = condition(trigger, step, course, vehicle)
+  const rules = condition(drill ?? trigger, step, course, vehicle)
   function togglePause(value: boolean) {
     release()
     stopSpeech()
@@ -358,7 +366,7 @@ export function Practice({
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
-              <h1>{stepNames[trigger][step]}</h1>
+              <h1>{drill ? drillStepNames[step] : stepNames[trigger][step]}</h1>
               <a className={styles.setupLink} href="#practice-setup">
                 {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
               </a>
@@ -456,15 +464,17 @@ export function Practice({
             </div>
             <div>
               <b>
-                {trigger === 'traffic'
-                  ? 'Waiting car · ' + rules.lengths + ' lengths'
-                  : trigger === 'pedestrian'
-                    ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
-                    : rules.cue === 'auto'
-                      ? 'Automatic turn cue'
-                      : rules.cue === 'request'
-                        ? 'Hold H for the turn cue'
-                        : 'No turn cue'}
+                {drill
+                  ? summary(rules)
+                  : trigger === 'traffic'
+                    ? 'Waiting car · ' + rules.lengths + ' lengths'
+                    : trigger === 'pedestrian'
+                      ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
+                      : rules.cue === 'auto'
+                        ? 'Automatic turn cue'
+                        : rules.cue === 'request'
+                          ? 'Hold H for the turn cue'
+                          : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>
@@ -571,7 +581,7 @@ export function Practice({
         <Debrief
           actual={review.track}
           example={review.example}
-          trigger={trigger}
+          trigger={drill ?? trigger}
           step={step}
           prior={prior}
           cue={subtitle ? transcript[subtitle][prefs.language] : null}
