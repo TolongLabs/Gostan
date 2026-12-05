@@ -39,11 +39,35 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId, look
     emissiveIntensity: 0.55
   })
   const taillamp = new T.MeshStandardMaterial({ roughness: 0.18, emissive: 0xc8281e, emissiveIntensity: 0.45 })
+  const brakeStrip = new T.MeshStandardMaterial({ color: 0xff5a40, emissive: 0xff3020, emissiveIntensity: 1.1 })
+  // A Malaysian plate: white characters on black, set on the rear bumper.
+  const plate = (() => {
+    if (!real || typeof document === 'undefined') return null
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.fillStyle = '#111214'
+    ctx.fillRect(0, 0, 256, 64)
+    ctx.strokeStyle = '#3a3c3f'
+    ctx.lineWidth = 4
+    ctx.strokeRect(2, 2, 252, 60)
+    ctx.fillStyle = '#f4f4f0'
+    ctx.font = 'bold 40px Arial, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('PKR 3127', 128, 34)
+    const map = new T.CanvasTexture(canvas)
+    map.colorSpace = T.SRGBColorSpace
+    return new T.MeshStandardMaterial({ map, roughness: 0.35 })
+  })()
   function finish(c: number, color: number) {
     if (c === color) return paint
     if (c === 0x2d4857 || c === 0x2c434a || c === 0x253940 || c === 0x263840 || c === 0x26383a) return glazing
     if (!real) return trim
     if (headlamps.has(c)) return headlamp
+    if (c === 0xff6a50) return brakeStrip
     if (taillamps.has(c)) return taillamp
     if (brightwork.has(c)) return chrome
     if (c === 0x2b3031) return rubber
@@ -214,14 +238,21 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId, look
       body(-1.43, 1.275, 0, 0.22, 0.058, 1.38, color)
       body(-1.8, 0.73, 0, 0.13, 0.23, 1.48, color)
       body(-1.904, 0.48, 0, 0.065, 0.25, 0.78, 0x303b3c)
-      body(-1.942, 0.52, 0, 0.018, 0.105, 0.43, 0xd2cbb6)
+      if (!real) body(-1.942, 0.52, 0, 0.018, 0.105, 0.43, 0xd2cbb6)
       body(-1.917, 0.34, 0, 0.056, 0.1, 1.35, 0x334040)
       body(1.922, 0.485, 0, 0.054, 0.22, 1.1, 0x273439)
       body(1.945, 0.57, 0, 0.024, 0.05, 0.91, 0xadbbba)
       body(1.941, 0.41, 0, 0.037, 0.105, 0.44, 0x394247)
       for (const side of [-1, 1]) {
-        body(-1.71, 0.91, side * 0.761, 0.3, 0.28, 0.102, 0xab463c)
-        body(-1.884, 0.79, side * 0.58, 0.073, 0.125, 0.39, 0xc85545)
+        if (real) {
+          // One rounded lamp cluster per corner: red lens, a brighter inner strip and a clear reverse lens.
+          body(-1.78, 0.86, side * 0.68, 0.17, 0.29, 0.25, 0xab463c)
+          body(-1.867, 0.9, side * 0.68, 0.012, 0.05, 0.19, 0xff6a50)
+          body(-1.867, 0.78, side * 0.68, 0.012, 0.05, 0.13, 0x2c434a)
+        } else {
+          body(-1.71, 0.91, side * 0.761, 0.3, 0.28, 0.102, 0xab463c)
+          body(-1.884, 0.79, side * 0.58, 0.073, 0.125, 0.39, 0xc85545)
+        }
         body(1.71, 0.686, side * 0.616, 0.34, 0.09, 0.32, 0xffe8be)
         body(0.4, 1.017, side * 0.831, 0.22, 0.11, 0.12, color)
         body(-0.46, 1.1, side * 0.752, 0.095, 0.4, 0.065, 0x26383a)
@@ -251,6 +282,12 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId, look
         mesh.castShadow = mesh.receiveShadow = true
         ;(geometry === wheel ? group : chassis).add(mesh)
       }
+    }
+    if (plate && model === 'myvi') {
+      const number = new T.Mesh(new T.PlaneGeometry(0.43, 0.105), plate)
+      number.position.set(-1.952, 0.52, 0)
+      number.rotation.y = -Math.PI / 2
+      chassis.add(number)
     }
     group.scale.y = profile.height / (model === 'mpv' ? 1.7 : model === 'sedan' ? 1.386 : 1.36)
     group.rotation.y = Math.PI
