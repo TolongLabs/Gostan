@@ -21,8 +21,17 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width > 500 ? 900 : 844 })
     await kerbTouch(page)
     const review = page.getByRole('region', { name: 'GostanAI review' })
-    await expect(review.getByRole('img', { name: 'GostanAI coach' })).toBeVisible()
-    await expect(review.getByRole('img', { name: 'GostanAI coach' })).toHaveAttribute('data-reaction', 'sheepish')
+    const coach = review.getByRole('img', { name: 'GostanAI coach' })
+    await expect(coach).toBeVisible()
+    await expect(coach).toHaveAttribute('data-reaction', 'sheepish')
+    // Without WebGL and with reduced motion, the still is shown at the large hero size.
+    await expect(coach).toHaveAttribute('data-renderer', 'still')
+    const box = (await coach.boundingBox())!
+    if (width > 1000) {
+      expect(box.height).toBeGreaterThanOrEqual(480)
+      // About 43% of the review column, which is capped at 1280 px with side padding.
+      expect(box.width).toBeGreaterThanOrEqual(440)
+    } else expect(box.height).toBeGreaterThanOrEqual(300)
     await expect(review.locator('dt')).toHaveText(['Went well', 'Watch', 'Try next'])
     await expect(review.locator('[data-line="wrong"] dd')).toHaveText('The rear wheel touched the kerb 1 time.')
     for (const line of await review.locator('dd').allTextContents()) {
@@ -35,8 +44,8 @@ for (const width of [1440, 390]) {
     const shots = process.env.REVIEW_SHOTS
     if (shots) {
       await review.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${shots}/review-${width}-page.png` })
-      await review.screenshot({ path: `${shots}/review-${width}.png` })
+      await page.screenshot({ path: `${shots}/review-v2-${width}-page.png` })
+      await review.screenshot({ path: `${shots}/review-v2-${width}.png` })
     }
   })
 }
