@@ -75,19 +75,35 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   scene.add(cabin.group)
   // Each mirror camera renders into a target with its glass's aspect, so the image is neither cropped nor
   // stretched; the pane flips it like a mirror and tints it slightly cool.
+  // The target is flagged like an XR target so the street renders into it already tone-mapped and
+  // sRGB-encoded, exactly as on screen. Every material then keeps one shader program for both the
+  // mirrors and the screen, instead of switching programs (and making garbage) several times a frame.
   const mirrors = (['left', 'rear', 'right'] as const).map((side) => {
     const [, , across, pixels] = mirrorAim[side]
     const pane = cabin.panes[side]
     const aspect = pane.userData.aspect as number
     const image = new T.WebGLRenderTarget(pixels, Math.round(pixels / aspect), {
-      type: T.HalfFloatType,
+      colorSpace: T.SRGBColorSpace,
       samples: software ? 0 : 4
     })
+    image.texture.internalFormat = 'RGBA8'
+    Object.assign(image, { isXRRenderTarget: true })
     ;(pane.material as T.Material).dispose()
-    pane.material = new T.MeshBasicMaterial({ map: image.texture, color: 0xdce6ec })
+    // The pixels are display-ready, so the glass shows them as they are, with a slight cool tint.
+    pane.material = new T.ShaderMaterial({
+      uniforms: { map: { value: image.texture } },
+      vertexShader:
+        'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader:
+        'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb * vec3(0.88, 0.93, 0.96), 1.0); }'
+    })
     const fov = (2 * Math.atan(Math.tan((across * Math.PI) / 360) / aspect) * 180) / Math.PI
     return { side, image, view: new T.PerspectiveCamera(fov, aspect, 0.05, 90) }
   })
+  // Compile the cockpit's shaders while the street loads, not on the first seated frame.
+  cabin.group.visible = true
+  renderer.compile(scene, driver)
+  cabin.group.visible = false
   const carFrame = new T.Matrix4(),
     glass = new T.Vector3(),
     aim = new T.Vector3()
