@@ -112,7 +112,12 @@ export function Practice({
     stalled = useRef(false),
     phone = useRef(neutral())
   const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
-  const phoneQuestion = usePhoneQuestions(connection === 'Phone paired' || connection === 'Phone connected')
+  // Retry on the phone is the desktop's own Retry: it closes a review and restarts the same step.
+  const phoneQuestion = usePhoneQuestions(connection === 'Phone paired' || connection === 'Phone connected', (c) => {
+    if (c.kind !== 'retry') return
+    restart()
+    setStatus('Retry from phone')
+  })
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
     config = useRef({ trigger: initialTrigger, step: initialStep }),
     composed = useRef(drill)

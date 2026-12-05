@@ -1,6 +1,8 @@
 import {
   ask,
   askQuestion,
+  command,
+  sendCommand,
   listQuestions,
   readQuestions,
   unavailable,
@@ -24,9 +26,15 @@ async function run(work: () => Promise<QuestionResult>) {
   }
 }
 
-/** The paired phone sends one question for GostanAI. */
+/** The paired phone sends one question for GostanAI, or one allowlisted command such as Retry. */
 export async function POST(request: Request) {
-  const parsed = askQuestion.safeParse(await request.json().catch(() => null))
+  const body = await request.json().catch(() => null)
+  if (body && typeof body === 'object' && 'command' in body) {
+    const parsed = sendCommand.safeParse(body)
+    if (!parsed.success) return Response.json({ error: 'Unknown phone command.' }, { status: 400, headers: noStore })
+    return run(() => command(getDb(), parsed.data))
+  }
+  const parsed = askQuestion.safeParse(body)
   if (!parsed.success) return invalid()
   return run(() => ask(getDb(), parsed.data))
 }

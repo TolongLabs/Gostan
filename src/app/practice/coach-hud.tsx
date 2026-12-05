@@ -85,14 +85,29 @@ export function CoachHub({
     [pinned, setPinned] = useState(false),
     [keyboard, setKeyboard] = useState(false)
   const open = hover || pinned || keyboard
+  // A short grace period lets the pointer travel from the portrait to the bubbles without closing them.
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cancelClose = () => {
+    if (closing.current) clearTimeout(closing.current)
+    closing.current = null
+  }
+  useEffect(() => cancelClose, [])
   return (
     <div
       className={styles.hub + (className ? ' ' + className : '')}
-      onPointerEnter={(event) => event.pointerType !== 'touch' && setHover(true)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'touch') return
+        cancelClose()
+        setHover(true)
+      }}
       onPointerLeave={(event) => {
         if (event.pointerType === 'touch') return
-        setHover(false)
-        setPinned(false)
+        cancelClose()
+        closing.current = setTimeout(() => {
+          closing.current = null
+          setHover(false)
+          setPinned(false)
+        }, 300)
       }}
       onFocus={(event) => {
         if (event.target.matches(':focus-visible')) setKeyboard(true)
