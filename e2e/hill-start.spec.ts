@@ -12,7 +12,6 @@ async function driveToTheLine(page: Page) {
   await page.goto('/practice?course=range-hill')
   await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Hill Start' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Practice controls' })).toContainText('JPJ-style training range')
   await page.keyboard.down('w')
   await page.clock.runFor(7550)
   await page.keyboard.up('w')

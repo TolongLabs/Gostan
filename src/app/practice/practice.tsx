@@ -536,15 +536,17 @@ export function Practice({
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
               <h1>{drill ? (drill.names?.[step] ?? customStepName(step)) : stepNames[trigger][step]}</h1>
-              <Button
-                variant="ghost"
-                className={styles.setupLink}
-                aria-haspopup="dialog"
-                aria-expanded={setupOpen}
-                onClick={openSetup}
-              >
-                {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
-              </Button>
+              <h2 className={styles.courseHeading}>
+                <Button
+                  variant="ghost"
+                  className={styles.setupLink}
+                  aria-haspopup="dialog"
+                  aria-expanded={setupOpen}
+                  onClick={openSetup}
+                >
+                  {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
+                </Button>
+              </h2>
               <div className={styles.conditionReadout}>
                 <span>
                   {courses[course].kind === 'hill'
@@ -642,7 +644,9 @@ export function Practice({
                   <b>{speed < 0 ? 'R' : speed > 0 ? 'D' : 'N'}</b>
                 </div>
                 <div>
-                  <small>Kerb touches</small>
+                  <small>
+                    Kerb touches<span className="sr-only"> · </span>
+                  </small>
                   <b>{touches}</b>
                 </div>
               </div>
@@ -745,9 +749,11 @@ export function Practice({
                     </Button>
                   )}
                 </div>
-                <p className={styles.hint}>
-                  WASD or arrows · Space to brake · The car creeps until you brake · Hold T to talk · P to pause
-                  {camera === "Driver's Seat" && ' · Hold Q or E to look'}
+                <p className={touch ? styles.hint + ' ' + styles.touchHint : styles.hint}>
+                  {touch
+                    ? 'Drive on this phone. Hold ↑ or ↓ to move and ← or → to steer. Tap Brake to stop.'
+                    : 'WASD or arrows · Space to brake · The car creeps until you brake · Hold T to talk · P to pause'}
+                  {!touch && camera === "Driver's Seat" && ' · Hold Q or E to look'}
                 </p>
               </div>
               <div className={styles.actionBar} role="group" aria-label="Practice controls">

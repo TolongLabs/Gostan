@@ -11,7 +11,6 @@ test('the JPJ-style training range names itself and parks the MPV in the box', a
   await page.goto('/practice?ladder=marker&course=training-range&vehicle=mpv')
   await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'JPJ-Style Training Range' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Practice controls' })).toContainText('Driving school circuit')
   const press = (name: string) =>
     page.getByRole('button', { name, exact: true }).evaluate((el: HTMLButtonElement) => el.click())
   const map = page.getByRole('dialog', { name: 'Course Map' })

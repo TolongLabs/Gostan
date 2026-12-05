@@ -67,6 +67,10 @@
 .reviewMetrics > div:last-child b {
   color: #f5ea4c;
 }
+.courseHeading {
+  margin: 0;
+  font: inherit;
+}
 .identity h1 {
   font-size: clamp(20px, 2.15vw, 35px);
   margin: 4px 0;
@@ -363,7 +367,7 @@
   .drivingKeys {
     display: flex;
   }
-  .hint {
+  .hint:not(.touchHint) {
     display: none;
   }
 }

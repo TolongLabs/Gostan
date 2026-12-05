@@ -75,10 +75,8 @@ test('a spoken line shows the dialogue, which hides about 6 s later unless the p
 })
 
 test('holding the Talk bubble stops at release and leaves keyboard driving unchanged', async ({ page }) => {
-  await page.goto('/practice')
-  // Wait for the page to hydrate before choosing the drill, so the choice is not lost.
+  await page.goto('/practice?ladder=marker')
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI', includeHidden: true })).toBeEnabled()
-  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
   await expect(page.getByText('Automatic turn cue')).toBeVisible()
   await portrait(page).hover()
   const talk = page.getByRole('button', { name: 'Hold to talk to GostanAI' })
@@ -97,10 +95,8 @@ test('holding the Talk bubble stops at release and leaves keyboard driving uncha
 })
 
 test('clicking a bubble gives Space back to the brake, and P pauses and resumes', async ({ page }) => {
-  await page.goto('/practice')
-  // Wait for the page to hydrate before choosing the drill, so the choice is not lost.
+  await page.goto('/practice?ladder=marker')
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI', includeHidden: true })).toBeEnabled()
-  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
   await expect(page.getByText('Automatic turn cue')).toBeVisible()
   await portrait(page).hover()
   const mute = page.getByRole('button', { name: 'Mute coach voice' })
@@ -160,8 +156,9 @@ for (const size of [
   { width: 844, height: 390 },
   { width: 1280, height: 800 }
 ]) {
-  test(`at ${size.width}x${size.height} long feedback scrolls inside a bounded coach dialogue`, async ({ page }) => {
-    await page.setViewportSize(size)
+  test(`at ${size.width}x${size.height} long feedback scrolls inside a bounded coach dialogue`, async ({ browser }) => {
+    // The on-screen Brake shows only on touch screens.
+    const page = await browser.newPage({ hasTouch: true, viewport: size })
     await page.goto('/practice')
     await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI', includeHidden: true })).toBeEnabled()
     await page.keyboard.down('t')
