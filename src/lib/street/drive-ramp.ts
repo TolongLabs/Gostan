@@ -2,9 +2,9 @@ import { tick } from './simulation'
 
 // Drive is a fraction of full speed: advance() moves the car drive * 1.6 m/s.
 export const fullSpeed = 1.6
-// Rates in m/s²: build up to full speed in about 0.6 s, brake from it in about
+// Rates in m/s²: build up to full speed in about 0.45 s, brake from it in about
 // 0.4 s over about 0.3 m, and roll down to the creep on engine braking alone.
-export const accelerate = 2.7
+export const accelerate = 3.6
 export const brake = 4
 export const engineBrake = 1.5
 

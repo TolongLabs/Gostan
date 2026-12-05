@@ -7,6 +7,7 @@ import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
 import { level, settle } from './weight'
 import { buildCockpit } from './cockpit'
+import { makePerson } from './people'
 import type { State, WalkerPose } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
@@ -88,19 +89,14 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     aim = new T.Vector3()
   let speedKmh = 0,
     mirrorFrame = 0
-  // Two simple walkers, reused: body, head and a bright shirt so they read from every camera.
-  const walkers = [0xbc4f2f, 0x2f6fbc].map((shirt) => {
-    const figure = new T.Group()
-    const body = new T.Mesh(new T.CapsuleGeometry(0.22, 0.85, 4, 10), new T.MeshStandardMaterial({ color: shirt }))
-    body.position.y = 0.75
-    const head = new T.Mesh(new T.SphereGeometry(0.15, 12, 10), new T.MeshStandardMaterial({ color: 0x8a5a3c }))
-    head.position.y = 1.55
-    body.castShadow = head.castShadow = true
-    figure.add(body, head)
-    figure.visible = false
-    scene.add(figure)
-    return figure
+  // One figure per look, reused. Each course starts at a different look, so both streets show variety.
+  const walkers = [0, 1, 2, 3].map((variant) => {
+    const person = makePerson(variant)
+    person.group.visible = false
+    scene.add(person.group)
+    return person
   })
+  const firstLook = Math.max(0, Object.keys(courses).indexOf(course))
   const ambient = new T.HemisphereLight(0xfff4de, 0x8b9290, 1.45)
   scene.add(ambient)
   const sun = new T.DirectionalLight(0xffe1b0, 2.35)
@@ -209,13 +205,14 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       chassis.rotation.z = weight.pitch
       cabin.group.rotation.z = weight.pitch
       canvas.dataset.pitch = weight.pitch.toFixed(3)
-      // Figure i is always walker i, so a figure never jumps to another person.
-      walkers.forEach((figure, i) => {
-        const p = people[i]
-        figure.visible = !!p
+      // Walker i always wears look firstLook + i; the gait follows the distance walked, not the wall clock.
+      walkers.forEach((person, look) => {
+        const p = people[(look - firstLook + walkers.length) % walkers.length]
+        person.group.visible = !!p
         if (!p) return
-        figure.position.set(-p.x, 0, p.z)
-        figure.rotation.y = Math.atan2(-Math.cos(p.heading), Math.sin(p.heading))
+        person.group.position.set(-p.x, 0, p.z)
+        person.group.rotation.y = Math.atan2(-Math.cos(p.heading), Math.sin(p.heading))
+        person.pose(p.walked, p.moving)
       })
       player.position.set(-s.x, 0, s.z)
       player.rotation.y = Math.PI + s.heading
