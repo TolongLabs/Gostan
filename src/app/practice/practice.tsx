@@ -12,7 +12,7 @@ import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
-import { replay, turnError, type Attempt } from '@/lib/street/replay'
+import { demonstration, replay, turnError, type Attempt } from '@/lib/street/replay'
 import { captureSnapshot } from '@/lib/coach/snapshot'
 import { CoachFold } from './coach-fold'
 import { CoachPanel } from './coach-panel'
@@ -353,7 +353,7 @@ export function Practice({
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(drill ?? trigger, step, false, course, vehicle) : runtime.current?.track()
+    const track = example ? demonstration(drill ?? trigger, step, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
