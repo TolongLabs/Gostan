@@ -189,6 +189,9 @@
   gap: 16px;
   margin: 24px 0;
 }
+.ll-history-tools {
+  flex-wrap: wrap;
+}
 .ll-filter {
   display: flex;
   align-items: center;
