@@ -18,7 +18,7 @@ function subscribeMotion(update: () => void) {
   return () => q.removeEventListener('change', update)
 }
 
-/** Large Taiga: the Live2D model when it loads, otherwise the same-size still of her expression. */
+/** Taiga's head and shoulders: the Live2D model when it loads, otherwise the same crop of her expression still. */
 function Coach({ reaction, talk }: { reaction: (typeof face)[keyof typeof face]; talk: number }) {
   const motion = useSyncExternalStore(
     subscribeMotion,

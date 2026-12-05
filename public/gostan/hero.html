@@ -28,7 +28,7 @@
   </head>
   <body>
     <script>
-      // The large review coach: the same model as portrait.html, framed from head to knees.
+      // The review coach: the same model as portrait.html, sharp at the frame's own size.
       ;(async () => {
         const loading = PIXI.live2d.Live2DModel.from('live/model/TaigaReiya.model3.json', { autoInteract: false })
         const renderer = new PIXI.Renderer({
@@ -42,11 +42,12 @@
         document.body.append(renderer.view)
         const model = await loading
         const natural = model.height
-        model.anchor.set(0.5, 0)
+        // The same head-and-shoulders framing as portrait.html (650 px model in a 144 px frame), at any size.
+        model.anchor.set(0.5, 0.172)
         function fit() {
           renderer.resize(innerWidth, innerHeight)
-          model.scale.set((innerHeight * 1.55) / natural)
-          model.position.set(innerWidth / 2, innerHeight * 0.03)
+          model.scale.set((innerHeight * 650) / 144 / natural)
+          model.position.set(innerWidth / 2, (innerHeight * 76) / 144)
         }
         fit()
         addEventListener('resize', fit)
