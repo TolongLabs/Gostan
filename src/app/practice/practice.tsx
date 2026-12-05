@@ -467,6 +467,9 @@ export function Practice({
             <button type="button" aria-keyshortcuts="R" onClick={() => restart()}>
               Restart run <kbd aria-hidden="true">R</kbd>
             </button>
+            <button type="button" onClick={() => openReview(false)}>
+              End run and review
+            </button>
           </div>
         </section>
       )}

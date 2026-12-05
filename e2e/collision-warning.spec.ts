@@ -22,6 +22,7 @@ async function expectCollision(page: Page, hits: number) {
   ).toBeVisible()
   await expect(notice.getByRole('button', { name: 'Keep driving', exact: true })).toBeVisible()
   await expect(notice.getByRole('button', { name: 'Restart run', exact: true })).toBeVisible()
+  await expect(notice.getByRole('button', { name: 'End run and review', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Attempt debrief' })).toBeHidden()
 
   const box = (await notice.boundingBox())!

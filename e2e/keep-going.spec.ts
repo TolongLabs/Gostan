@@ -30,7 +30,10 @@ test('a kerb touch keeps the attempt going until the learner chooses End and rev
   await page.clock.runFor(48)
   await expect(debrief).toBeHidden()
 
-  await page.getByRole('button', { name: 'End and review' }).click()
+  await page
+    .getByRole('region', { name: 'Collision warning' })
+    .getByRole('button', { name: 'End run and review' })
+    .click()
   await expect(debrief).toBeVisible()
   await expect(debrief).toContainText('1 kerb touch')
   await expect(debrief).toContainText('Attempt ended before parking')
