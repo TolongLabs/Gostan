@@ -366,7 +366,7 @@ export function Practice({
   return (
     <section className={'ll-product ' + styles.practice}>
       <div hidden={!!review}>
-        <div className={styles.street}>
+        <div className={styles.street} data-seated={camera === "Driver's Seat" || undefined}>
           <div
             ref={host}
             tabIndex={0}

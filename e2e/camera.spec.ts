@@ -92,6 +92,11 @@ test("the driver's seat view turns the on-screen wheel with the steering keys", 
   await press('View: Follow')
   await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
   await expect(page.getByText('Rear view', { exact: true })).toBeVisible()
+  // The seat clears the street: the coach, the brake and the way out stay.
+  await expect(page.getByRole('button', { name: 'Pause session' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Open course map' })).toBeHidden()
+  await expect(page.getByText('GostanAI', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
   const wheel = page.getByTestId('steering-wheel')
   await expect(wheel).toHaveCount(1)
   await page.clock.runFor(64)

@@ -180,6 +180,14 @@
   min-height: 44px;
   padding: 8px 13px;
 }
+/* Driver's Seat clears the street: only the coach stays on top. The panels keep their space,
+   so the coach does not move. */
+.street[data-seated] .hudTop,
+.street[data-seated] .gauges,
+.street[data-seated] .face,
+.street[data-seated] .pause {
+  visibility: hidden;
+}
 .pauseNotice {
   position: absolute;
   inset: 44% auto auto 50%;
