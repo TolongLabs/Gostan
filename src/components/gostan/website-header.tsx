@@ -36,6 +36,7 @@ export function WebsiteHeader() {
       <Brand />
       <nav aria-label="Primary">
         <ThemeSwitch />
+        <Link href="/settings">Settings</Link>
         <Link href="/journal">
           <span className="ll-full-label">Practice </span>Journal <Glyph name="arrow-up-right" size={16} />
         </Link>
