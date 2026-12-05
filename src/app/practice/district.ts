@@ -1,8 +1,12 @@
 import * as T from 'three'
 import { courses, type CourseId } from '@/lib/street/courses'
 import { roadMarkings } from '@/lib/street/markings'
+import type { Look } from './scenery/look'
+import { surface } from './scenery/surfaces'
+import { buildShophouseRow, type ShopUnit } from './scenery/shophouses'
 
-export function buildDistrict(scene: T.Scene, id: CourseId) {
+export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classic', anisotropy = 1) {
+  const real = look === 'real'
   const { bounds } = courses[id]
   const market = id === 'reverse-bay'
   const backShift = bounds.minZ + 4.2,
@@ -55,8 +59,10 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
   pitchedRoof.translate(0, 0, -0.5).rotateY(Math.PI / 2)
 
   const staticMaterial = new T.MeshStandardMaterial({ roughness: 0.88 })
+  // The paint is the instance colour, multiplied over the concrete photo in the real look.
+  const kerb = real ? surface('pavement', 0.42, 0.42, 1, anisotropy, 0xffffff, 3.4) : staticMaterial
   const transform = new T.Object3D()
-  const batches = new Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color }[]>()
+  const batches = new Map<T.Material, Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color }[]>>()
   function part(
     x: number,
     y: number,
@@ -66,15 +72,18 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
     d: number,
     color: number,
     geometry: T.BufferGeometry = box,
-    angle = 0
+    angle = 0,
+    material: T.Material = staticMaterial
   ) {
     transform.position.set(x, y, z)
     transform.scale.set(w, h, d)
     transform.rotation.set(0, angle, 0)
     transform.updateMatrix()
-    const batch = batches.get(geometry) ?? []
+    const byGeometry = batches.get(material) ?? new Map()
+    const batch = byGeometry.get(geometry) ?? []
     batch.push({ matrix: transform.matrix.clone(), color: new T.Color(color) })
-    batches.set(geometry, batch)
+    byGeometry.set(geometry, batch)
+    batches.set(material, byGeometry)
   }
   const grain = new Uint8Array(128 * 128 * 4)
   let seed = 37
@@ -92,7 +101,9 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
   asphalt.magFilter = T.LinearFilter
   asphalt.needsUpdate = true
   const roadGeometry = new T.PlaneGeometry(150, bounds.maxZ - bounds.minZ)
-  const roadMaterial = new T.MeshStandardMaterial({ map: asphalt, roughness: 1 })
+  const roadMaterial = real
+    ? surface('asphalt', 150, bounds.maxZ - bounds.minZ, 4.2, anisotropy, 0xe4e0d8, 1.1, Math.PI / 2)
+    : new T.MeshStandardMaterial({ map: asphalt, roughness: 1 })
   const road = new T.Mesh(roadGeometry, roadMaterial)
   road.rotation.x = -Math.PI / 2
   road.position.z = (bounds.minZ + bounds.maxZ) / 2
@@ -101,10 +112,18 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
   part(0, -0.18, 0, 240, 0.15, 220, 0x889376)
   for (const side of [-1, 1]) {
     const edge = side > 0 ? bounds.maxZ : bounds.minZ
-    part(0, 0.04, edge + side * 2, 150, 0.18, 4, 0xbdb6a3)
+    if (real) {
+      // Concrete pavers on the pavement and a sawn concrete kerb, both from CC0 photo textures.
+      const pavement = new T.Mesh(box, surface('pavement', 150, 4, 2.4, anisotropy, 0xf4eadb, 2.1))
+      pavement.position.set(0, 0.04, edge + side * 2)
+      pavement.scale.set(150, 0.18, 4)
+      pavement.receiveShadow = true
+      scene.add(pavement)
+    } else part(0, 0.04, edge + side * 2, 150, 0.18, 4, 0xbdb6a3)
     for (let x = -54; x <= 54; x++) {
-      part(x, 0.12, edge + side * 0.08, 0.977, 0.19, 0.16, x % 9 === 0 ? 0xb6b8aa : 0xd4ccba)
-      if (x % 2 === 0) part(x, 0.134, edge + side * 2, 0.016, 0.006, 3.96, 0x9b9588)
+      // Black and white blocks, as on Malaysian kerbs, so the main hazard reads from every view.
+      part(x, 0.12, edge + side * 0.08, 0.977, 0.19, 0.16, x % 2 === 0 ? 0xf4f2ec : 0x1d1f20, box, 0, kerb)
+      if (x % 2 === 0 && !real) part(x, 0.134, edge + side * 2, 0.016, 0.006, 3.96, 0x9b9588)
     }
   }
   for (const mark of roadMarkings(id)) {
@@ -138,21 +157,33 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
     }
   }
   const pastel = [0xddc69e, 0xb3c5b4, 0xc4afb1, 0xdac695]
+  const hex = (colour: number) => '#' + colour.toString(16).padStart(6, '0')
+  const names = [
+    ['KEDAI KOPI', 'George Town Coffee House'],
+    ['KEDAI BASIKAL', 'Bicycle Repair'],
+    ['KEDAI ROTI', 'Penang Bakery']
+  ]
+  // The detailed rows are built around the parallel street's frontage (+z faces the road).
+  function shophouseRow(units: ShopUnit[], z: number, turn: number) {
+    const row = buildShophouseRow(units, { anisotropy })
+    row.group.position.z = z
+    row.group.rotation.y = turn
+    scene.add(row.group)
+    signs.push(...row.signs)
+  }
+  const backRow: ShopUnit[] = []
   // The repeated five-foot way, shutters and party walls read as a continuous shop row.
   for (let i = -14; i <= 14; i++) {
     const x = i * 3.85,
       paint = pastel[(i + 16) % 4]
     if (market && Math.abs(x) < 19) continue
     if (!market && (i === -4 || i === 7)) continue
-    if (i % 3 === 0) {
-      const names = [
-        ['KEDAI KOPI', 'George Town Coffee House'],
-        ['KEDAI BASIKAL', 'Bicycle Repair'],
-        ['KEDAI ROTI', 'Penang Bakery']
-      ]
-      const n = names[Math.abs(i / 3) % 3]
-      shopSign(x, n[0], n[1], -5.46 + backShift)
+    const n = i % 3 === 0 ? names[Math.abs(i / 3) % 3] : null
+    if (real && !market) {
+      backRow.push({ x, width: 3.85, paint: hex(paint), sign: n ? { title: n[0], subtitle: n[1] } : undefined })
+      continue
     }
+    if (n) shopSign(x, n[0], n[1], -5.46 + backShift)
     part(x, 1.9, backShift - 8.1, 3.82, 3.8, 3.4, paint)
     part(x, 3.9, backShift - 8.1, 3.87, 1.08, 3.78, 0x984e38, pitchedRoof)
     part(x, 3.88, backShift - 6.19, 3.86, 0.14, 0.17, 0xbd855a)
@@ -178,16 +209,24 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
     for (const offset of [-1.68, 1.68]) part(x + offset, 0.92, backShift - 5.58, 0.22, 1.83, 0.26, paint)
     part(x, 3.62, backShift - 6.3, 3.84, 0.13, 0.27, 0xf2dfb9)
   }
+  if (backRow.length) shophouseRow(backRow, backShift, 0)
+  const frontRow: ShopUnit[] = []
   // Continue the neighbourhood past the working bay and leave its sightlines clear.
   for (let i = -16; i <= 16; i++) {
     const x = i * 4.5
     if (Math.abs(x) < 21) continue
+    if (real && !market) {
+      // Turned to face the road; the five-foot way starts at the back of the far pavement.
+      frontRow.push({ x: -x, width: 4.5, paint: hex(pastel[Math.abs(i) % 4]) })
+      continue
+    }
     part(x, 2, frontShift + 8.9, 4.45, 4, 4.3, pastel[Math.abs(i) % 4])
     part(x, 4.02, frontShift + 8.9, 4.5, 0.95, 4.6, 0xa05842, pitchedRoof)
     for (const off of [-1.05, 1.05]) part(x + off, 2.76, frontShift + 6.72, 0.9, 1.12, 0.09, 0x405953)
     part(x, 1.95, frontShift + 6.23, 4.45, 0.18, 1.1, 0xd2ba8c)
     part(x, 0.87, frontShift + 6.66, 3.3, 1.68, 0.14, 0x584e46)
   }
+  if (frontRow.length) shophouseRow(frontRow, bounds.maxZ - 1.4, Math.PI)
   for (const x of [-42, -30, -18, -7.8, 6.25, 18, 30, 42]) {
     if (market && Math.abs(x) < 19) continue
     part(x, 0.45, backShift - 4.95, 0.53, 0.63, 0.53, 0xa77351)
@@ -345,14 +384,15 @@ export function buildDistrict(scene: T.Scene, id: CourseId) {
     const a = (i * 2 * Math.PI) / 16
     part(66 * Math.cos(a), -5, 60 * Math.sin(a), 28 + (i % 3) * 4, 10 + (i % 4) * 2, 24, 0x789887, foliage, a)
   }
-  for (const [geometry, items] of batches) {
-    const mesh = new T.InstancedMesh(geometry, staticMaterial, items.length)
-    items.forEach(({ matrix, color }, i) => {
-      mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, color)
-    })
-    mesh.castShadow = mesh.receiveShadow = true
-    scene.add(mesh)
-  }
+  for (const [material, byGeometry] of batches)
+    for (const [geometry, items] of byGeometry) {
+      const mesh = new T.InstancedMesh(geometry, material, items.length)
+      items.forEach(({ matrix, color }, i) => {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, color)
+      })
+      mesh.castShadow = mesh.receiveShadow = true
+      scene.add(mesh)
+    }
   return signs
 }

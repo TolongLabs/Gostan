@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { condition, walkersAt, type Trigger } from '@/lib/street/simulation'
+import { condition, walkersAt, type Mix, type Trigger } from '@/lib/street/simulation'
 import { courses, vehicles } from '@/lib/street/courses'
 import { roadMarkings } from '@/lib/street/markings'
 import { drawPavement, drawPlanCar } from './plan-view'
@@ -8,6 +8,31 @@ import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import Link from 'next/link'
 import { Brand, ThemeSwitch } from '@/components/gostan/brand'
 import styles from './practice.module.css'
+function personalResult(actual: Attempt, step: number) {
+  const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
+  if (actual.contacts.includes('pedestrian')) {
+    return {
+      heading: 'Contact With a Pedestrian',
+      instruction: `On the retry, wait until everyone has crossed before reversing. Park without contact to ${goal}.`
+    }
+  }
+  if (actual.contact || actual.touches) {
+    return {
+      heading: actual.touches ? 'Kerb Contact' : 'Contact During the Attempt',
+      instruction: `Try this step again. Park in the marked bay without contact to ${goal}.`
+    }
+  }
+  if (!actual.complete) {
+    return {
+      heading: 'Park Incomplete',
+      instruction: `Finish reversing into the marked bay without contact to ${goal}.`
+    }
+  }
+  return step < 2
+    ? { heading: `Step ${step + 1} Complete`, instruction: `You can now start step ${step + 2} on this course.` }
+    : { heading: 'Final Step Complete', instruction: 'You parked without contact on step 3.' }
+}
+
 export function Debrief({
   actual,
   prior,
@@ -23,7 +48,7 @@ export function Debrief({
   cue?: string | null
   actual: Attempt
   prior: Attempt | null
-  trigger: Trigger
+  trigger: Trigger | Mix
   step: number
   example: boolean
   onAdvance?: () => void
@@ -32,8 +57,8 @@ export function Debrief({
   onRetry: () => void
 }) {
   const reference = useMemo(
-      () => replay(trigger, step, false, actual.course, actual.vehicle),
-      [trigger, step, actual.course, actual.vehicle]
+      () => (example ? actual : replay(trigger, step, false, actual.course, actual.vehicle)),
+      [actual, example, trigger, step]
     ),
     canvas = useRef<HTMLCanvasElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -81,9 +106,10 @@ export function Debrief({
         [reference, '#b5efae', true],
         [actual, '#ffe06e', false]
       ] as const) {
+        if (example && dash) continue
         ctx.setLineDash(dash ? [0.18, 0.12] : [])
         ctx.strokeStyle = colour
-        ctx.lineWidth = 0.11
+        ctx.lineWidth = dash ? 0.11 : 0.19
         ctx.beginPath()
         let current = attempt.frames[0]
         ctx.moveTo(current.x, current.z)
@@ -127,14 +153,17 @@ export function Debrief({
     }
     id = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(id)
-  }, [actual, reference, play, trigger, step])
+  }, [actual, example, reference, play, trigger, step])
+  const result = personalResult(actual, step)
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
   const lesson =
-    trigger === 'traffic'
-      ? 'Can we repeat the park with a car waiting behind me and check when I turn?'
-      : trigger === 'pedestrian'
-        ? 'Can we practise reversing where people cross behind the car, so I learn to stop and wait?'
-        : 'Can I try the turn before you give me the marker?'
+    typeof trigger === 'object'
+      ? 'Can we drive my drill again, with the same people and cars, and check when I turn?'
+      : trigger === 'traffic'
+        ? 'Can we repeat the park with a car waiting behind me and check when I turn?'
+        : trigger === 'pedestrian'
+          ? 'Can we practise reversing where people cross behind the car, so I learn to stop and wait?'
+          : 'Can I try the turn before you give me the marker?'
   return (
     <section className={styles.review} aria-label="Attempt debrief">
       <header className={styles.reviewHead}>
@@ -153,41 +182,44 @@ export function Debrief({
       <h2 ref={heading} tabIndex={-1}>
         {example ? 'Example attempt' : 'Your attempt'}
       </h2>
-      <h3>
-        {actual.complete && !actual.contact
-          ? 'The Rear Wheel Cleared'
-          : actual.touches
-            ? 'Review the Kerb Touch'
-            : 'Review Your Turn'}
-      </h3>
-      <div className={styles.reviewMetrics}>
-        <div>
-          <small>{prior && !example ? 'Previous attempt' : 'Reference park'}</small>
-          <b>
-            {comparisonTouches} {comparisonTouches === 1 ? 'touch' : 'touches'}
-          </b>
+      <h3>{example ? 'How to park without contact' : result.heading}</h3>
+      {!example && <p>{result.instruction}</p>}
+      {example ? (
+        <p>Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.</p>
+      ) : (
+        <div className={styles.reviewMetrics}>
+          <div>
+            <small>{prior ? 'Previous attempt' : 'Reference park'}</small>
+            <b>
+              {comparisonTouches} {comparisonTouches === 1 ? 'touch' : 'touches'}
+            </b>
+          </div>
+          <div>
+            <small>This attempt</small>
+            <b>
+              {actual.touches} {actual.touches === 1 ? 'touch' : 'touches'}
+            </b>
+          </div>
         </div>
-        <div>
-          <small>{example ? 'Example attempt' : 'This attempt'}</small>
-          <b>
-            {actual.touches} {actual.touches === 1 ? 'touch' : 'touches'}
-          </b>
-        </div>
-      </div>
+      )}
       {cue && <p className={styles.reviewCue}>GostanAI · {cue}</p>}
       <canvas
         width={700}
         height={220}
         ref={canvas}
-        aria-label="Overhead replay with the driven path and clean reference"
+        aria-label={
+          example ? 'Overhead replay of a clean park' : 'Overhead replay with the driven path and clean reference'
+        }
       />
       <p>
-        Rings mark the first turn. Solid gold · {example ? 'Example path' : 'Your path'}　 Dashed green · Clean
-        reference
+        {example
+          ? 'The gold line shows where to drive. The ring marks where to start turning.'
+          : 'Rings mark the first turn. Solid gold · Your path　 Dashed green · Clean reference'}
       </p>
       <p>
         {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}
-        {delta !== null &&
+        {!example &&
+          delta !== null &&
           (Math.abs(delta) < 0.005
             ? ' · Turn matched the reference point'
             : ' · Turn ' + distance + ' ' + (delta > 0 ? 'later' : 'earlier'))}
@@ -197,15 +229,9 @@ export function Debrief({
             <span key={c}> · Contact with {c}</span>
           ))}
       </p>
-      {delta !== null && Math.abs(delta) > 0.05 ? (
+      {!example && !actual.contacts.includes('pedestrian') && delta !== null && Math.abs(delta) > 0.05 && (
         <p>
           On the retry, start the turn {delta > 0 ? 'earlier' : 'later'} by about {distance}.
-        </p>
-      ) : (
-        <p>
-          {actual.contact
-            ? 'Watch the rear corner as you unwind the wheel.'
-            : 'Use the same start and check your clearance on the next pass.'}
         </p>
       )}
       <p>{actual.complete ? 'Parked in the bay.' : 'Attempt ended before parking.'}</p>
