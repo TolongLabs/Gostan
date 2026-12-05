@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CoachPanel } from '@/app/practice/coach-panel'
-import { createEventHandler } from './live'
+import { createEventHandler, textQuestion } from './live'
 import type { CarSnapshot } from './snapshot'
 
 function setup(snapshot: () => CarSnapshot | null = () => null) {
@@ -288,4 +288,69 @@ describe('push-to-talk in the practice panel', () => {
     expect(track.stop).toHaveBeenCalledOnce()
     expect(pc.addTrack).not.toHaveBeenCalled()
   })
+
+  it('answers a phone question offline with the measured state and shows the learner caption', async () => {
+    const { fetch, getSnapshot, view } = browser()
+    const ask = (seq: number, text: string) => (
+      <CoachPanel
+        getSnapshot={getSnapshot}
+        trigger="marker"
+        language="en"
+        voice={false}
+        remoteQuestion={{ seq, text }}
+      />
+    )
+    view.rerender(ask(1, 'How far is the kerb?'))
+    expect(screen.getByText('You (phone): How far is the kerb?')).toBeVisible()
+    expect(screen.getByText(/Kerb clearance is 0.82 m/)).toBeVisible()
+    expect(fetch).not.toHaveBeenCalled()
+    getSnapshot.mockClear()
+    view.rerender(ask(1, 'How far is the kerb?'))
+    expect(getSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('sends a phone question to the live coach as text and reports the state at that moment', async () => {
+    const { channel, getSnapshot, view } = browser()
+    await press()
+    await act(async () => {
+      channel.readyState = 'open'
+      channel.onopen!()
+    })
+    await release()
+    channel.send.mockClear()
+    const atQuestion = { ...snap, turnOffset: 0.4 }
+    getSnapshot.mockReturnValue(atQuestion)
+    view.rerender(
+      <CoachPanel
+        getSnapshot={getSnapshot}
+        trigger="marker"
+        language="en"
+        voice
+        remoteQuestion={{ seq: 3, text: 'Did I turn too early?' }}
+      />
+    )
+    expect(screen.getByText('You (phone): Did I turn too early?')).toBeVisible()
+    expect(channel.send.mock.calls.map(([e]) => JSON.parse(e))).toEqual(textQuestion('Did I turn too early?'))
+    getSnapshot.mockReturnValue(snap)
+    act(() =>
+      channel.onmessage!({
+        data: JSON.stringify({
+          type: 'response.done',
+          response: { output: [{ type: 'function_call', name: 'get_car_state', call_id: 'car' }] }
+        })
+      })
+    )
+    expect(JSON.parse(channel.send.mock.calls[3][0]).item.output).toBe(JSON.stringify(atQuestion))
+  })
+})
+
+it('builds a typed user message and asks for a spoken reply', () => {
+  expect(textQuestion('How far is the kerb?')).toEqual([
+    { type: 'response.cancel' },
+    {
+      type: 'conversation.item.create',
+      item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'How far is the kerb?' }] }
+    },
+    { type: 'response.create' }
+  ])
 })

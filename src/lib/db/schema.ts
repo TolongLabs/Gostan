@@ -1,4 +1,4 @@
-import { integer, real, boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { integer, real, boolean, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth-schema'
 
 export * from './auth-schema'
@@ -42,4 +42,18 @@ export const controllerSessions = pgTable(
     expires: timestamp('expires', { withTimezone: true }).notNull()
   },
   (table) => [index('controller_expiry_idx').on(table.expires)]
+)
+
+// Questions the paired phone asks GostanAI. A separate table, so pairing and driving never depend on it.
+export const controllerQuestions = pgTable(
+  'controller_questions',
+  {
+    code: text('code')
+      .notNull()
+      .references(() => controllerSessions.code, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    text: text('text').notNull(),
+    created: timestamp('created', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [primaryKey({ columns: [table.code, table.seq] })]
 )
