@@ -1,6 +1,6 @@
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type Pose, type VehicleId } from '@/lib/street/courses'
-import type { State } from '@/lib/street/simulation'
+import type { State, WalkerPose } from '@/lib/street/simulation'
 import { roadMarkings, type PaintLine } from '@/lib/street/markings'
 
 export function drawPavement(ctx: CanvasRenderingContext2D, course: CourseId, lines: PaintLine[], night: boolean) {
@@ -47,7 +47,7 @@ export function planView(canvas: HTMLCanvasElement) {
     theme(dark: boolean) {
       night = dark
     },
-    draw(s: State, _perspective?: unknown, _look?: number, people: { x: number; z: number }[] = []) {
+    draw(s: State, _perspective?: unknown, _look?: number, people: (WalkerPose | null)[] = []) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight
       if (canvas.width !== w || canvas.height !== h) {
@@ -67,6 +67,7 @@ export function planView(canvas: HTMLCanvasElement) {
       drawPlanCar(ctx, { x: s.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#a7795d')
       drawPlanCar(ctx, s, s.vehicle, finishes[s.vehicle].map)
       for (const p of people) {
+        if (!p) continue
         ctx.beginPath()
         ctx.arc(p.x, p.z, 0.32, 0, Math.PI * 2)
         ctx.fillStyle = '#bc4f2f'
