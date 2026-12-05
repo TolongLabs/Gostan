@@ -52,7 +52,9 @@ const referenceTicks = {
   mpv: { parallel: [7, 104, 116], 'reverse-bay': [4, 250] }
 } satisfies Record<VehicleId, { parallel: [number, number, number]; 'reverse-bay': [number, number] }>
 
-function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean): [ticks: number, steer: number][] {
+type Segment = [ticks: number, steer: number, drive?: number]
+
+function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean): Segment[] {
   if (course === 'reverse-bay') {
     if (exampleFault)
       return [
@@ -75,6 +77,67 @@ function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean):
     [40, 0]
   ]
 }
+// Calibrated separately from the measured reference, in 60 Hz input ticks.
+// Parallel: align, turn in, countersteer, straighten, pull forward to centre.
+// Reverse bay: align, quarter turn, straighten and reverse to the bay centre.
+const demonstrationTicks = {
+  myvi: { parallel: [8, 98, 115, 17, 21], 'reverse-bay': [23, 226, 140] },
+  sedan: { parallel: [7, 101, 118, 17, 26], 'reverse-bay': [12, 238, 135] },
+  mpv: { parallel: [7, 103, 119, 17, 30], 'reverse-bay': [4, 248, 130] }
+} satisfies Record<
+  VehicleId,
+  { parallel: [number, number, number, number, number]; 'reverse-bay': [number, number, number] }
+>
+
+function teachingManoeuvre(course: CourseId, vehicle: VehicleId): Segment[] {
+  if (course === 'reverse-bay') {
+    const [align, turn, straighten] = demonstrationTicks[vehicle][course]
+    return [
+      [align, 0],
+      [turn, -1],
+      [straighten, 0]
+    ]
+  }
+  const [align, turn, countersteer, straighten, centre] = demonstrationTicks[vehicle][course]
+  return [
+    [align, 0],
+    [turn, -1],
+    [countersteer, 1],
+    [straighten, 0],
+    [centre, 0, 1]
+  ]
+}
+
+function simulate(
+  trigger: Trigger | Mix,
+  step: number,
+  course: CourseId,
+  vehicle: VehicleId,
+  segments: Segment[],
+  options: { waitForCrossing: boolean; stopOnPass: boolean }
+) {
+  let s = start(course, vehicle),
+    frame = 0
+  const track = begin(course, vehicle),
+    setting = condition(trigger, step, course, vehicle)
+  // Correct examples wait for the road to clear before reversing.
+  const wait = setting.walkers.length ? walkersClear(setting.walkers, course, vehicle) + 20 : 0
+  for (let i = 0; i < wait && options.waitForCrossing; i++) {
+    s = advance(s, 0, 0, setting)
+    record(track, s, ++frame, 0, 0)
+  }
+  for (const [length, steer, drive = -1] of segments)
+    for (let i = 0; i < length; i++) {
+      // Only the teaching motion continues beyond a scoring pass. Clear the
+      // freeze before advancing; let physics determine completion and contacts.
+      if (!options.stopOnPass && s.complete) s = { ...s, complete: false }
+      s = advance(s, drive, steer, setting)
+      record(track, s, ++frame, drive, steer)
+      if (s.contact || (options.stopOnPass && s.complete)) return track
+    }
+  return track
+}
+
 export function replay(
   trigger: Trigger | Mix,
   step: number,
@@ -82,24 +145,19 @@ export function replay(
   course: CourseId = 'parallel',
   vehicle: VehicleId = 'myvi'
 ) {
-  let s = start(course, vehicle),
-    frame = 0
-  const track = begin(course, vehicle),
-    setting = condition(trigger, step, course, vehicle)
-  // With people crossing, the reference waits for the road to clear before reversing.
-  const wait = setting.walkers.length ? walkersClear(setting.walkers, course, vehicle) + 20 : 0
-  for (let i = 0; i < wait && !exampleFault; i++) {
-    s = advance(s, 0, 0, setting)
-    record(track, s, ++frame, 0, 0)
-  }
-  for (const [length, steer] of manoeuvre(course, vehicle, exampleFault))
-    for (let i = 0; i < length; i++) {
-      s = advance(s, -1, steer, setting)
-      record(track, s, ++frame, -1, steer)
-      if (s.complete || s.contact) return track
-    }
-  return track
+  return simulate(trigger, step, course, vehicle, manoeuvre(course, vehicle, exampleFault), {
+    waitForCrossing: !exampleFault,
+    stopOnPass: true
+  })
 }
+
+export function demonstration(trigger: Trigger | Mix, step: number, course: CourseId, vehicle: VehicleId) {
+  return simulate(trigger, step, course, vehicle, teachingManoeuvre(course, vehicle), {
+    waitForCrossing: true,
+    stopOnPass: false
+  })
+}
+
 export function turnError(actual: Attempt, reference: Attempt) {
   if (actual.course !== reference.course || actual.vehicle !== reference.vehicle) return null
   return actual.turnX === null || reference.turnX === null ? null : reference.turnX - actual.turnX
