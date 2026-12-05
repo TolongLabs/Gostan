@@ -81,10 +81,11 @@ test.describe('course and vehicle selection', () => {
   })
 })
 
+// Speed builds up over about 0.6 s, so the parallel runs reverse straight about 0.3 s longer.
 const parkingRuns = [
-  { course: 'parallel', vehicle: 'mpv', name: 'Family MPV', align: 112, turn: 1728, counter: 1936 },
+  { course: 'parallel', vehicle: 'mpv', name: 'Family MPV', align: 432, turn: 1728, counter: 1936 },
   { course: 'reverse-bay', vehicle: 'mpv', name: 'Family MPV', align: 64, turn: 4160, counter: 0 },
-  { course: 'parallel', vehicle: 'sedan', name: 'Compact Sedan', align: 144, turn: 1728, counter: 1856 },
+  { course: 'parallel', vehicle: 'sedan', name: 'Compact Sedan', align: 464, turn: 1728, counter: 1856 },
   { course: 'reverse-bay', vehicle: 'myvi', name: 'Perodua Myvi 1.5 AV', align: 352, turn: 3776, counter: 0 }
 ]
 for (const { course, vehicle, name, align, turn, counter } of parkingRuns) {
