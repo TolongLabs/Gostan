@@ -1,0 +1,133 @@
+.create h1,
+.review h1 {
+  font-size: clamp(40px, 4.4vw, 64px);
+  margin: 15px 0 clamp(32px, 5.3vw, 76px);
+}
+.create {
+  max-width: 970px;
+}
+.intro {
+  font-size: clamp(19px, 1.85vw, 25px);
+  max-width: 42em;
+}
+.note {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0 22px;
+}
+.note textarea {
+  resize: vertical;
+  min-height: 112px;
+  width: 100%;
+  font-size: clamp(22px, 2.2vw, 32px);
+  line-height: 1.25;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+.examples {
+  margin: 35px 0;
+}
+.examples > div,
+.reading fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+.error {
+  padding: 12px;
+  color: var(--bad-ink);
+  background: var(--bad);
+}
+.review h1 {
+  margin-bottom: 26px;
+}
+.quote > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.quote blockquote {
+  font-size: clamp(20px, 2.1vw, 28px);
+  max-width: 36em;
+  line-height: 1.23;
+}
+.reading {
+  margin: 17px 0 25px;
+}
+.reading dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 16px;
+  row-gap: 3px;
+  margin-top: 10px;
+}
+.reading dt {
+  font: 13px/1.8 var(--mono);
+  color: var(--secondary);
+}
+.reading .ll-text-button {
+  margin-top: 6px;
+}
+.reading fieldset {
+  border: 1px solid var(--edge);
+  padding: 10px;
+}
+.steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 0;
+  margin: 17px 0 23px !important;
+}
+.steps h3 {
+  font-size: clamp(21px, 2vw, 31px);
+  margin: 23px 0 12px;
+}
+.steps p {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.steps li {
+  min-height: 160px;
+}
+@media (max-width: 760px) {
+  .steps {
+    grid-template-columns: 1fr;
+  }
+  .steps li {
+    min-height: 0;
+  }
+  .steps h3 {
+    margin: 10px 0 6px;
+  }
+  .create h1,
+  .review h1 {
+    font-size: 36px;
+    margin: 10px 0 26px;
+  }
+  .note {
+    margin: 18px 0;
+  }
+  .note textarea {
+    font-size: 21px;
+  }
+  .reading dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .reading dd {
+    margin-bottom: 8px;
+  }
+}
+
+.create form {
+  max-width: 790px;
+}
+.create .preview {
+  margin: 0 0 22px;
+  font-size: clamp(16px, 1.5vw, 20px);
+  padding: 18px 22px;
+}

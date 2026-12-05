@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>GostanAI portrait</title>
+    <style>
+      * {
+        margin: 0;
+      }
+      body,
+      canvas {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      body {
+        background: #383e48;
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+    <link rel="preload" href="live/model/TaigaReiya.model3.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="live/model/TaigaReiya.moc3" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="live/model/TaigaReiya.4096/texture_00.png" as="image" crossorigin="anonymous" />
+    <script src="live/pixi.js"></script>
+    <script src="live/core.js"></script>
+    <script src="live/display.js"></script>
+  </head>
+  <body>
+    <script>
+      ;(async () => {
+        const loading = PIXI.live2d.Live2DModel.from('live/model/TaigaReiya.model3.json', { autoInteract: false })
+        const renderer = new PIXI.Renderer({
+          width: 144,
+          height: 144,
+          backgroundAlpha: 0,
+          antialias: false,
+          powerPreference: 'low-power'
+        })
+        document.body.append(renderer.view)
+        const model = await loading
+        model.scale.set(650 / model.height)
+        model.anchor.set(0.5, 0.172)
+        model.position.set(72, 76)
+        const stage = new PIXI.Container()
+        stage.addChild(model)
+        const ticker = PIXI.Ticker.shared
+        ticker.maxFPS = 24
+        ticker.add(() => renderer.render(stage), undefined, PIXI.UPDATE_PRIORITY.LOW)
+        const motions = { relaxed: 'Idle', determined: 'Lean', sheepish: 'Nod', happy: 'Greet' }
+        let desired = 'relaxed',
+          running = false
+        async function react() {
+          if (running) return
+          running = true
+          try {
+            let previous
+            do {
+              previous = desired
+              await model.expression('neutral')
+              model.internalModel.motionManager.stopAllMotions()
+              await model.motion(motions[previous], 0, 3)
+              await model.expression(previous)
+            } while (previous !== desired)
+          } finally {
+            running = false
+          }
+        }
+        addEventListener('message', (e) => {
+          if (e.origin === location.origin && e.source === parent && Object.hasOwn(motions, e.data?.reaction)) {
+            desired = e.data.reaction
+            void react()
+          }
+        })
+        void react()
+        renderer.render(stage)
+        parent.postMessage({ gostanPortrait: 'ready' }, location.origin)
+      })().catch(() => parent.postMessage({ gostanPortrait: 'failed' }, location.origin))
+    </script>
+  </body>
+</html>

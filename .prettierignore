@@ -1,0 +1,10 @@
+.agents/
+.claude/
+.next/
+.data/
+test-results/
+playwright-report/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+public/gostan/live/

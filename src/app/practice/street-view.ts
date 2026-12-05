@@ -1,0 +1,157 @@
+import * as T from 'three'
+import { districtSky } from './sky'
+import { buildDistrict } from './district'
+import { addVehicles } from './vehicle-model'
+import { frameRearView } from './rear-view'
+import type { State } from '@/lib/street/simulation'
+import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
+
+export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle: VehicleId) {
+  const layout = courses[course]
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+  if (!context) throw Error('WebGL2 is unavailable on this device.')
+  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
+  const diagnostic = context.getExtension('WEBGL_debug_renderer_info')
+  const software =
+    diagnostic &&
+    /swiftshader|llvmpipe|software rasterizer/i.test(String(context.getParameter(diagnostic.UNMASKED_RENDERER_WEBGL)))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, software ? 0.8 : 1.6))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  const scene = new T.Scene()
+  const skies = { day: districtSky(false), night: districtSky(true) }
+  const haze = new T.FogExp2(0xd3d1bd, 0.013)
+  scene.background = skies.day
+  scene.environment = software ? null : skies.day
+  scene.environmentIntensity = 0.27
+  scene.fog = haze
+  const follow = new T.PerspectiveCamera(50, 1, 0.1, 160)
+  const mirror = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 65)
+  const target = new T.Vector3(),
+    eye = new T.Vector3(),
+    focus = new T.Vector3()
+  let following = false,
+    lastPaint = 0
+  const camera = new T.OrthographicCamera(-14, 14, 7, -7, 0.1, 100)
+  const centreZ = (layout.bounds.minZ + layout.bounds.maxZ) / 2
+  camera.position.set(-2, 21, 13 + centreZ)
+  camera.lookAt(0, 0, centreZ)
+  const signs = buildDistrict(scene, course)
+  const { player, waiting } = addVehicles(scene, course, vehicle)
+  const ambient = new T.HemisphereLight(0xfff4de, 0x8b9290, 1.45)
+  scene.add(ambient)
+  const sun = new T.DirectionalLight(0xffe1b0, 2.35)
+  sun.position.set(-9, 15, -6)
+  sun.castShadow = true
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, far: 55 })
+  const shadowSize = software ? 512 : 1024
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
+  sun.shadow.normalBias = 0.025
+  scene.add(sun)
+  let lastShadow = -Infinity
+  function paint() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    renderer.setViewport(0, 0, w, h)
+    renderer.setScissorTest(false)
+    const now = performance.now()
+    if (now - lastShadow >= (software ? 160 : 64)) {
+      renderer.shadowMap.needsUpdate = true
+      lastShadow = now
+    }
+    renderer.render(scene, following ? follow : camera)
+    if (!following) return
+    const left = Math.round(w * 0.014),
+      top = Math.round(h * 0.205)
+    const width = Math.max(1, Math.round(w * 0.22)),
+      height = Math.max(1, Math.round(h * 0.22))
+    frameRearView(mirror, player.position, waiting.position, width / height, layout.bounds.maxZ, vehicles[vehicle])
+    renderer.setViewport(left, h - top - height, width, height)
+    renderer.setScissor(left, h - top - height, width, height)
+    renderer.setScissorTest(true)
+    renderer.render(scene, mirror)
+    renderer.setScissorTest(false)
+  }
+  const resize = new ResizeObserver(() => {
+    const { clientWidth: w, clientHeight: h } = canvas
+    if (!w || !h) return
+    const half = Math.max(course === 'reverse-bay' ? 11.0 : 8, (14 * h) / w)
+    camera.left = (-half * w) / h
+    camera.right = -camera.left
+    camera.top = half
+    camera.bottom = -half
+    camera.updateProjectionMatrix()
+    follow.aspect = w / h
+    follow.updateProjectionMatrix()
+    renderer.setSize(w, h, false)
+    paint()
+  })
+  resize.observe(canvas)
+  return {
+    theme(dark: boolean) {
+      scene.background = dark ? skies.night : skies.day
+      scene.environment = software ? null : scene.background
+      scene.environmentIntensity = dark ? 0.24 : 0.27
+      haze.color.setHex(dark ? 0x6f7684 : 0xe2dbc7)
+      ambient.color.setHex(dark ? 0xacc9ff : 0xfff4de)
+      ambient.groundColor.setHex(dark ? 0x687579 : 0x8b9290)
+      ambient.intensity = dark ? 1.12 : 1.45
+      sun.color.setHex(dark ? 0xffcb89 : 0xffe1b0)
+      sun.intensity = dark ? 1.05 : 2.35
+      for (const sign of signs) {
+        const mat = sign.material as T.MeshStandardMaterial
+        mat.emissiveMap = mat.map
+        mat.emissive.setHex(dark ? 0xe0bb86 : 0)
+        mat.emissiveIntensity = 0.45
+      }
+    },
+    draw(s: State, perspective: 'Training' | 'Follow' = 'Training') {
+      player.position.set(-s.x, 0, s.z)
+      player.rotation.y = Math.PI + s.heading
+      waiting.position.set(-s.waitingX, 0, layout.waitingZ)
+      const centreX = -Math.sign(s.x) * Math.max(0, Math.abs(s.x) - 7)
+      camera.position.x = centreX - 2
+      camera.lookAt(centreX, 0, centreZ)
+      const now = performance.now()
+      if (perspective === 'Follow') {
+        const dx = -Math.cos(s.heading),
+          dz = Math.sin(s.heading)
+        // Stay behind the hatch while reversing; the high offset exposes the near kerb.
+        eye.set(-s.x - 7.0 * dx + dz * 2.1, 3.75, s.z - 7.0 * dz - dx * 2.1)
+        target.set(-s.x + 2.1 * dx, 0.56, s.z + 2.1 * dz)
+        const t = following ? 1 - Math.exp(-Math.min(now - lastPaint, 100) / 110) : 1
+        follow.position.lerp(eye, t)
+        focus.lerp(target, t)
+        follow.lookAt(focus)
+      }
+      lastPaint = now
+      following = perspective === 'Follow'
+      paint()
+    },
+    dispose() {
+      resize.disconnect()
+      const geometries = new Set<T.BufferGeometry>(),
+        materials = new Set<T.Material>(),
+        textures = new Set<T.Texture>()
+      scene.traverse((object) => {
+        if (!(object instanceof T.Mesh)) return
+        geometries.add(object.geometry)
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          materials.add(material)
+          if (material.map instanceof T.Texture) textures.add(material.map)
+        }
+        if (object instanceof T.InstancedMesh) object.dispose()
+      })
+      for (const texture of textures) texture.dispose()
+      for (const material of materials) material.dispose()
+      for (const geometry of geometries) geometry.dispose()
+      skies.day.dispose()
+      skies.night.dispose()
+      sun.shadow.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+    }
+  }
+}

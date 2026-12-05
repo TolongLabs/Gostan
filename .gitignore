@@ -1,0 +1,80 @@
+# https://github.com/github/gitignore
+
+# OS
+
+# General
+.DS_Store
+__MACOSX/
+.AppleDouble
+.LSOverride
+Icon[
+]
+
+# Thumbnails
+._*
+
+# Files that might appear in the root of a volume
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# Directories potentially created on remote AFP share
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# IDE
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+!*.code-workspace
+
+# Built Visual Studio Code Extensions
+*.vsix
+
+# Custom
+
+# Development
+.superpowers/
+.claude/worktrees/
+node_modules/
+.env
+
+# Next.js
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# env files (.env.example is the committed template)
+.env*
+!.env.example
+
+# tests and coverage
+/coverage
+/test-results
+/playwright-report
+/blob-report
+
+# local database (PGlite)
+/.data
+
+# impeccable skill downloads its own binaries
+.agents/skills/impeccable/scripts/bin/
+.claude/skills/impeccable/scripts/bin/
+.archify/
+
+# Locally staged Live2D model and proprietary Cubism runtime.
+/public/gostan/live/

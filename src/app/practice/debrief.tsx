@@ -1,0 +1,208 @@
+'use client'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Trigger } from '@/lib/street/simulation'
+import { courses, vehicles } from '@/lib/street/courses'
+import { roadMarkings } from '@/lib/street/markings'
+import { drawPavement, drawPlanCar } from './plan-view'
+import { replay, turnError, type Attempt } from '@/lib/street/replay'
+import Link from 'next/link'
+import { Brand, ThemeSwitch } from '@/components/gostan/brand'
+import styles from './practice.module.css'
+export function Debrief({
+  actual,
+  prior,
+  trigger,
+  step,
+  example,
+  onClose,
+  onAdvance,
+  onRetry,
+  cue
+}: {
+  cue?: string | null
+  actual: Attempt
+  prior: Attempt | null
+  trigger: Trigger
+  step: number
+  example: boolean
+  onAdvance?: () => void
+  onClose: () => void
+  onRetry: () => void
+}) {
+  const reference = useMemo(
+      () => replay(trigger, step, false, actual.course, actual.vehicle),
+      [trigger, step, actual.course, actual.vehicle]
+    ),
+    canvas = useRef<HTMLCanvasElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus()
+  }, [actual])
+  const [play, setPlay] = useState(0)
+  const delta = turnError(actual, reference),
+    distance = delta === null ? '' : Math.abs(delta).toFixed(2) + ' m'
+  useEffect(() => {
+    const el = canvas.current,
+      ctx = el?.getContext('2d')
+    if (!el || !ctx) return
+    const started = performance.now(),
+      instant = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let id = 0
+    const lastFrame = Math.max(1, actual.frames.at(-1)!.frame, reference.frames.at(-1)!.frame)
+    const layout = courses[actual.course]
+    const lines = roadMarkings(actual.course)
+    const poses = [...actual.frames, ...reference.frames, ...layout.parked, layout.bay]
+    // Fit the whole personal path, including drives to the far ends of the district.
+    let minX = -8,
+      maxX = 8,
+      minZ = Math.min(-2, layout.start.z),
+      maxZ = layout.bounds.maxZ
+    for (const p of poses) {
+      minX = Math.min(minX, p.x)
+      maxX = Math.max(maxX, p.x)
+      minZ = Math.min(minZ, p.z)
+      maxZ = Math.max(maxZ, p.z)
+    }
+    const scale = Math.min(el.width / (maxX - minX + 6), el.height / (maxZ - minZ + 4))
+    function paint(now: number) {
+      if (!ctx || !el) return
+      const f = instant ? 1 : Math.min(1, (now - started) / 2400)
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.fillStyle = '#a49e90'
+      ctx.fillRect(0, 0, el.width, el.height)
+      ctx.translate(el.width / 2 + (scale * (maxX + minX)) / 2, el.height / 2 - (scale * (maxZ + minZ)) / 2)
+      ctx.scale(-scale, scale)
+      drawPavement(ctx, actual.course, lines, true)
+      layout.parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', '#aaa79c'))
+      for (const [attempt, colour, dash] of [
+        [reference, '#b5efae', true],
+        [actual, '#ffe06e', false]
+      ] as const) {
+        ctx.setLineDash(dash ? [0.18, 0.12] : [])
+        ctx.strokeStyle = colour
+        ctx.lineWidth = 0.11
+        ctx.beginPath()
+        let current = attempt.frames[0]
+        ctx.moveTo(current.x, current.z)
+        for (const pose of attempt.frames) {
+          if (pose.frame > f * lastFrame) break
+          ctx.lineTo(pose.x, pose.z)
+          current = pose
+        }
+        ctx.stroke()
+        ctx.setLineDash([])
+        if (attempt.turnX !== null) {
+          const turn = attempt.frames.find((pose) => pose.x === attempt.turnX)
+          if (turn && turn.frame <= f * lastFrame) {
+            ctx.beginPath()
+            ctx.arc(turn.x, turn.z, dash ? 0.23 : 0.14, 0, Math.PI * 2)
+            ctx.strokeStyle = colour
+            ctx.lineWidth = 0.065
+            ctx.stroke()
+          }
+        }
+        if (!dash) {
+          drawPlanCar(ctx, { x: current.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#9c7461')
+          drawPlanCar(ctx, current, actual.vehicle, 'rgba(255,218,90,.85)')
+        }
+      }
+      if (f < 1) id = requestAnimationFrame(paint)
+    }
+    id = requestAnimationFrame(paint)
+    return () => cancelAnimationFrame(id)
+  }, [actual, reference, play])
+  const comparisonTouches = prior && !example ? prior.touches : reference.touches
+  const lesson =
+    trigger === 'traffic'
+      ? 'Can we repeat the park with a car waiting behind me and check when I turn?'
+      : 'Can I try the turn before you give me the marker?'
+  return (
+    <section className={styles.review} aria-label="Attempt debrief">
+      <header className={styles.reviewHead}>
+        <Brand />
+        <ThemeSwitch />
+      </header>
+      <small>
+        {example ? 'Illustrated example' : 'Personal replay'} · {courses[actual.course].name} ·{' '}
+        {vehicles[actual.vehicle].name} · Step {step + 1} of 3
+      </small>
+      <h2 ref={heading} tabIndex={-1}>
+        {example ? 'Example attempt' : 'Your attempt'}
+      </h2>
+      <h3>
+        {actual.complete && !actual.contact
+          ? 'The Rear Wheel Cleared'
+          : actual.touches
+            ? 'Review the Kerb Touch'
+            : 'Review Your Turn'}
+      </h3>
+      <div className={styles.reviewMetrics}>
+        <div>
+          <small>{prior && !example ? 'Previous attempt' : 'Reference park'}</small>
+          <b>
+            {comparisonTouches} {comparisonTouches === 1 ? 'touch' : 'touches'}
+          </b>
+        </div>
+        <div>
+          <small>{example ? 'Example attempt' : 'This attempt'}</small>
+          <b>
+            {actual.touches} {actual.touches === 1 ? 'touch' : 'touches'}
+          </b>
+        </div>
+      </div>
+      {cue && <p className={styles.reviewCue}>GostanAI · {cue}</p>}
+      <canvas
+        width={700}
+        height={220}
+        ref={canvas}
+        aria-label="Overhead replay with the driven path and clean reference"
+      />
+      <p>
+        Rings mark the first turn. Solid gold · {example ? 'Example path' : 'Your path'}　 Dashed green · Clean
+        reference
+      </p>
+      <p>
+        {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}
+        {delta !== null &&
+          (Math.abs(delta) < 0.005
+            ? ' · Turn matched the reference point'
+            : ' · Turn ' + distance + ' ' + (delta > 0 ? 'later' : 'earlier'))}
+        {actual.contacts
+          .filter((c) => c !== 'kerb')
+          .map((c) => (
+            <span key={c}> · Contact with {c}</span>
+          ))}
+      </p>
+      {delta !== null && Math.abs(delta) > 0.05 ? (
+        <p>
+          On the retry, start the turn {delta > 0 ? 'earlier' : 'later'} by about {distance}.
+        </p>
+      ) : (
+        <p>
+          {actual.contact
+            ? 'Watch the rear corner as you unwind the wheel.'
+            : 'Use the same start and check your clearance on the next pass.'}
+        </p>
+      )}
+      <p>{actual.complete ? 'Parked in the bay.' : 'Attempt ended before parking.'}</p>
+      {prior && !example && (
+        <p>
+          Same step · previous {prior.touches} → current {actual.touches} kerb touches. Previous attempt{' '}
+          {prior.complete ? 'parked' : 'ended before parking'}.
+          {turnError(prior, reference) !== null &&
+            delta !== null &&
+            ` Turn difference from the reference, previous ${turnError(prior, reference)!.toFixed(2)} m → current ${delta.toFixed(2)} m (+ later, − earlier).`}
+        </p>
+      )}
+      <p>Next lesson · “{lesson}”</p>
+      <small>Practice drill · Not official JPJ scoring</small>
+      <div className={styles.actions}>
+        <button onClick={() => setPlay((x) => x + 1)}>Replay path</button>
+        {onAdvance && <button onClick={onAdvance}>Advance to step {step + 2}</button>}
+        <button onClick={onRetry}>Retry this step</button>
+        <button onClick={onClose}>Back to street</button>
+        <Link href="/journal/history">View Session History ↗</Link>
+      </div>
+    </section>
+  )
+}

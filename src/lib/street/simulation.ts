@@ -1,0 +1,138 @@
+import { courses, vehicles, type CourseId, type VehicleId, type Pose } from './courses'
+export type { Pose } from './courses'
+// Original street exports used by the default scene.
+export const car = vehicles.myvi
+export const kerb = courses.parallel.bounds.maxZ
+export const parked = courses.parallel.parked
+export const tick = 1 / 60
+export type Trigger = 'traffic' | 'marker'
+const fullLock = 0.58
+function turnMarkerX(course: CourseId, vehicle: VehicleId) {
+  if (course === 'parallel') return courses[course].cueX
+  // A quarter turn shifts x by the rear axle offset plus its turning radius.
+  const wheelbaseDifference = vehicles[vehicle].wheelbase - car.wheelbase
+  return courses[course].cueX + wheelbaseDifference * (0.5 + 1 / Math.tan(fullLock))
+}
+export function condition(trigger: Trigger, step: number, course?: CourseId, vehicle: VehicleId = 'myvi') {
+  if (!Number.isInteger(step) || step < 0 || step > 2) throw Error('Invalid practice step')
+  return {
+    lengths: trigger === 'traffic' ? 3 - step : 3,
+    cue: trigger === 'traffic' ? 'off' : ['auto', 'request', 'off'][step],
+    ...(course && { cueX: turnMarkerX(course, vehicle) })
+  }
+}
+export type State = Pose & {
+  course: CourseId
+  vehicle: VehicleId
+  steering: number
+  touches: number
+  contact: string
+  cueFired: boolean
+  complete: boolean
+  waitingX: number
+}
+export function start(course: CourseId = 'parallel', vehicle: VehicleId = 'myvi'): State {
+  return {
+    ...courses[course].start,
+    course,
+    vehicle,
+    steering: 0,
+    touches: 0,
+    contact: '',
+    cueFired: false,
+    complete: false,
+    waitingX: courses[course].bay.x - 4 * vehicles[vehicle].length
+  }
+}
+type Axis = [number, number]
+const forward = (a: number): Axis => [Math.cos(a), Math.sin(a)]
+const side = (a: number): Axis => [-Math.sin(a), Math.cos(a)]
+type Footprint = { length: number; width: number }
+function extent(a: number, [x, z]: Axis, body: Footprint) {
+  return (
+    (body.length * Math.abs(x * Math.cos(a) + z * Math.sin(a)) +
+      body.width * Math.abs(-x * Math.sin(a) + z * Math.cos(a))) /
+    2
+  )
+}
+function overlaps(a: Pose, body: Footprint, b: Pose, margin: number) {
+  return [forward(a.heading), side(a.heading), forward(b.heading), side(b.heading)].every(
+    (axis) =>
+      Math.abs((a.x - b.x) * axis[0] + (a.z - b.z) * axis[1]) <=
+      extent(a.heading, axis, body) + extent(b.heading, axis, car) + margin
+  )
+}
+export function obstacle(
+  p: Pose & { course?: CourseId; vehicle?: VehicleId },
+  waitingX: number,
+  margin = 0,
+  course: CourseId = p.course ?? 'parallel',
+  vehicle: VehicleId = p.vehicle ?? 'myvi'
+) {
+  const { bounds, parked, waitingZ } = courses[course]
+  const body = vehicles[vehicle]
+  const dz = extent(p.heading, [0, 1], body) + margin
+  if (p.z + dz >= bounds.maxZ || p.z - dz <= bounds.minZ) return 'kerb'
+  const dx = extent(p.heading, [1, 0], body) + margin
+  if (p.x + dx >= bounds.maxX || p.x - dx <= bounds.minX) return 'street end'
+  if (parked.some((other) => overlaps(p, body, other, margin))) return 'parked car'
+  if (overlaps(p, body, { x: waitingX, z: waitingZ, heading: 0 }, margin)) return 'waiting car'
+  return ''
+}
+function inGoal(pose: Pose, course: CourseId, vehicle: VehicleId) {
+  const bay = courses[course].bay
+  const angle = pose.heading - bay.heading
+  if (Math.abs(Math.sin(angle)) >= 0.09 || Math.cos(angle) <= 0) return false
+  // The original Myvi lesson uses the centre marker for its measured stopping frame.
+  if (course === 'parallel' && vehicle === 'myvi') return Math.abs(pose.x - bay.x) < 1.05 && pose.z > 1.48
+  // Project the body onto both bay axes so every corner clears the painted box.
+  const fits = (axis: Axis, size: number) => {
+    const offset = (pose.x - bay.x) * axis[0] + (pose.z - bay.z) * axis[1]
+    return Math.abs(offset) + extent(pose.heading, axis, vehicles[vehicle]) <= size / 2
+  }
+  return fits(forward(bay.heading), bay.length) && fits(side(bay.heading), bay.width)
+}
+export function advance(
+  s: State,
+  drive: number,
+  steer: number,
+  setting: ReturnType<typeof condition>,
+  hint = false
+): State {
+  if (s.complete) return s
+  const layout = courses[s.course]
+  const body = vehicles[s.vehicle]
+  const target = fullLock * steer
+  const steering = s.steering + Math.max(-0.035, Math.min(0.035, target - s.steering))
+  const distance = drive * 1.6 * tick
+  const yaw = (-distance * Math.tan(steering)) / body.wheelbase
+  // Move the rear axle, then reconstruct the centre used by the car mesh and collider.
+  const rearOffset = body.wheelbase / 2
+  const heading = s.heading + yaw
+  const next = {
+    heading,
+    x: s.x + distance * Math.cos(s.heading + yaw / 2) + rearOffset * (Math.cos(heading) - Math.cos(s.heading)),
+    z: s.z + distance * Math.sin(s.heading + yaw / 2) + rearOffset * (Math.sin(heading) - Math.sin(s.heading))
+  }
+  const desiredX = layout.bay.x - (setting.lengths + 1) * body.length
+  const creepX = Math.min(desiredX, s.waitingX + 0.7 * tick)
+  const waitingX = overlaps(s, body, { x: creepX, z: layout.waitingZ, heading: 0 }, 0.12) ? s.waitingX : creepX
+  const hit = obstacle(next, waitingX, 0, s.course, s.vehicle)
+  const pose = hit ? { x: s.x, z: s.z, heading: s.heading } : next
+  const contact =
+    hit || (s.contact && obstacle(pose, waitingX, 0.03, s.course, s.vehicle) === s.contact ? s.contact : '')
+  const complete = !contact && (s.course === 'parallel' || drive < 0) && inGoal(pose, s.course, s.vehicle)
+  const cueX = setting.cueX ?? turnMarkerX(s.course, s.vehicle)
+  return {
+    ...pose,
+    course: s.course,
+    vehicle: s.vehicle,
+    steering,
+    waitingX,
+    contact,
+    complete,
+    touches: s.touches + Number(hit === 'kerb' && s.contact !== 'kerb'),
+    cueFired:
+      s.cueFired || (drive < 0 && pose.x <= cueX && (setting.cue === 'auto' || (setting.cue === 'request' && hint)))
+  }
+}

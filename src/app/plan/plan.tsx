@@ -1,0 +1,281 @@
+'use client'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { PracticeSetupPicker, defaultSetup, type PracticeSetup } from '@/components/gostan/practice-setup'
+import { isCourseId, isVehicleId } from '@/lib/street/courses'
+import { Practice } from '../practice/practice'
+import { Workspace } from '@/components/gostan/shell'
+import { Glyph } from '@/components/gostan/brand'
+import { examples, validatedReading, type Reading } from '@/lib/street/reading'
+import type { Trigger } from '@/lib/street/simulation'
+import { ladderName, stepNames } from '@/lib/gostan/device'
+import styles from './plan.module.css'
+
+type Draft = { note: string; reading: Reading | null; source: string }
+const empty: Draft = { note: examples.traffic.note, reading: null, source: '' }
+const draftKey = 'gostan.plan.v1'
+const subscribe = () => () => {}
+function restoreSetup(): PracticeSetup {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('gostan.plan.setup.v1') ?? 'null')
+    if (isCourseId(saved?.course) && isVehicleId(saved?.vehicle))
+      return { course: saved.course, vehicle: saved.vehicle }
+  } catch {
+    /* Storage is optional. */
+  }
+  return defaultSetup
+}
+function restore(): Draft {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null')
+    if (typeof data?.note !== 'string' || data.note.length > 1200) return empty
+    return {
+      note: data.note,
+      source: typeof data.source === 'string' ? data.source : '',
+      reading: data.reading ? validatedReading(data.note, data.reading) : null
+    }
+  } catch {
+    return empty
+  }
+}
+export function Plan({ livePortrait }: { livePortrait: boolean }) {
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  )
+  return <PlanEditor key={String(hydrated)} livePortrait={livePortrait} remember={hydrated} />
+}
+function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remember: boolean }) {
+  const [draft, setDraft] = useState(() => (remember ? restore() : empty))
+  const [setup, setSetup] = useState(() => (remember ? restoreSetup() : defaultSetup))
+  function chooseSetup(next: PracticeSetup) {
+    setSetup(next)
+    try {
+      sessionStorage.setItem('gostan.plan.setup.v1', JSON.stringify(next))
+    } catch {
+      /* Keep this tab usable. */
+    }
+  }
+  const { note, reading, source } = draft
+  const [correct, setCorrect] = useState(false),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [start, setStart] = useState<Trigger | null>(null)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    if (remember)
+      try {
+        sessionStorage.setItem(draftKey, JSON.stringify(draft))
+      } catch {
+        /* Private browsing still supports the current plan. */
+      }
+  }, [draft, remember])
+  function cancel() {
+    request.current?.abort()
+    request.current = null
+    setBusy(false)
+    setError('')
+    setCorrect(false)
+  }
+  function edit() {
+    cancel()
+    setDraft({ note, reading: null, source: '' })
+  }
+  function saved(trigger: Trigger) {
+    cancel()
+    setDraft({ ...examples[trigger], source: 'Saved example' })
+  }
+  async function read() {
+    cancel()
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(true)
+    const timer = setTimeout(() => controller.abort(), 5000)
+    try {
+      const res = await fetch('/api/reading', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note }),
+        signal: controller.signal
+      })
+      const result = await res.json()
+      if (request.current !== controller) return
+      if (!res.ok) throw Error(result.error)
+      setDraft({ note, reading: validatedReading(note, result.reading), source: result.source })
+    } catch (e) {
+      if (request.current === controller)
+        setError(e instanceof Error && e.name === 'Error' ? e.message : 'Reader offline. Choose a saved example below.')
+    } finally {
+      clearTimeout(timer)
+      if (request.current === controller) setBusy(false)
+    }
+  }
+  if (start)
+    return (
+      <Practice
+        livePortrait={livePortrait}
+        initialTrigger={start}
+        initialCourse={setup.course}
+        initialVehicle={setup.vehicle}
+        onSetupChange={chooseSetup}
+        reading={reading ? { source, cause: reading.cause } : undefined}
+        onPlan={() => setStart(null)}
+      />
+    )
+  const supported = reading && reading.trigger !== 'unsupported' ? reading.trigger : null
+  return (
+    <Workspace title={reading ? 'Your Practice Plan' : 'Create Practice Plan'}>
+      {!reading ? (
+        <div className={styles.create}>
+          <h1>What Makes Parking Hard?</h1>
+          <p className={styles.intro}>
+            Describe the moment you hesitate. Mention what you already feel comfortable doing.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!busy && note.trim()) void read()
+            }}
+          >
+            <label className={'ll-card ll-subtle ' + styles.note} htmlFor="parking-note">
+              <small>Your Words</small>
+              <textarea
+                id="parking-note"
+                disabled={!remember}
+                maxLength={1200}
+                rows={3}
+                value={note}
+                onChange={(e) => {
+                  cancel()
+                  setDraft({ note: e.target.value, reading: null, source: '' })
+                }}
+              />
+            </label>
+            <p className={'ll-card ll-tinted ' + styles.preview}>
+              {note.trim() === examples.traffic.note
+                ? 'The bay stays the same. On the final step, the waiting driver sounds the horn.'
+                : note.trim() === examples.marker.note
+                  ? 'The bay stays the same. Practise first with a turn cue, then find the marker yourself.'
+                  : 'Your plan will quote the moment you want to practise. You can correct the reading before you drive.'}
+            </p>
+            {error && (
+              <p role="alert" className={styles.error}>
+                {error}
+              </p>
+            )}
+            <button className="ll-action" disabled={busy || !note.trim()}>
+              {busy ? 'Reading your note…' : 'Read my note'}
+            </button>
+          </form>
+          <div className={styles.examples}>
+            <small>Or try a saved example</small>
+            <div>
+              <button className="ll-soft" onClick={() => saved('traffic')}>
+                A car creeps closer <Glyph name="arrow-right" size={16} />
+              </button>
+              <button className="ll-soft" onClick={() => saved('marker')}>
+                I lose my turn marker <Glyph name="arrow-right" size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <section aria-label="Note reading" className={styles.review}>
+          <h1>Your Practice Plan</h1>
+          <div className={'ll-card ll-subtle ' + styles.quote}>
+            <div>
+              <small>Your Starting Note</small>
+              <button className="ll-text-button" onClick={edit}>
+                Edit note
+              </button>
+            </div>
+            <blockquote>“{note}”</blockquote>
+          </div>
+          {supported ? (
+            <>
+              <div className={styles.reading}>
+                <small>{source}</small>
+                <dl>
+                  <dt>Fine</dt>
+                  <dd>{reading.fine ? '“' + reading.fine + '”' : 'Not specified'}</dd>
+                  <dt>Trigger</dt>
+                  <dd>“{reading.cause}”</dd>
+                </dl>
+                <button className="ll-text-button" aria-expanded={correct} onClick={() => setCorrect(!correct)}>
+                  Correct the reading
+                </button>
+                {correct && (
+                  <fieldset>
+                    <legend>What should change in practice?</legend>
+                    {(['traffic', 'marker'] as const).map((t) => (
+                      <button
+                        key={t}
+                        className="ll-soft"
+                        onClick={() => {
+                          setDraft({ note, reading: { ...reading, trigger: t }, source: 'Driver-corrected reading' })
+                          setCorrect(false)
+                        }}
+                      >
+                        {t === 'traffic' ? 'Distance of the waiting car' : 'Help with the turn-in marker'}
+                      </button>
+                    ))}
+                    <button
+                      className="ll-soft"
+                      disabled={!reading.fine}
+                      onClick={() =>
+                        setDraft({
+                          note,
+                          reading: { ...reading, cause: reading.fine, fine: reading.cause },
+                          source: 'Driver-corrected reading'
+                        })
+                      }
+                    >
+                      Swap Fine and Trigger
+                    </button>
+                  </fieldset>
+                )}
+              </div>
+              <h2>{ladderName(supported)}</h2>
+              <ol className={styles.steps}>
+                {stepNames[supported].map((name, i) => (
+                  <li className={'ll-card ' + (i === 0 ? 'll-tinted' : '')} key={name}>
+                    <small>Step 0{i + 1}</small>
+                    <h3>{name}</h3>
+                    <p>
+                      {
+                        (supported === 'traffic'
+                          ? [
+                              'The waiting car stays three lengths back.',
+                              'Repeat in the same bay with two lengths behind.',
+                              'One car length behind. The waiting driver sounds the horn.'
+                            ]
+                          : [
+                              'GostanAI calls out the turn-in point.',
+                              'Request the cue when you need it.',
+                              'Find the same turn without a cue.'
+                            ])[i]
+                      }
+                    </p>
+                  </li>
+                ))}
+              </ol>
+              <PracticeSetupPicker setup={setup} onChange={chooseSetup} />
+              <button className="ll-action" onClick={() => setStart(supported)}>
+                Start practice
+              </button>
+            </>
+          ) : (
+            <section className="ll-card">
+              <h2>Choose a flat parking drill</h2>
+              <p>“{reading.cause}” is outside the current drill.</p>
+              <button className="ll-soft" onClick={edit}>
+                Change my note
+              </button>
+            </section>
+          )}
+        </section>
+      )}
+    </Workspace>
+  )
+}

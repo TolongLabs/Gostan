@@ -1,0 +1,295 @@
+.phone,
+.remote {
+  width: 100%;
+  min-height: 100svh;
+  padding: clamp(15px, 2.6vw, 38px);
+  background: var(--paper);
+}
+.phone header,
+.remote header,
+.remote footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet {
+  width: min(100%, 640px);
+  margin: clamp(44px, 9svh, 115px) auto 0;
+}
+.sheet h1 {
+  font-size: clamp(38px, 6vw, 75px);
+  letter-spacing: -0.05em;
+}
+.sheet > p {
+  font-size: clamp(18px, 2.4vw, 26px);
+  line-height: 1.27;
+  margin: clamp(31px, 9vh, 108px) 0 clamp(22px, 5vh, 60px);
+  max-width: 26em;
+}
+.sheet label,
+.sheet > small {
+  font: 14px var(--mono);
+}
+.sheet input,
+.sample {
+  display: block;
+  margin: 12px 0 24px;
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 16px 20px;
+  font: 400 clamp(30px, 5vw, 54px)/1.25 var(--mono);
+  letter-spacing: 0.06em;
+}
+.sheet input::placeholder {
+  color: var(--secondary);
+  opacity: 0.65;
+}
+.sheet .prepare,
+.remote footer,
+.steer,
+.gears {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet form button,
+.prepare button {
+  width: 100%;
+}
+.sheet > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 20px;
+}
+.sample b,
+.sample small {
+  display: block;
+}
+.sample b {
+  margin-top: 8px;
+}
+.sheet .error,
+.error {
+  margin: 12px 0;
+  font-size: 16px;
+  border-radius: 8px;
+  padding: 12px;
+  color: #782b1c;
+  background: #f6daca;
+}
+.calibrate,
+.remote {
+  background: #23261e;
+  color: #f5ef42;
+}
+.calibrate .sheet {
+  color: #f4f0e5;
+}
+.calibrate .sheet > small {
+  display: block;
+  margin-top: 22px;
+  color: #d1d4bf;
+}
+.calibrate .sample {
+  background: #d7d5c9;
+  color: #23261f;
+}
+.prepare {
+  flex-wrap: wrap;
+}
+.prepare button {
+  flex: 1;
+  min-width: 130px;
+}
+.remote {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(10px, 2.1vw, 26px);
+  gap: 12px;
+}
+.remote header,
+.remote footer {
+  font: 13px var(--mono);
+  color: #f3f1df;
+}
+.remote header .ll-theme {
+  margin-left: auto;
+}
+.remote header > span {
+  margin-right: auto;
+}
+.remote header b {
+  background: #d1dec0;
+  color: #263b28;
+  padding: 8px 15px;
+  border-radius: 9px;
+}
+.pedals {
+  display: grid;
+  grid-template-columns: 1fr 2.1fr 1fr;
+  gap: clamp(6px, 1.5vw, 22px);
+  flex: 1;
+  min-height: 200px;
+}
+.wheel,
+.brake,
+.move {
+  border: 1px solid #8c917b;
+  border-radius: clamp(12px, 2vw, 22px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: clamp(7px, 1.4vw, 22px);
+}
+.wheel {
+  color: #f4f0e5;
+  background: #343a30;
+  min-width: 0;
+}
+.wheel > small {
+  align-self: flex-start;
+}
+.wheel > b {
+  font: 400 clamp(37px, 7vw, 92px)/1.1 var(--mono);
+  color: #f5ea4c;
+}
+.wheel > span {
+  font-size: 14px;
+}
+.brake,
+.move {
+  font-size: clamp(14px, 2.4vw, 30px);
+  touch-action: none;
+  user-select: none;
+  color: #23261f;
+}
+.brake {
+  background: #d2d0c2;
+}
+.move {
+  background: #dcda43;
+}
+.brake:active,
+.move:active {
+  box-shadow: inset 0 0 0 4px #f5f2df;
+}
+.steer,
+.gears {
+  width: 100%;
+}
+.steer button,
+.gears button,
+.remote footer button {
+  touch-action: none;
+  user-select: none;
+  flex: 1;
+  border-radius: 7px;
+  min-height: 56px;
+  padding: 6px 9px;
+  background: #e9e7da;
+  color: #23261f;
+  font-weight: 600;
+}
+.steer button {
+  background: #48503f;
+  color: #f4f0e5;
+  font-size: 18px;
+}
+.gears button[aria-pressed='true'] {
+  background: #f5ea4c;
+}
+.remote footer button {
+  flex: none;
+}
+.remote footer small {
+  margin-left: auto;
+}
+.remote footer button:first-child {
+  background: transparent;
+  color: #f4f0e5;
+}
+.remote .error {
+  margin: 0;
+}
+.phone :global(.ll-brand) {
+  color: inherit;
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .remote {
+    height: 100svh;
+    min-height: 300px;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .remote header {
+    height: 35px;
+  }
+  .remote header button {
+    min-height: 32px;
+    height: 32px;
+  }
+  .remote footer {
+    min-height: 30px;
+  }
+  .remote footer button {
+    min-height: 32px;
+  }
+  .pedals {
+    min-height: 0;
+  }
+  .wheel {
+    gap: 3px;
+  }
+  .wheel > b {
+    font-size: clamp(30px, 9vh, 53px);
+  }
+  .wheel small,
+  .wheel > span {
+    font-size: 12px;
+  }
+  .steer button,
+  .gears button {
+    min-height: 56px;
+    padding: 2px;
+  }
+  .sheet {
+    margin-top: 22px;
+  }
+  .sheet > p {
+    margin: 20px 0;
+  }
+}
+@media (orientation: portrait) and (max-width: 540px) {
+  .remote .pedals {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(150px, 1fr) minmax(150px, 1fr);
+  }
+  .wheel {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .remote footer {
+    flex-wrap: wrap;
+  }
+  .sheet {
+    margin-top: 13svh;
+  }
+  .phone header .ll-brand {
+    font-size: 20px;
+  }
+  .sample b {
+    font-size: 32px;
+  }
+}
+
+.phone [hidden] {
+  display: none !important;
+}

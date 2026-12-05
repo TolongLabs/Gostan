@@ -1,0 +1,1 @@
+ALTER TABLE "controller_sessions" ADD COLUMN "reviewed" boolean DEFAULT false NOT NULL;

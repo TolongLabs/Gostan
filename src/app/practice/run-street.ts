@@ -1,0 +1,179 @@
+import { advance, condition, start, tick, type Trigger, type State } from '@/lib/street/simulation'
+import type { CourseId, VehicleId } from '@/lib/street/courses'
+import { begin, record, type Attempt } from '@/lib/street/replay'
+import { planView } from './plan-view'
+export type Perspective = 'Training' | 'Follow'
+type Callbacks = {
+  input: () => { drive: number; steer: number; hint: boolean }
+  started: () => void
+  travel: (moving: boolean) => void
+  instrument: (signedKmh: number) => void
+  impact: (kind: string) => void
+  status: (text: string) => void
+  finish: (track: Attempt) => void
+}
+// One clock drives the active renderer, rules and recorder. Camera changes and
+// retries reuse the graphics context; neither advances the simulation.
+export async function runStreet(
+  host: HTMLDivElement,
+  abort: AbortSignal,
+  cb: Callbacks,
+  course: CourseId,
+  vehicle: VehicleId
+) {
+  let canvas = document.createElement('canvas')
+  let view: {
+      draw: (state: State, perspective: Perspective) => void
+      theme: (dark: boolean) => void
+      dispose: () => void
+    },
+    is3D = true
+  try {
+    const { streetView } = await import('./street-view')
+    if (abort.aborted) return
+    host.replaceChildren(canvas)
+    view = streetView(canvas, course, vehicle)
+  } catch {
+    if (abort.aborted) return
+    canvas = document.createElement('canvas')
+    host.replaceChildren(canvas)
+    view = planView(canvas)
+    is3D = false
+  }
+  let state = start(course, vehicle),
+    setting = condition('traffic', 0, course, vehicle),
+    track = begin(course, vehicle),
+    frame = 0,
+    paused = false,
+    camera: Perspective = 'Training'
+  let previous = performance.now(),
+    accumulator = 0,
+    raf = 0,
+    redraw = true,
+    horn = false,
+    reviewOnRelease = false,
+    hasStarted = false,
+    settleUntil = 0
+  let lastSpeed = 0
+  function speed(value: number) {
+    if (lastSpeed !== value) {
+      lastSpeed = value
+      cb.instrument(value)
+    }
+  }
+  function loop(now: number) {
+    const elapsed = Math.max(0, Math.min((now - previous) / 1000, 0.1))
+    previous = now
+    accumulator = paused ? 0 : accumulator + elapsed
+    const before = state
+    const input = cb.input()
+    while (accumulator >= tick && !paused) {
+      accumulator -= tick
+      const next = advance(state, input.drive, input.steer, setting, input.hint)
+      speed(Math.sign(input.drive) * Math.round((Math.hypot(next.x - state.x, next.z - state.z) / tick) * 3.6))
+      if (!hasStarted && (next.x !== state.x || next.z !== state.z)) {
+        hasStarted = true
+        cb.started()
+      }
+      if (hasStarted) {
+        record(track, next, ++frame, input.drive, input.steer)
+      }
+      if (!state.cueFired && next.cueFired) cb.status('Turn in now.')
+      if (next.contact && next.contact !== state.contact) {
+        cb.status(
+          next.contact === 'kerb'
+            ? 'Kerb touched. Review your turn or pull clear.'
+            : 'Contact with ' + next.contact + '. Release and pull clear.'
+        )
+        cb.impact(next.contact)
+        if (next.contact === 'kerb') reviewOnRelease = true
+      }
+      if (!horn && setting.lengths === 1 && input.drive < 0) {
+        horn = true
+        cb.impact('horn')
+        cb.status('Horn · A car is waiting behind you.')
+      }
+      if (next.complete && !state.complete) {
+        cb.status(track.contact ? 'Parked. Retry for a contact-free park.' : 'Parked. Practice drill complete.')
+        paused = true
+        cb.finish(track)
+      }
+      if (!paused && reviewOnRelease && !input.drive) {
+        reviewOnRelease = false
+        paused = true
+        cb.finish(track)
+      }
+      state = next
+    }
+    const moved = before.x !== state.x || before.z !== state.z
+    if (moved) settleUntil = now + 400
+    if (paused) speed(0)
+    cb.travel(!paused && moved)
+    if (redraw || moved || state.waitingX !== before.waitingX || (camera === 'Follow' && now < settleUntil)) {
+      view.draw(state, camera)
+      redraw = false
+    }
+    raf = requestAnimationFrame(loop)
+  }
+  const observer = new ResizeObserver(() => {
+    redraw = true
+  })
+  observer.observe(host)
+  const syncTheme = () => {
+    view.theme(document.documentElement.classList.contains('dark'))
+    redraw = true
+  }
+  const themeObserver = new MutationObserver(syncTheme)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  syncTheme()
+  raf = requestAnimationFrame(loop)
+  abort.addEventListener(
+    'abort',
+    () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+      themeObserver.disconnect()
+      speed(0)
+      cb.travel(false)
+      view.dispose()
+      host.replaceChildren()
+    },
+    { once: true }
+  )
+  return {
+    is3D,
+    reset(trigger: Trigger, step: number) {
+      state = start(course, vehicle)
+      setting = condition(trigger, step, course, vehicle)
+      track = begin(course, vehicle)
+      frame = 0
+      paused = false
+      previous = performance.now()
+      accumulator = 0
+      redraw = true
+      horn = false
+      reviewOnRelease = false
+      hasStarted = false
+      speed(0)
+      cb.travel(false)
+    },
+    pause(value: boolean) {
+      paused = value || state.complete
+      previous = performance.now()
+      accumulator = 0
+      speed(0)
+      cb.travel(false)
+    },
+    camera(value: Perspective) {
+      camera = value
+      redraw = true
+      settleUntil = performance.now() + 450
+    },
+    pose() {
+      return state
+    },
+    track() {
+      return track
+    }
+  }
+}

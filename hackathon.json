@@ -1,0 +1,9 @@
+{
+  "$comment": "Event times for `bun hack status` and the session hook. ISO 8601 with the venue's UTC offset, e.g. 2027-03-06T10:00:00+08:00. Event rules live in the organisers' handbook.",
+  "event": {
+    "name": "Sea x OpenAI Regional Codex Hackathon - Malaysia",
+    "start": "2026-12-05T10:00:00+08:00",
+    "freeze": "2026-12-05T16:30:00+08:00",
+    "brief": "docs/BRIEF.md"
+  }
+}

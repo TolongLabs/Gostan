@@ -1,0 +1,345 @@
+.ll-overview-top,
+.ll-overview-bottom,
+.ll-metrics {
+  display: grid;
+  gap: 14px;
+}
+.ll-overview-top {
+  grid-template-columns: 1fr 1fr;
+}
+.ll-overview-bottom,
+.ll-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+.ll-overview-top .ll-card {
+  min-height: 257px;
+  display: flex;
+  flex-direction: column;
+}
+.ll-overview-bottom .ll-card {
+  min-height: 213px;
+  display: block;
+}
+.ll-overview-bottom .ll-card h2 {
+  font-size: clamp(23px, 2.1vw, 33px);
+  margin: 26px 0 9px;
+}
+.ll-overview-bottom p,
+.ll-overview-top p {
+  margin-top: 14px;
+  line-height: 1.35;
+}
+.ll-card-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.ll-card-label > .ll-icon:last-child {
+  margin-left: auto;
+}
+.ll-overview-top a:hover,
+.ll-overview-bottom a:hover {
+  text-decoration: none;
+  box-shadow: inset 0 0 0 2px var(--secondary);
+}
+.ll-overview-top .ll-practice-tile {
+  background:
+    linear-gradient(110deg, rgb(20 25 21/0.83), rgb(20 25 21/0.5)),
+    var(--art) center/cover;
+  color: #f5f2e6;
+}
+.ll-practice-tile h2 {
+  font-size: clamp(26px, 2.3vw, 38px);
+  margin: 30px 0 9px;
+}
+.ll-practice-tile small {
+  color: #ede9c8;
+}
+.ll-practice-tile p {
+  margin-top: auto;
+  padding-top: 18px;
+  max-width: 34em;
+}
+.ll-overview-total {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 26px;
+}
+.ll-overview-total strong {
+  font-size: clamp(32px, 3.2vw, 50px);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+}
+.ll-overview-total span,
+.ll-caption,
+.ll-history-tools,
+.ll-session-list time,
+.ll-session-list li > span {
+  font: 13px/1.4 var(--mono);
+}
+.ll-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(8px, 2.2vw, 32px);
+  min-height: 190px;
+  margin: 26px 0 2px;
+}
+.ll-chart > div {
+  flex: 1;
+  text-align: left;
+}
+.ll-chart-track {
+  height: 155px;
+  display: flex;
+  align-items: flex-end;
+}
+.ll-chart-bar {
+  width: 100%;
+  position: relative;
+  background: var(--signal);
+  min-height: 3px;
+}
+.ll-chart-bar > span {
+  font: 13px var(--mono);
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 2px;
+}
+.ll-chart > div > small {
+  display: block;
+  margin-top: 9px;
+}
+.ll-chart.mini {
+  min-height: 40px;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.ll-chart.mini .ll-chart-track {
+  height: 34px;
+}
+.ll-chart.mini .ll-chart-bar {
+  background: var(--secondary);
+}
+.ll-chart.mini span {
+  display: none;
+}
+.ll-chart-empty {
+  min-height: 170px;
+  display: flex;
+  align-items: flex-end;
+  background: repeating-linear-gradient(0deg, transparent 0 42px, rgb(200 210 180/0.17) 43px 44px);
+}
+.ll-chart-empty.mini {
+  min-height: 46px;
+  background: none;
+}
+.ll-chart-empty p {
+  font: 14px/1.4 var(--mono);
+}
+.ll-activity {
+  display: grid;
+  grid-template-columns: repeat(7, 12px);
+  gap: 4px;
+  margin: 11px 0;
+}
+.ll-activity i {
+  height: 12px;
+  background: var(--panel);
+  border: 1px solid rgb(92 99 73/0.18);
+}
+.ll-activity i.active {
+  background: var(--secondary);
+}
+.ll-overview-foot {
+  margin-top: clamp(40px, 7vw, 120px) !important;
+  font: 12px var(--mono);
+  color: var(--secondary);
+}
+.ll-overview-foot span {
+  padding: 0 16px;
+}
+.ll-metrics > div {
+  min-height: 105px;
+}
+.ll-metrics strong {
+  display: block;
+  font: 400 clamp(26px, 2.5vw, 42px) var(--mono);
+  letter-spacing: -0.06em;
+  margin-top: 9px;
+}
+.ll-analysis-chart,
+.ll-insight {
+  margin-top: 18px;
+}
+.ll-insight p {
+  margin: 12px 0;
+}
+.ll-insight a {
+  font-weight: 600;
+}
+.ll-history-tools,
+.ll-history-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0;
+}
+.ll-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ll-product select {
+  color: var(--text);
+  background: var(--card);
+  padding: 8px 27px 8px 10px;
+  border: 1px solid var(--secondary);
+  border-radius: 8px;
+}
+.ll-session-list {
+  list-style: none;
+  padding: 0;
+  border-radius: 16px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.ll-session-list li {
+  padding: 17px;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.ll-session-list li:nth-child(even) {
+  background: color-mix(in srgb, var(--card) 38%, transparent);
+}
+.ll-session-list li small {
+  display: block;
+  color: var(--secondary);
+}
+.ll-session-list li > span {
+  text-align: right;
+}
+.ll-history-empty {
+  padding: 32px;
+  min-height: 245px;
+}
+.ll-history-empty h2 {
+  margin: 18px 0 10px;
+}
+.ll-history-empty .ll-action {
+  margin-top: 23px;
+}
+.ll-history-foot {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.ll-settings {
+  max-width: 850px;
+}
+.ll-settings section {
+  margin: 0 0 14px;
+}
+.ll-settings h2 {
+  margin-bottom: 12px;
+}
+.ll-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 12px 0;
+}
+.ll-setting-row p {
+  font-size: 14px;
+  color: var(--secondary);
+  margin-top: 3px;
+}
+.ll-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 3px;
+  min-width: 54px;
+  height: 32px;
+  border: 1px solid var(--secondary);
+  border-radius: 22px;
+  background: var(--panel);
+}
+.ll-switch::before {
+  content: '';
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+.ll-switch[aria-checked='true'] {
+  justify-content: flex-end;
+  background: var(--ready);
+  border-color: var(--ready-ink);
+}
+.ll-switch[aria-checked='true']::before {
+  background: var(--ready-ink);
+}
+@media (max-width: 760px) {
+  .ll-overview-top,
+  .ll-overview-bottom {
+    grid-template-columns: 1fr;
+  }
+  .ll-overview-top .ll-card {
+    min-height: 215px;
+  }
+  .ll-overview-bottom .ll-card {
+    min-height: 165px;
+  }
+  .ll-overview-bottom .ll-card h2 {
+    margin-top: 19px;
+  }
+  .ll-metrics {
+    gap: 7px;
+  }
+  .ll-metrics > div {
+    padding: 14px 9px;
+    min-height: 89px;
+  }
+  .ll-metrics small {
+    font-size: 10px;
+  }
+  .ll-chart {
+    min-height: 135px;
+  }
+  .ll-chart-track {
+    height: 110px;
+  }
+  .ll-chart.mini .ll-chart-track {
+    height: 30px;
+  }
+  .ll-overview-foot {
+    margin-top: 30px !important;
+  }
+  .ll-session-list li {
+    grid-template-columns: 1fr 1.3fr;
+    gap: 5px 12px;
+  }
+  .ll-session-list li > span {
+    grid-column: 2;
+    text-align: left;
+  }
+  .ll-history-foot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ll-setting-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ll-setting-row > div {
+    flex: 1;
+    min-width: 160px;
+  }
+}

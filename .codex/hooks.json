@@ -1,0 +1,33 @@
+{
+  "description": "Hackathon template: session brief (time to code freeze) and a guard against destructive git commands.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\"; command -v bun >/dev/null 2>&1 || exit 0; f=\"$(git rev-parse --show-toplevel 2>/dev/null)/scripts/hack.ts\"; [ ! -f \"$f\" ] || bun \"$f\" status --brief 2>/dev/null || true",
+            "timeout": 10,
+            "statusMessage": "Event status",
+            "commandWindows": "bun scripts/hack.ts status --brief"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\"; command -v bun >/dev/null 2>&1 || exit 0; f=\"$(git rev-parse --show-toplevel 2>/dev/null)/scripts/hooks/guard.ts\"; [ ! -f \"$f\" ] || bun \"$f\"",
+            "timeout": 10,
+            "statusMessage": "Checking command",
+            "commandWindows": "bun scripts/hooks/guard.ts"
+          }
+        ]
+      }
+    ]
+  }
+}

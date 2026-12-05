@@ -1,0 +1,52 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun:*)",
+      "Bash(bunx:*)",
+      "Bash(git:*)",
+      "Bash(gh:*)",
+      "Bash(rtk:*)",
+      "Bash(vercel:*)",
+      "Edit",
+      "Write"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(./.env.development)",
+      "Edit(./.env)",
+      "Write(./.env)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\"; command -v bun >/dev/null 2>&1 || exit 0; f=\"$CLAUDE_PROJECT_DIR/scripts/hack.ts\"; [ ! -f \"$f\" ] || bun \"$f\" status --brief 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\"; command -v bun >/dev/null 2>&1 || exit 0; f=\"$CLAUDE_PROJECT_DIR/scripts/hooks/guard.ts\"; [ ! -f \"$f\" ] || bun \"$f\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "context7@claude-plugins-official": true
+  }
+}

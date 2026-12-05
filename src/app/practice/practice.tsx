@@ -1,0 +1,598 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { finishes } from '@/lib/street/vehicle-appearance'
+import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
+import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
+import { CourseMap } from './course-map'
+import { condition, type Trigger, type State } from '@/lib/street/simulation'
+import Link from 'next/link'
+import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
+import { SimulatorSettings } from '@/components/gostan/simulator-settings'
+import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
+import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
+import { replay, turnError, type Attempt } from '@/lib/street/replay'
+import { neutral } from '@/lib/controller/client'
+import { PairPhone } from './pair-phone'
+import { runStreet, type Perspective } from './run-street'
+import { drivingSound } from './driving-sound'
+import { Debrief } from './debrief'
+import { Portrait } from './portrait'
+import styles from './practice.module.css'
+const controls = [
+  ['←', 'arrowleft', 'Steer left'],
+  ['↓', 'arrowdown', 'Reverse'],
+  ['↑', 'arrowup', 'Forward'],
+  ['→', 'arrowright', 'Steer right']
+] as const
+function guide(course: CourseId, vehicle: VehicleId) {
+  const car = finishes[vehicle].cue
+  return course === 'parallel'
+    ? 'Reverse the ' + car + ' into the marked bay. Steer left to enter, then right to straighten.'
+    : 'Reverse the ' +
+        car +
+        ' toward the market bay. Steer left into the opening, then straighten when facing the aisle.'
+}
+export function Practice({
+  livePortrait,
+  initialTrigger = 'traffic',
+  initialStep = 0,
+  initialCourse = 'parallel',
+  initialVehicle = 'myvi',
+  onSetupChange,
+  reading,
+  onPlan
+}: {
+  livePortrait: boolean
+  onPlan?: () => void
+  initialCourse?: CourseId
+  initialVehicle?: VehicleId
+  onSetupChange?: (next: PracticeSetup) => void
+  initialStep?: number
+  initialTrigger?: Trigger
+  reading?: { source: string; cause: string }
+}) {
+  const prefs = usePreferences()
+  const [setup, setSetup] = useState<PracticeSetup>({ course: initialCourse, vehicle: initialVehicle })
+  const { course, vehicle } = setup
+  const [speed, setSpeed] = useState(0),
+    [paused, setPaused] = useState(false),
+    [subtitle, setSubtitle] = useState<CoachCue | null>(null)
+  const [connection, setConnection] = useState('Keyboard ready')
+  const mapDialog = useRef<HTMLDialogElement>(null)
+  const [mapState, setMapState] = useState<State | null>(null)
+  const settings = useRef<HTMLDialogElement>(null),
+    attemptId = useRef(''),
+    held = useRef(false)
+  const [started, setStarted] = useState(false)
+  const [trigger, setTrigger] = useState(initialTrigger),
+    [step, setStep] = useState(initialStep),
+    [status, setStatus] = useState(() => guide(initialCourse, initialVehicle))
+  const [mode, setMode] = useState('Loading street'),
+    [camera, setCamera] = useState<Perspective>('Training')
+  const [touches, setTouches] = useState(0),
+    [done, setDone] = useState(false),
+    [muted, setMuted] = useState(false)
+  const [review, setReview] = useState<{ track: Attempt; example: boolean } | null>(null),
+    [prior, setPrior] = useState<Attempt | null>(null)
+  const [reaction, setReaction] = useState<'relaxed' | 'determined' | 'sheepish' | 'happy'>('relaxed')
+  const practiceControl = useRef({ revision: 0, held: false, reviewed: false })
+  const host = useRef<HTMLDivElement>(null),
+    keys = useRef(new Set<string>()),
+    phone = useRef(neutral())
+  const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
+    config = useRef({ trigger: initialTrigger, step: initialStep })
+  const audio = useRef<ReturnType<typeof drivingSound> | null>(null),
+    unlocked = useRef(false),
+    mute = useRef(false),
+    reviewing = useRef(false)
+  function keep(track: Attempt) {
+    if (!attemptId.current) attemptId.current = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
+    saveAttempt(
+      attemptId.current,
+      config.current.trigger,
+      config.current.step,
+      track,
+      turnError(track, replay(config.current.trigger, config.current.step, false, track.course, track.vehicle)),
+      track.course,
+      track.vehicle
+    )
+  }
+  function say(cue: CoachCue) {
+    setSubtitle(cue)
+    if (!mute.current) speak(cue)
+  }
+  function unlock() {
+    if (getPreferences().effects && !mute.current && !unlocked.current && audio.current) {
+      unlocked.current = true
+      void audio.current.enable().catch(() => {
+        unlocked.current = false
+      })
+    }
+  }
+  useEffect(() => {
+    if (!prefs.voice) stopSpeech()
+  }, [prefs.voice])
+  useEffect(() => {
+    if (!prefs.effects) {
+      audio.current?.mute()
+      unlocked.current = false
+    }
+  }, [prefs.effects])
+  function release() {
+    keys.current.clear()
+    phone.current = neutral()
+    audio.current?.travel(false)
+  }
+  function setPhoneHold(held: boolean, reviewed = false) {
+    practiceControl.current = { revision: practiceControl.current.revision + 1, held, reviewed }
+    phone.current = neutral()
+  }
+  useEffect(() => {
+    const container = host.current
+    if (!container) return
+    const controller = new AbortController()
+    audio.current = drivingSound()
+    unlocked.current = false
+    const key = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h'].includes(k)) return
+      if (e.type === 'keyup') {
+        keys.current.delete(k)
+        return
+      }
+      if (
+        reviewing.current ||
+        held.current ||
+        e.metaKey ||
+        e.altKey ||
+        e.ctrlKey ||
+        (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select')))
+      )
+        return
+      e.preventDefault()
+      unlock()
+      keys.current.add(k)
+    }
+    const cb = {
+      input: () => {
+        const p = phone.current.expires > performance.now() ? phone.current : neutral(),
+          k = keys.current
+        const drive = Number(k.has('w') || k.has('arrowup')) - Number(k.has('s') || k.has('arrowdown'))
+        const steer = Number(k.has('d') || k.has('arrowright')) - Number(k.has('a') || k.has('arrowleft'))
+        return {
+          drive: k.has('s') || k.has('w') || k.has('arrowup') || k.has('arrowdown') ? drive : p.drive,
+          steer: steer || p.steer,
+          hint: k.has('h')
+        }
+      },
+      started: () => setStarted(true),
+      instrument: setSpeed,
+      travel: (moving: boolean) => audio.current?.travel(moving),
+      status: (text: string) => {
+        setStatus(text)
+        setSubtitle(null)
+        if (text === 'Turn in now.') {
+          setReaction('determined')
+          say('turn')
+        }
+      },
+      impact: (kind: string) => {
+        audio.current?.hit(kind)
+        if (kind !== 'horn') {
+          setReaction('sheepish')
+          if (kind === 'kerb') {
+            setTouches((n) => n + 1)
+            say('kerb')
+          }
+          const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
+          container.animate(
+            quiet
+              ? [{ outline: '3px solid #bc7647' }, { outline: '3px solid transparent' }]
+              : [
+                  { transform: 'translateX(0px)' },
+                  { transform: 'translateX(3px)' },
+                  { transform: 'translateX(-2px)' },
+                  { transform: 'translateX(0px)' }
+                ],
+            { duration: quiet ? 350 : 120 }
+          )
+        }
+      },
+      finish: (track: Attempt) => {
+        keep(track)
+        if (track.complete && !track.contact) say('clear')
+        setDone(track.complete && !track.contact)
+        setReaction(track.contact ? 'sheepish' : 'happy')
+        reviewing.current = true
+        setPhoneHold(true, track.frames.length > 1)
+        release()
+        setReview({ track, example: false })
+      }
+    }
+    void runStreet(container, controller.signal, cb, course, vehicle)
+      .then((run) => {
+        if (!run || controller.signal.aborted) return
+        runtime.current = run
+        run.reset(config.current.trigger, config.current.step)
+        const initial = run.is3D ? getPreferences().camera : 'Training'
+        run.camera(initial)
+        setCamera(initial)
+        setMode(run.is3D ? 'Street view' : 'Plan view')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('Street could not load. Reload this page to retry.')
+      })
+    window.addEventListener('keydown', key)
+    window.addEventListener('keyup', key)
+    window.addEventListener('blur', release)
+    document.addEventListener('visibilitychange', release)
+    return () => {
+      stopSpeech()
+      controller.abort()
+      runtime.current = undefined
+      release()
+      audio.current?.dispose()
+      audio.current = null
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('keyup', key)
+      window.removeEventListener('blur', release)
+      document.removeEventListener('visibilitychange', release)
+    }
+  }, [course, vehicle])
+  useEffect(() => {
+    if (!window.location.hash) host.current?.closest('section')?.scrollIntoView({ block: 'start' })
+  }, [])
+  function changeSetup(nextSetup: PracticeSetup) {
+    if (nextSetup.course === course && nextSetup.vehicle === vehicle) return
+    runtime.current?.pause(true)
+    setMode('Loading street')
+    restart(trigger, 0, nextSetup)
+    setSetup(nextSetup)
+    if (onSetupChange) onSetupChange(nextSetup)
+    else {
+      const link = new URL(window.location.href)
+      link.searchParams.set('course', nextSetup.course)
+      link.searchParams.set('vehicle', nextSetup.vehicle)
+      link.searchParams.set('ladder', trigger)
+      link.searchParams.set('step', '1')
+      window.history.replaceState(window.history.state, '', link)
+    }
+  }
+  function restart(next = trigger, level = step, changedSetup?: PracticeSetup) {
+    const last = runtime.current?.track()
+    if (changedSetup || next !== trigger || level !== step) setPrior(null)
+    else if (last && last.frames.length > 1) setPrior(last)
+    stopSpeech()
+    setSubtitle(null)
+    attemptId.current = ''
+    held.current = false
+    setPaused(false)
+    config.current = { trigger: next, step: level }
+    release()
+    setPhoneHold(false)
+    setTrigger(next)
+    setStep(level)
+    setStatus(guide(changedSetup?.course ?? course, changedSetup?.vehicle ?? vehicle))
+    setTouches(0)
+    setReaction('relaxed')
+    setStarted(false)
+    setDone(false)
+    setReview(null)
+    reviewing.current = false
+    if (changedSetup) return
+    runtime.current?.reset(next, level)
+    host.current?.focus({ preventScroll: true })
+    host.current?.scrollIntoView({ block: 'nearest' })
+  }
+  function openReview(example: boolean) {
+    const track = example ? replay(trigger, step, true, course, vehicle) : runtime.current?.track()
+    if (!track) return
+    if (!example) keep(track)
+    stopSpeech()
+    setSubtitle(null)
+    release()
+    setPhoneHold(true, !example && track.frames.length > 1)
+    runtime.current?.pause(true)
+    reviewing.current = true
+    setReview({ track, example })
+  }
+  const rules = condition(trigger, step, course, vehicle)
+  function togglePause(value: boolean) {
+    release()
+    stopSpeech()
+    setPhoneHold(value)
+    held.current = value
+    setPaused(value)
+    runtime.current?.pause(value)
+  }
+  const pausedBeforeOverlay = useRef(false)
+  function openMap() {
+    const pose = runtime.current?.pose()
+    if (!pose) return
+    pausedBeforeOverlay.current = held.current
+    togglePause(true)
+    setMapState(pose)
+    mapDialog.current?.showModal()
+  }
+  function openSettings() {
+    pausedBeforeOverlay.current = held.current
+    togglePause(true)
+    settings.current?.showModal()
+  }
+  function closeOverlay(dialog: HTMLDialogElement | null) {
+    if (!dialog?.open) return
+    dialog.close()
+    stopSpeech()
+    setMapState(null)
+    if (!pausedBeforeOverlay.current) togglePause(false)
+  }
+  return (
+    <section className={'ll-product ' + styles.practice}>
+      <div hidden={!!review}>
+        <div className={styles.street}>
+          <div
+            ref={host}
+            tabIndex={0}
+            className={styles.viewport}
+            aria-label={
+              courses[course].name + '. Drive the ' + vehicles[vehicle].name + ' with WASD or the arrow keys.'
+            }
+          />
+          {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
+          <div className={styles.hudTop}>
+            <div className={styles.identity}>
+              <small>Practice Step {step + 1} of 3</small>
+              <h1>{stepNames[trigger][step]}</h1>
+              <a className={styles.setupLink} href="#practice-setup">
+                {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
+              </a>
+            </div>
+            <div className={styles.hudTools}>
+              <button
+                className={styles.gear}
+                aria-label="Open course map"
+                title="Course map"
+                onClick={openMap}
+                disabled={mode === 'Loading street'}
+              >
+                <Glyph name="map-trifold" />
+              </button>
+              <button className={styles.gear} aria-label="Simulator settings" onClick={openSettings}>
+                <Glyph name="gear" />
+              </button>
+              <ThemeSwitch />
+              <a className={styles.connection} title={connection} href="#pair">
+                <Glyph name={connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
+                {connection}
+              </a>
+            </div>
+          </div>
+          <div className={styles.hudBottom}>
+            <div className={styles.gauges}>
+              <div>
+                <small>Speed</small>
+                <b>
+                  {Math.abs(speed)} <i>km/h</i>
+                </b>
+              </div>
+              <div>
+                <small>Gear</small>
+                <b>{speed < 0 ? 'R' : speed > 0 ? 'D' : 'N'}</b>
+              </div>
+            </div>
+            <div className={styles.coach}>
+              <div className={styles.coachHead}>
+                <small>GostanAI</small>
+                <button
+                  aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
+                  aria-pressed={!prefs.voice}
+                  onClick={() => {
+                    if (prefs.voice) stopSpeech()
+                    setPreferences({ voice: !prefs.voice })
+                  }}
+                >
+                  <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
+                </button>
+              </div>
+              <p role="status">{status}</p>
+              {subtitle && (
+                <span className={styles.caption} lang={prefs.language}>
+                  {transcript[subtitle][prefs.language]}
+                </span>
+              )}
+            </div>
+            <div className={styles.face}>
+              <Portrait available={livePortrait} reaction={reaction} />
+            </div>
+            <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
+              <Glyph name={paused ? 'play' : 'pause'} size={17} />
+              {paused ? 'Resume session' : 'Pause session'}
+            </button>
+          </div>
+          {paused && <div className={styles.pauseNotice}>Session paused</div>}
+        </div>
+        <section className={styles.deck} aria-label="Practice controls">
+          <div className={styles.condition}>
+            <div>
+              <small>George Town, Penang</small>
+              <h2>{course === 'parallel' ? 'Shophouse Street' : 'Market Court'}</h2>
+            </div>
+            <div>
+              <b>
+                {trigger === 'traffic'
+                  ? 'Waiting car · ' + rules.lengths + ' lengths'
+                  : rules.cue === 'auto'
+                    ? 'Automatic turn cue'
+                    : rules.cue === 'request'
+                      ? 'Hold H for the turn cue'
+                      : 'No turn cue'}
+              </b>
+              <span>{mode}</span>
+            </div>
+          </div>
+          <div className={styles.actions}>
+            {controls.map(([symbol, key, label]) => (
+              <button
+                className={styles.key}
+                key={key}
+                aria-label={label}
+                disabled={paused || mode === 'Loading street'}
+                onPointerDown={(e) => {
+                  if (reviewing.current || held.current) return
+                  unlock()
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  keys.current.add(key)
+                }}
+                onLostPointerCapture={() => keys.current.delete(key)}
+              >
+                {symbol}
+              </button>
+            ))}
+            {rules.cue === 'request' && (
+              <button
+                disabled={paused}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  keys.current.add('h')
+                }}
+                onLostPointerCapture={() => keys.current.delete('h')}
+              >
+                Hold for cue
+              </button>
+            )}
+            <p className={styles.help}>WASD or arrows · Release to stop</p>
+          </div>
+          <div className={styles.actions}>
+            <button
+              disabled={mode !== 'Street view'}
+              onClick={() => {
+                const next = camera === 'Training' ? 'Follow' : 'Training'
+                runtime.current?.camera(next)
+                setCamera(next)
+              }}
+            >
+              View: {camera}
+            </button>
+            <button
+              aria-pressed={muted}
+              onClick={() => {
+                mute.current = !mute.current
+                setMuted(mute.current)
+                if (mute.current) {
+                  stopSpeech()
+                  unlocked.current = false
+                  audio.current?.mute()
+                } else unlock()
+              }}
+            >
+              {muted ? 'Unmute sound' : 'Mute sound'}
+            </button>
+            <button disabled={!started} onClick={() => openReview(false)}>
+              Review my attempt
+            </button>
+            <button onClick={() => openReview(true)}>Watch an example correction</button>
+            <button onClick={() => restart()}>Reset attempt</button>
+          </div>
+          <div className={styles.details}>
+            <b>Kerb touches · {touches}</b>
+            <small>{vehicles[vehicle].name} · stylised model</small>
+          </div>
+          <PracticeSetupPicker
+            setup={setup}
+            onChange={changeSetup}
+            onDrive={() => {
+              if (paused) togglePause(false)
+              host.current?.focus({ preventScroll: true })
+              host.current?.scrollIntoView({ block: 'start' })
+            }}
+          />
+          {reading ? (
+            <p>
+              {reading.source} · “{reading.cause}”
+            </p>
+          ) : (
+            <label className={styles.drill}>
+              Saved example{' '}
+              <select value={trigger} onChange={(e) => restart(e.target.value as Trigger, 0)}>
+                <option value="traffic">When a car waits behind me, I rush the turn.</option>
+                <option value="marker">Waiting cars are fine. I lose my turn-in marker.</option>
+              </select>
+            </label>
+          )}
+        </section>
+      </div>
+      <div hidden={!!review} id="pair" className={styles.pairWrap} onPointerDownCapture={unlock}>
+        <PairPhone inputRef={phone} practice={practiceControl} onConnection={setConnection} />
+      </div>
+      {review && (
+        <Debrief
+          actual={review.track}
+          example={review.example}
+          trigger={trigger}
+          step={step}
+          prior={prior}
+          cue={subtitle ? transcript[subtitle][prefs.language] : null}
+          onRetry={() => restart()}
+          onAdvance={done && step < 2 && !review.example ? () => restart(trigger, step + 1) : undefined}
+          onClose={() => {
+            setReview(null)
+            reviewing.current = false
+            togglePause(false)
+          }}
+        />
+      )}
+      <nav className={styles.foot} aria-label="Practice navigation">
+        {onPlan ? (
+          <button onClick={onPlan}>Return to my practice plan</button>
+        ) : (
+          <Link href="/plan">Create a practice plan</Link>
+        )}
+        <Link href="/journal">Practice journal ↗</Link>
+      </nav>
+      <dialog
+        ref={mapDialog}
+        className={'ll-dialog ' + styles.mapDialog}
+        aria-labelledby="course-map-title"
+        onCancel={(event) => {
+          event.preventDefault()
+          closeOverlay(event.currentTarget)
+        }}
+      >
+        <div className={styles.mapHeader}>
+          <h2 id="course-map-title">Course Map</h2>
+          <button
+            className="ll-icon-button"
+            aria-label="Close course map"
+            onClick={() => closeOverlay(mapDialog.current)}
+          >
+            <Glyph name="x" />
+          </button>
+        </div>
+        {mapState && <CourseMap state={mapState} />}
+        <button className="ll-action" onClick={() => closeOverlay(mapDialog.current)}>
+          Return to session
+        </button>
+      </dialog>
+      <dialog
+        ref={settings}
+        className={'ll-dialog ' + styles.settings}
+        aria-labelledby="in-game-settings"
+        onCancel={(event) => {
+          event.preventDefault()
+          closeOverlay(event.currentTarget)
+        }}
+      >
+        <div>
+          <h2 id="in-game-settings">Simulator Settings</h2>
+          <button className="ll-icon-button" aria-label="Close settings" onClick={() => closeOverlay(settings.current)}>
+            <Glyph name="x" />
+          </button>
+        </div>
+        {paused && <SimulatorSettings />}
+        <button className="ll-action" onClick={() => closeOverlay(settings.current)}>
+          Return to session
+        </button>
+      </dialog>
+    </section>
+  )
+}

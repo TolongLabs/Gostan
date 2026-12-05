@@ -1,0 +1,45 @@
+import { expect, test, type Page } from '@playwright/test'
+
+test.use({ launchOptions: { args: ['--disable-webgl'] }, reducedMotion: 'reduce' })
+
+async function cleanPark(page: Page, checkHorn = false) {
+  // Drive through the normal keyboard events on the browser's controlled frame clock.
+  await page.keyboard.down('s')
+  await page.clock.runFor(144)
+  if (checkHorn) await expect(page.getByRole('status')).toContainText('Horn')
+  await page.keyboard.down('a')
+  await page.clock.runFor(1600)
+  await page.keyboard.up('a')
+  await page.keyboard.down('d')
+  await page.clock.runFor(1800)
+  await page.keyboard.up('d')
+  await page.clock.runFor(720)
+  await page.keyboard.up('s')
+}
+
+test('a kerb touch opens the personal replay and a clean retry unlocks the next step', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
+  await page.goto('/practice')
+  await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
+  await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
+  await page.keyboard.down('s')
+  await page.keyboard.down('a')
+  await page.clock.runFor(3800)
+  await page.keyboard.up('a')
+  await page.keyboard.up('s')
+  await page.clock.runFor(48)
+  const debrief = page.getByRole('region', { name: 'Attempt debrief' })
+  await expect(debrief).toContainText('1 kerb touch')
+  await expect(debrief).toContainText('Attempt ended before parking')
+  await debrief.getByRole('button', { name: 'Retry this step' }).click()
+  for (const step of [1, 2, 3]) {
+    if (step === 3) await page.clock.runFor(12000)
+    await cleanPark(page, step === 3)
+    await expect(debrief).toContainText('Parked in the bay')
+    await expect(debrief).toContainText('0 kerb touches')
+    if (step === 1) await expect(debrief).toContainText('previous 1 → current 0')
+    if (step < 3) await debrief.getByRole('button', { name: 'Advance to step ' + (step + 1) }).click()
+  }
+  await expect(debrief.getByRole('button', { name: /Advance/ })).toHaveCount(0)
+})

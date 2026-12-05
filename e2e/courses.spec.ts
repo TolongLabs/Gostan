@@ -1,0 +1,133 @@
+import { expect, test } from '@playwright/test'
+
+test.use({ launchOptions: { args: ['--disable-webgl'] } })
+
+test('the hero fills the window and the coastal fade honours reduced motion', async ({ page }) => {
+  await page.goto('/')
+  const hero = page.locator('.ll-hero')
+  for (const [width, height] of [
+    [3440, 1440],
+    [1366, 768],
+    [820, 1180],
+    [390, 844],
+    [844, 390],
+    [320, 568]
+  ]) {
+    await page.setViewportSize({ width, height })
+    const { width: w, height: h } = (await hero.boundingBox())!
+    expect(w).toBe(width)
+    expect(h).toBe(height)
+    const title = (await hero.getByRole('heading').boundingBox())!
+    expect(title.x + title.width).toBeLessThanOrEqual(width)
+    expect(title.y + title.height).toBeLessThanOrEqual(height)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  const mistScale = () => hero.evaluate((el) => new DOMMatrix(getComputedStyle(el, '::after').transform).d)
+  const still = await mistScale()
+  await page.evaluate(() => scrollTo(0, innerHeight * 0.5))
+  await expect.poll(mistScale).toBeGreaterThan(still)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const quiet = await mistScale()
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect.poll(mistScale).toBe(quiet)
+  await page.getByRole('link', { name: 'Explore the drill' }).click()
+  await expect(page.getByRole('link', { name: 'Try the parking drill' })).toBeInViewport()
+})
+
+test.describe('course and vehicle selection', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('a learner selects the sedan, reverse parks it and resumes the same course from the journal', async ({
+    page
+  }) => {
+    test.setTimeout(90000)
+    await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
+    await page.goto('/plan')
+    await page.getByRole('button', { name: 'I lose my turn marker' }).click()
+    await page.getByRole('radio', { name: 'Reverse Bay Parking' }).check()
+    await page.getByLabel('Practice Vehicle').selectOption('sedan')
+    await page.getByRole('button', { name: 'Start practice' }).click()
+    await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('blue sedan')
+    await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
+    await page.getByRole('button', { name: 'Reset attempt' }).evaluate((el: HTMLButtonElement) => el.click())
+    await page.clock.runFor(160)
+    await page.keyboard.down('s')
+    await page.clock.runFor(168)
+    await page.keyboard.down('a')
+    await page.clock.runFor(4000)
+    await page.keyboard.up('a')
+    await page.clock.runFor(2300)
+    await page.keyboard.up('s')
+    const review = page.getByRole('region', { name: 'Attempt debrief' })
+    await expect(review).toContainText('Parked in the bay.')
+    await expect(review).toContainText('Reverse Bay Parking · Compact Sedan')
+    await expect(review).toContainText('0 kerb touches')
+    await page.clock.resume()
+    await review.getByRole('link', { name: /View Session History/ }).click()
+    await expect(page).toHaveURL(/\/journal\/history$/)
+    await expect(page.getByRole('listitem').filter({ hasText: 'Reverse Bay Parking · Compact Sedan' })).toBeVisible()
+    await page.goto('/journal')
+    await page.getByRole('link', { name: /Current Practice/ }).click()
+    await expect(page.getByRole('radio', { name: 'Reverse Bay Parking' })).toBeChecked()
+    await expect(page.getByLabel('Practice Vehicle')).toHaveValue('sedan')
+    await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
+    await page.getByRole('radio', { name: 'Parallel Parking' }).check()
+    await expect(page.getByText('Practice Step 1 of 3')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Review my attempt' })).toBeDisabled()
+    await page.reload()
+    await expect(page.getByRole('radio', { name: 'Parallel Parking' })).toBeChecked()
+    await expect(page.getByLabel('Practice Vehicle')).toHaveValue('sedan')
+  })
+})
+
+const parkingRuns = [
+  { course: 'parallel', vehicle: 'mpv', name: 'Family MPV', align: 112, turn: 1728, counter: 1936 },
+  { course: 'reverse-bay', vehicle: 'mpv', name: 'Family MPV', align: 64, turn: 4160, counter: 0 },
+  { course: 'parallel', vehicle: 'sedan', name: 'Compact Sedan', align: 144, turn: 1728, counter: 1856 },
+  { course: 'reverse-bay', vehicle: 'myvi', name: 'Perodua Myvi 1.5 AV', align: 352, turn: 3776, counter: 0 }
+]
+for (const { course, vehicle, name, align, turn, counter } of parkingRuns) {
+  test(name + ' parks cleanly on ' + course + ' after consulting the course map', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
+    await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
+    await page.goto('/practice?ladder=marker&course=' + course + '&vehicle=' + vehicle)
+    await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
+    const press = (name: string) =>
+      page.getByRole('button', { name, exact: true }).evaluate((el: HTMLButtonElement) => el.click())
+    const map = page.getByRole('dialog', { name: 'Course Map' })
+    await press('Pause session')
+    await press('Open course map')
+    await expect(map.getByRole('img', { name: 'Course map showing your ' + name, exact: false })).toBeVisible()
+    await expect(map).toContainText('72 m practice area')
+    const start = await map.locator('strong').innerText()
+    await page.keyboard.down('w')
+    await page.clock.runFor(240)
+    await page.keyboard.up('w')
+    await press('Close course map')
+    await page.clock.runFor(32)
+    await expect(page.getByRole('button', { name: 'Resume session' })).toBeVisible()
+    await press('Open course map')
+    await expect(map.locator('strong')).toHaveText(start)
+    await press('Return to session')
+    await page.clock.runFor(32)
+    await press('Resume session')
+    await page.clock.runFor(160)
+    await page.keyboard.down('s')
+    await page.clock.runFor(align)
+    await page.keyboard.down('a')
+    await page.clock.runFor(turn)
+    await page.keyboard.up('a')
+    if (counter) {
+      await page.keyboard.down('d')
+      await page.clock.runFor(counter)
+      await page.keyboard.up('d')
+    }
+    await page.clock.runFor(course === 'parallel' ? 800 : 2300)
+    await page.keyboard.up('s')
+    const review = page.getByRole('region', { name: 'Attempt debrief' })
+    await expect(review).toContainText('Parked in the bay.')
+    await expect(review).toContainText(name)
+    await expect(review).toContainText('0 kerb touches')
+  })
+}

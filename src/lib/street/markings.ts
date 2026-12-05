@@ -1,0 +1,34 @@
+import { courses, type CourseId } from './courses'
+
+export type PaintLine = { x1: number; z1: number; x2: number; z2: number; kind: 'target' | 'stall' | 'lane' | 'edge' }
+export function roadMarkings(id: CourseId): PaintLine[] {
+  const { bay, bounds } = courses[id]
+  const lines: PaintLine[] = []
+  const line = (x1: number, z1: number, x2: number, z2: number, kind: PaintLine['kind']) =>
+    lines.push({ x1, z1, x2, z2, kind })
+  for (const end of [bounds.minX, bounds.maxX]) line(end, bounds.minZ, end, bounds.maxZ, 'edge')
+  const halfX = (Math.abs(Math.cos(bay.heading)) * bay.length + Math.abs(Math.sin(bay.heading)) * bay.width) / 2
+  const halfZ = (Math.abs(Math.sin(bay.heading)) * bay.length + Math.abs(Math.cos(bay.heading)) * bay.width) / 2
+  const left = bay.x - halfX,
+    right = bay.x + halfX,
+    front = bay.z - halfZ,
+    back = bay.z + halfZ
+  if (id === 'reverse-bay') {
+    for (let i = -8; i <= 8; i++) {
+      if (i === 0 || i === 1) continue
+      const x = left + i * bay.width
+      line(x, front, x, back, 'stall')
+    }
+    line(left - 8 * bay.width, back, left, back, 'stall')
+    line(right, back, right + 7 * bay.width, back, 'stall')
+    line(left, back, right, back, 'target')
+    line(left, front, left + 0.34, front, 'target')
+    line(right - 0.34, front, right, front, 'target')
+  } else {
+    line(left, front, right, front, 'target')
+    for (let x = bounds.minX + 2; x < bounds.maxX - 2; x += 3.5) line(x, -2.2, x + 1.7, -2.2, 'lane')
+  }
+  line(left, front, left, back, 'target')
+  line(right, front, right, back, 'target')
+  return lines
+}
