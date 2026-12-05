@@ -9,6 +9,7 @@ import { Brand, Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { PhoneTalk } from './phone-talk'
 import styles from './phone.module.css'
 type Phone = Ticket & { challenge: string }
 function subscribeCode(listener: () => void) {
@@ -413,6 +414,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
             <strong>Accelerator</strong>
           </HoldButton>
         </div>
+        <PhoneTalk ticket={phone} />
         <p className={styles.rotate}>
           Turn your phone sideways to drive. If the screen stays upright, turn off rotation lock.
         </p>
@@ -503,6 +505,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
               Enable controls
             </Button>
           </div>
+          {!reviewed && <PhoneTalk ticket={phone} />}
           <small>Controls paused</small>
           {errorMessage}
         </div>

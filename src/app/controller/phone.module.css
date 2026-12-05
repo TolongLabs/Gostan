@@ -409,3 +409,94 @@
 .remote [hidden] {
   display: none !important;
 }
+
+.talk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.remote {
+  position: relative;
+}
+.remote .talk {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.hold {
+  flex: 1.4;
+  min-width: 140px;
+  min-height: 56px;
+  border-radius: 10px;
+  border: 1px solid #8c917b;
+  background: #f5ea4c;
+  color: #23261f;
+  font-weight: 700;
+  font-size: 17px;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hold[aria-pressed='true'] {
+  background: #f6daca;
+  box-shadow: inset 0 0 0 4px var(--asphalt);
+}
+.quick {
+  display: flex;
+  flex: 3;
+  gap: 6px;
+  min-width: 0;
+}
+.quick button {
+  flex: 1;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #8c917b;
+  background: #48503f;
+  color: var(--photo-ink);
+  font-size: 13px;
+  line-height: 1.15;
+}
+.quick button:is(:hover, :focus-visible) {
+  background: var(--signal);
+  color: #23261f;
+}
+.heard {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: #f3f1df;
+}
+.remote .heard {
+  position: absolute;
+  inset: auto 12px 72px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(27 30 23 / 0.9);
+  pointer-events: none;
+}
+.heard small {
+  font: 12px var(--mono);
+  margin-left: 6px;
+}
+.phone:not(.calibrate) .quick button,
+.phone:not(.calibrate) .heard {
+  color: inherit;
+}
+@media (orientation: portrait) and (max-width: 540px) {
+  .remote .talk,
+  .quick {
+    flex-wrap: wrap;
+  }
+  .quick {
+    flex-basis: 100%;
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .hold,
+  .quick button {
+    min-height: 44px;
+  }
+}
