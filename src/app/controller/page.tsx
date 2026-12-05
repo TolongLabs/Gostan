@@ -5,7 +5,7 @@ import { relay, RelayRejected, type Ticket } from '@/lib/controller/client'
 import { initialSteeringHaptics, leverHaptic, steeringHaptic } from '@/lib/controller/haptics'
 import { TiltSteering } from '@/lib/controller/steering'
 import Link from 'next/link'
-import { Brand, Glyph, ThemeSwitch } from '@/components/gostan/brand'
+import { Brand, Glyph } from '@/components/gostan/brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -312,16 +312,16 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     wakeSender.current()
   }
   const tiltButton = tilt ? (
-    <Button variant="secondary" className="ll-soft" onClick={centreTilt}>
+    <Button variant="secondary" className={'ll-soft ' + styles.tilt} onClick={centreTilt}>
       Centre tilt
     </Button>
   ) : (
-    <Button variant="secondary" className="ll-soft" onClick={() => void enableTilt()}>
+    <Button variant="secondary" className={'ll-soft ' + styles.tilt} onClick={() => void enableTilt()}>
       Use tilt steering
     </Button>
   )
   const errorMessage = error && (
-    <p id={!phone ? 'pairing-code-error' : undefined} className={styles.error} role="alert">
+    <p id={!phone ? 'pairing-code-error' : undefined} className={styles.error} role="alert" tabIndex={0}>
       {error}
     </p>
   )
@@ -330,110 +330,106 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       <section className={'ll-product ' + styles.remote}>
         <header>
           <span>Phone Controller</span>
-          <ThemeSwitch />
           <b>Connected</b>
         </header>
         <h1 className="sr-only">Phone controller</h1>
-        <div className={styles.pedals}>
-          <HoldButton
-            className={styles.brake}
-            aria-pressed={braking}
-            press={() => {
-              brake.current = true
-              setBraking(true)
-            }}
-            release={() => {
-              brake.current = false
-              setBraking(false)
+        <div className={styles.errorSlot}>{errorMessage}</div>
+        <HoldButton
+          className={styles.brake}
+          aria-pressed={braking}
+          press={() => {
+            brake.current = true
+            setBraking(true)
+          }}
+          release={() => {
+            brake.current = false
+            setBraking(false)
+          }}
+        >
+          <Glyph name="pause" size={44} />
+          <strong>Brake</strong>
+        </HoldButton>
+        <div className={styles.wheel}>
+          <small>{tiltReady ? 'Tilt to steer · ' + degrees + '°' : 'Steering buttons'}</small>
+          <RadioGroup
+            className={styles.lever}
+            aria-label="Direction"
+            orientation="vertical"
+            value={String(direction)}
+            onValueChange={(value) => {
+              if (accelerator.current) return
+              const dir = value === '1' ? 1 : -1
+              const previous = gear.current
+              gear.current = dir
+              setDirection(dir)
+              vibrate(leverHaptic(previous, dir, hapticSettings(activeNow.current)))
             }}
           >
-            <Glyph name="pause" size={44} />
-            <strong>Brake</strong>
-          </HoldButton>
-          <div className={styles.wheel}>
-            <small>{tiltReady ? 'Tilt to steer · ' + degrees + '°' : 'Steering buttons'}</small>
-            <RadioGroup
-              className={styles.lever}
-              aria-label="Direction"
-              orientation="vertical"
-              value={String(direction)}
-              onValueChange={(value) => {
-                if (accelerator.current) return
-                const dir = value === '1' ? 1 : -1
-                const previous = gear.current
-                gear.current = dir
-                setDirection(dir)
-                vibrate(leverHaptic(previous, dir, hapticSettings(activeNow.current)))
-              }}
-            >
-              {([1, -1] as const).map((dir) => (
-                <div className={styles.gear} key={dir}>
-                  <RadioGroupItem
-                    value={String(dir)}
-                    aria-label={dir === 1 ? 'Forward' : 'Reverse'}
-                    disabled={accelerating && direction !== dir}
-                  />
-                  <span aria-hidden="true">
-                    <b>{dir === 1 ? 'F' : 'R'}</b>
-                    {dir === 1 ? 'Forward' : 'Reverse'}
-                  </span>
-                </div>
-              ))}
-            </RadioGroup>
-            <div className={styles.steer} hidden={tiltReady}>
-              {([-1, 1] as const).map((dir) => (
-                <HoldButton
-                  key={dir}
-                  aria-label={dir < 0 ? 'Steer left' : 'Steer right'}
-                  press={() => {
-                    steerButton.current = dir
-                    wakeSender.current()
-                  }}
-                  release={() => {
-                    steerButton.current = 0
-                    wakeSender.current()
-                  }}
-                >
-                  {dir < 0 ? '←' : '→'}
-                </HoldButton>
-              ))}
-            </div>
+            {([1, -1] as const).map((dir) => (
+              <div className={styles.gear} key={dir}>
+                <RadioGroupItem
+                  value={String(dir)}
+                  aria-label={dir === 1 ? 'Forward' : 'Reverse'}
+                  disabled={accelerating && direction !== dir}
+                />
+                <span aria-hidden="true">
+                  <b>{dir === 1 ? 'F' : 'R'}</b>
+                  {dir === 1 ? 'Forward' : 'Reverse'}
+                </span>
+              </div>
+            ))}
+          </RadioGroup>
+          <div className={styles.steer} hidden={tiltReady}>
+            {([-1, 1] as const).map((dir) => (
+              <HoldButton
+                key={dir}
+                aria-label={dir < 0 ? 'Steer left' : 'Steer right'}
+                press={() => {
+                  steerButton.current = dir
+                  wakeSender.current()
+                }}
+                release={() => {
+                  steerButton.current = 0
+                  wakeSender.current()
+                }}
+              >
+                {dir < 0 ? '←' : '→'}
+              </HoldButton>
+            ))}
           </div>
-          <HoldButton
-            className={styles.move}
-            press={() => {
-              accelerator.current = true
-              setAccelerating(true)
-            }}
-            release={() => {
-              accelerator.current = false
-              setAccelerating(false)
-            }}
-          >
-            <Glyph name="arrow-right" size={42} />
-            <strong>Accelerator</strong>
-          </HoldButton>
         </div>
+        <HoldButton
+          className={styles.move}
+          press={() => {
+            accelerator.current = true
+            setAccelerating(true)
+          }}
+          release={() => {
+            accelerator.current = false
+            setAccelerating(false)
+          }}
+        >
+          <Glyph name="arrow-right" size={42} />
+          <strong>Accelerator</strong>
+        </HoldButton>
         <PhoneTalk ticket={phone} />
         <p className={styles.rotate}>
           Turn your phone sideways to drive. If the screen stays upright, turn off rotation lock.
         </p>
         <footer>
-          <Button variant="ghost" onClick={stop}>
+          <Button variant="ghost" className={styles.pause} onClick={stop}>
             Pause controls
           </Button>
           <RetryButton ticket={phone} />
           {tiltButton}
-          <small>Release the accelerator to stop · Brake wins</small>
+          <small className={styles.hint}>Release the accelerator to stop · Brake wins</small>
         </footer>
-        {errorMessage}
       </section>
     )
   return (
     <section className={'ll-product ' + styles.phone + (approved ? ' ' + styles.calibrate : '')}>
       <header>
         <Brand />
-        <ThemeSwitch />
       </header>
       {!phone ? (
         <div className={styles.sheet}>
