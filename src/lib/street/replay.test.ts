@@ -147,3 +147,24 @@ it.each(setups)(
     expect(actual.steering).toBe(0)
   }
 )
+
+// Every course, including stations added later, drives its reference clean for every car, and the
+// recorded drive alone repeats it.
+for (const course of Object.keys(courses) as (keyof typeof courses)[])
+  for (const vehicle of ['myvi', 'sedan', 'mpv'] as const)
+    it(`replays a clean ${course} reference for the ${vehicle}`, () => {
+      for (const trigger of ['traffic', 'marker'] as const)
+        for (const step of [0, 1, 2]) {
+          const reference = replay(trigger, step, false, course, vehicle)
+          expect(reference).toMatchObject({ course, vehicle, complete: true, touches: 0, contacts: [] })
+          const setting = condition(trigger, step, course, vehicle)
+          let actual = start(course, vehicle)
+          for (const frame of reference.frames.slice(1)) {
+            while (frame.clock !== undefined && actual.clock + 1 < frame.clock) actual = advance(actual, 0, 0, setting)
+            actual = advance(actual, frame.drive, frame.steer, setting)
+            const { x, z, heading } = actual
+            expect(frame).toMatchObject({ x, z, heading })
+          }
+          expect(actual.complete).toBe(true)
+        }
+    })
