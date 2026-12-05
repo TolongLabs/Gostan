@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { districtSky } from './sky'
+import { analyticSky, districtSky } from './sky'
+import { sceneryLook } from './scenery/look'
+import { surfacesReady } from './scenery/surfaces'
 import { buildDistrict } from './district'
 import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
@@ -30,8 +32,12 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.toneMapping = T.ACESFilmicToneMapping
+  // The real look (analytic sky, photo textures, detailed shophouses) needs a GPU; software
+  // rendering (or an unknown renderer) keeps the classic street. ?look=classic|real overrides.
+  const look = sceneryLook(software !== false)
+  const sunAt = new T.Vector3(-9, 15, -6)
   const scene = new T.Scene()
-  const skies = { day: districtSky(false), night: districtSky(true) }
+  const skies = { day: look === 'real' ? analyticSky(renderer, sunAt) : districtSky(false), night: districtSky(true) }
   const haze = new T.FogExp2(0xd3d1bd, 0.013)
   scene.background = skies.day
   scene.environment = software ? null : skies.day
@@ -54,7 +60,9 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   const centreZ = (layout.bounds.minZ + layout.bounds.maxZ) / 2
   camera.position.set(-2, 21, 13 + centreZ)
   camera.lookAt(0, 0, centreZ)
-  const signs = buildDistrict(scene, course)
+  const signs = buildDistrict(scene, course, look, renderer.capabilities.getMaxAnisotropy())
+  // The street's photo textures arrive after the first frame, and an idle street does not redraw.
+  if (look === 'real') void surfacesReady().then(() => context.isContextLost() || paint())
   const { player, waiting } = addVehicles(scene, course, vehicle)
   const chassis = player.userData.chassis as T.Group
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -96,12 +104,17 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   const ambient = new T.HemisphereLight(0xfff4de, 0x8b9290, 1.45)
   scene.add(ambient)
   const sun = new T.DirectionalLight(0xffe1b0, 2.35)
-  sun.position.set(-9, 15, -6)
+  sun.position.copy(sunAt)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, far: 55 })
-  const shadowSize = software ? 512 : 1024
+  const shadowSize = software ? 512 : look === 'real' ? 2048 : 1024
   sun.shadow.mapSize.set(shadowSize, shadowSize)
   sun.shadow.normalBias = 0.025
+  if (look === 'real') {
+    // Softer penumbrae; a small depth bias keeps the textured walls free of acne.
+    sun.shadow.radius = 3
+    sun.shadow.bias = -0.0004
+  }
   scene.add(sun)
   let lastShadow = -Infinity
   function paint() {

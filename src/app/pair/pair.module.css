@@ -1,0 +1,97 @@
+/* The starter header does not recognise the new Last Light route. */
+:global(body):has(.page) > :global(header) {
+  display: none;
+}
+.page {
+  min-height: 100svh;
+  padding: clamp(16px, 3vw, 40px);
+  background: var(--canvas);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  width: min(100%, 760px);
+  margin: clamp(36px, 7vh, 90px) auto 0;
+}
+.sheet h1 {
+  font-size: clamp(39px, 5vw, 64px);
+}
+.sheet > p {
+  font-size: clamp(18px, 2vw, 22px);
+  color: var(--secondary);
+}
+.card {
+  width: 100%;
+  padding: clamp(18px, 3vw, 32px);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  box-shadow: none;
+}
+.content,
+.field,
+.confirmation {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 0;
+  min-width: 0;
+}
+.code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+  padding: clamp(16px, 3vw, 24px);
+  background: var(--asphalt);
+  color: #f4f0e5;
+  border-radius: 16px;
+}
+.code > div {
+  display: grid;
+  gap: 10px;
+}
+.code b {
+  font: 400 clamp(32px, 5vw, 60px)/1.2 var(--mono);
+  color: var(--signal);
+  white-space: nowrap;
+}
+.code canvas {
+  width: min(100%, 240px);
+  height: auto;
+  border-radius: 8px;
+}
+.field {
+  gap: 8px;
+  width: 100%;
+}
+.field input {
+  min-height: 44px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--secondary);
+}
+.field small {
+  color: var(--secondary);
+}
+.confirmation,
+.error {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.error {
+  background: var(--bad);
+  color: var(--bad-ink);
+}

@@ -7,6 +7,7 @@ import { CourseMap } from './course-map'
 import { condition, type Mix, type Trigger, type State } from '@/lib/street/simulation'
 import { drillStepNames, summary } from '@/lib/street/compose'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
@@ -16,7 +17,7 @@ import { captureSnapshot } from '@/lib/coach/snapshot'
 import { CoachFold } from './coach-fold'
 import { CoachPanel } from './coach-panel'
 import { neutral } from '@/lib/controller/client'
-import { PairPhone } from './pair-phone'
+import { usePhoneRelay } from './pair-phone'
 import { perspectives, runStreet, type Perspective } from './run-street'
 import { SteeringWheel } from './steering-wheel'
 import { drivingSound } from './driving-sound'
@@ -63,6 +64,7 @@ export function Practice({
   initialTrigger?: Trigger
   reading?: { source: string; cause: string }
 }) {
+  const router = useRouter()
   const prefs = usePreferences()
   const [setup, setSetup] = useState<PracticeSetup>({ course: initialCourse, vehicle: initialVehicle })
   const { course, vehicle } = setup
@@ -88,11 +90,13 @@ export function Practice({
     [prior, setPrior] = useState<Attempt | null>(null)
   const [reaction, setReaction] = useState<'relaxed' | 'determined' | 'sheepish' | 'happy'>('relaxed')
   const practiceControl = useRef({ revision: 0, held: false, reviewed: false })
+  const streetReady = useRef(false)
   const host = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()),
     gear = useRef(0),
     stalled = useRef(false),
     phone = useRef(neutral())
+  const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
     config = useRef({ trigger: initialTrigger, step: initialStep }),
     composed = useRef(drill)
@@ -251,7 +255,12 @@ export function Practice({
         const initial = run.is3D ? getPreferences().camera : 'Training'
         run.camera(initial)
         setCamera(initial)
+        // runStreet queues its first draw before resolving. Wait for that draw
+        // before allowing the phone to start its short input lease.
         setMode(run.is3D ? 'Street view' : 'Plan view')
+        requestAnimationFrame(() => {
+          if (!controller.signal.aborted) streetReady.current = true
+        })
       })
       .catch(() => {
         if (!controller.signal.aborted) setStatus('Street could not load. Reload this page to retry.')
@@ -263,6 +272,7 @@ export function Practice({
     return () => {
       stopSpeech()
       controller.abort()
+      streetReady.current = false
       runtime.current = undefined
       release()
       audio.current?.dispose()
@@ -406,10 +416,28 @@ export function Practice({
                 <Glyph name="gear" />
               </button>
               <ThemeSwitch />
-              <a className={styles.connection} title={connection} href="#pair">
+              <Link
+                className={styles.connection}
+                title={connection}
+                href="/pair"
+                onNavigate={(event) => {
+                  event.preventDefault()
+                  disconnectPhone()
+                  const params = new URLSearchParams(window.location.search)
+                  if (onPlan) {
+                    params.set('ladder', trigger)
+                    params.set('step', String(step + 1))
+                    params.set('course', course)
+                    params.set('vehicle', vehicle)
+                  }
+                  const query = params.toString()
+                  const next = '/practice' + (query ? '?' + query : '')
+                  router.push('/pair?next=' + encodeURIComponent(next))
+                }}
+              >
                 <Glyph name={connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
                 {connection}
-              </a>
+              </Link>
             </div>
           </div>
           <div className={styles.hudBottom}>
@@ -575,7 +603,9 @@ export function Practice({
             </button>
             <button onClick={() => openReview(true)}>Watch an example correction</button>
             <button onClick={() => restart()}>Reset attempt</button>
+            {connection !== 'Keyboard ready' && <button onClick={disconnectPhone}>Disconnect phone</button>}
           </div>
+          {phoneError && <p role="alert">{phoneError}</p>}
           <div className={styles.details}>
             <b>Kerb touches · {touches}</b>
             <small>{vehicles[vehicle].name} · stylised model</small>
@@ -604,9 +634,6 @@ export function Practice({
             </label>
           )}
         </section>
-      </div>
-      <div hidden={!!review} id="pair" className={styles.pairWrap} onPointerDownCapture={unlock}>
-        <PairPhone inputRef={phone} practice={practiceControl} onConnection={setConnection} />
       </div>
       {review && (
         <Debrief
