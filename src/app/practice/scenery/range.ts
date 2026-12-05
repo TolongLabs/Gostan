@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Look } from './look'
 import { surface } from './surfaces'
+import { courses } from '@/lib/street/courses'
 
 function grainAsphalt() {
   const grain = new Uint8Array(128 * 128 * 4)
@@ -21,7 +22,8 @@ function grainAsphalt() {
   return new T.MeshStandardMaterial({ map: asphalt, roughness: 1 })
 }
 
-export function buildRange(scene: T.Scene, look: Look, anisotropy = 1): T.Mesh[] {
+// The yard around the parallel box, or with turn set, the straight two-kerb road of the three-point turn.
+export function buildRange(scene: T.Scene, look: Look, anisotropy = 1, turn = false): T.Mesh[] {
   const signs: T.Mesh[] = []
   const box = new T.BoxGeometry(1, 1, 1)
   const cylinder = new T.CylinderGeometry(0.5, 0.5, 1, 12)
@@ -77,34 +79,53 @@ export function buildRange(scene: T.Scene, look: Look, anisotropy = 1): T.Mesh[]
       paint(x + (side * (w - line)) / 2, z, line, d - 2 * line, colour)
     }
   }
-  outline(0, 1.695, 6.3, 2.07, 0.12, yellow)
-  const length = 3.895
-  const depth = 1.735
-  for (const centre of [-5.25, 5.25]) {
-    outline(centre, 1.8, length, depth, 0.1, white)
-    for (let i = -2; i <= 2; i++) {
-      part(centre + i * 0.55, 0.017, 1.8, 1.72, 0.01, 0.055, 0x848987, box, -Math.PI / 3)
+  // Striped kerbs on both edges, white edge lines, a dashed centre line and striped poles at the road edges.
+  function turningRoad() {
+    const { minZ, maxZ } = courses['range-three-point'].bounds
+    for (const kerb of [maxZ + 0.08, minZ - 0.08])
+      for (let x = -54; x <= 54; x++) part(x, 0.04, kerb, 0.977, 0.08, 0.16, x % 2 ? 0x1d1f20 : yellow)
+    for (const edge of [maxZ - 0.25, minZ + 0.25]) paint(0, edge, 72, 0.1, white)
+    for (let start = -34; start < 34; start += 3.5) {
+      const dash = Math.min(1.7, 34 - start)
+      paint(start + dash / 2, (minZ + maxZ) / 2, dash, 0.1, white)
     }
-    for (const dx of [-1, 1]) {
-      for (const dz of [-1, 1]) {
-        const x = centre + dx * (length / 2 - 0.04)
-        const z = 1.8 + dz * (depth / 2 - 0.04)
-        part(x, 0.02, z, 0.08, 0.04, 0.08, 0x111111, cylinder)
-        for (let band = 0; band < 8; band++) {
+    for (const z of [maxZ + 0.45, minZ - 0.45])
+      for (let x = -12; x <= 12; x += 6)
+        for (let band = 0; band < 8; band++)
           part(x, (band + 0.5) * 0.15, z, 0.07, 0.15, 0.07, band % 2 ? yellow : 0x111111, cylinder)
+  }
+  if (turn) turningRoad()
+  else parallelBox()
+  function parallelBox() {
+    outline(0, 1.695, 6.3, 2.07, 0.12, yellow)
+    const length = 3.895
+    const depth = 1.735
+    for (const centre of [-5.25, 5.25]) {
+      outline(centre, 1.8, length, depth, 0.1, white)
+      for (let i = -2; i <= 2; i++) {
+        part(centre + i * 0.55, 0.017, 1.8, 1.72, 0.01, 0.055, 0x848987, box, -Math.PI / 3)
+      }
+      for (const dx of [-1, 1]) {
+        for (const dz of [-1, 1]) {
+          const x = centre + dx * (length / 2 - 0.04)
+          const z = 1.8 + dz * (depth / 2 - 0.04)
+          part(x, 0.02, z, 0.08, 0.04, 0.08, 0x111111, cylinder)
+          for (let band = 0; band < 8; band++) {
+            part(x, (band + 0.5) * 0.15, z, 0.07, 0.15, 0.07, band % 2 ? yellow : 0x111111, cylinder)
+          }
         }
       }
     }
+    for (let x = -54; x <= 54; x++) part(x, 0.04, 2.88, 0.977, 0.08, 0.16, x % 2 ? 0x1d1f20 : yellow)
+    paint(0, -4.2, 72, 0.1, white)
+    for (let start = -34; start < 34; start += 3.5) {
+      const dash = Math.min(1.7, 34 - start)
+      paint(start + dash / 2, -2.2, dash, 0.1, white)
+    }
+    for (const x of [-36, 36]) part(x, 0.022, -0.7, 0.12, 0.012, 7, yellow)
+    outline(14, 6.4, 6.3, 2.07, 0.12, yellow)
+    for (let x = -33; x <= 33; x += 3) paint(x, 5, 1.4, 0.1, white)
   }
-  for (let x = -54; x <= 54; x++) part(x, 0.04, 2.88, 0.977, 0.08, 0.16, x % 2 ? 0x1d1f20 : yellow)
-  paint(0, -4.2, 72, 0.1, white)
-  for (let start = -34; start < 34; start += 3.5) {
-    const dash = Math.min(1.7, 34 - start)
-    paint(start + dash / 2, -2.2, dash, 0.1, white)
-  }
-  for (const x of [-36, 36]) part(x, 0.022, -0.7, 0.12, 0.012, 7, yellow)
-  outline(14, 6.4, 6.3, 2.07, 0.12, yellow)
-  for (let x = -33; x <= 33; x += 3) paint(x, 5, 1.4, 0.1, white)
 
   function trafficCone(x: number, z: number) {
     part(x, 0.025, z, 0.4, 0.05, 0.4, 0x242728)

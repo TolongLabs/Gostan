@@ -46,6 +46,12 @@ const controls = [
 const creep = 0.5 / 1.6
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
+  if (courses[course].kind === 'turn')
+    return (
+      'Turn the ' +
+      car +
+      ' around in three moves: forward on full right lock, reverse on full left lock, then forward to straighten. Brake to finish. Practice only, not official JPJ scoring.'
+    )
   if (courses[course].kind === 'hill')
     return (
       'Drive the ' +
@@ -669,39 +675,43 @@ export function Practice({
               <small>
                 {course === 'training-range'
                   ? 'Driving school circuit'
-                  : course === 'range-hill'
+                  : course === 'range-three-point' || course === 'range-hill'
                     ? 'JPJ-style training range'
                     : 'George Town, Penang'}
               </small>
               <h2>
                 {course === 'training-range'
                   ? 'JPJ-Style Training Range'
-                  : course === 'range-hill'
-                    ? 'Hill Start'
-                    : course === 'parallel'
-                      ? 'Shophouse Street'
-                      : 'Market Court'}
+                  : course === 'range-three-point'
+                    ? 'Three-Point Turn'
+                    : course === 'range-hill'
+                      ? 'Hill Start'
+                      : course === 'parallel'
+                        ? 'Shophouse Street'
+                        : 'Market Court'}
               </h2>
             </div>
             <div>
               <b>
-                {courses[course].kind === 'hill'
-                  ? 'Stop at the line · hold · move off'
-                  : drill
-                    ? summary(rules)
-                    : trigger === 'traffic'
-                      ? 'Waiting car · ' + rules.lengths + ' lengths'
-                      : trigger === 'pedestrian'
-                        ? rules.walkers.length +
-                          (rules.walkers.length === 1 ? ' person' : ' people') +
-                          ' crossing behind'
-                        : rules.cue === 'auto'
-                          ? 'Automatic turn cue'
-                          : rules.cue === 'request'
-                            ? touch
-                              ? 'Hold the cue button when you need help turning'
-                              : 'Hold H for the turn cue'
-                            : 'No turn cue'}
+                {courses[course].kind === 'turn'
+                  ? 'Two kerbs · Brake to finish'
+                  : courses[course].kind === 'hill'
+                    ? 'Stop at the line · hold · move off'
+                    : drill
+                      ? summary(rules)
+                      : trigger === 'traffic'
+                        ? 'Waiting car · ' + rules.lengths + ' lengths'
+                        : trigger === 'pedestrian'
+                          ? rules.walkers.length +
+                            (rules.walkers.length === 1 ? ' person' : ' people') +
+                            ' crossing behind'
+                          : rules.cue === 'auto'
+                            ? 'Automatic turn cue'
+                            : rules.cue === 'request'
+                              ? touch
+                                ? 'Hold the cue button when you need help turning'
+                                : 'Hold H for the turn cue'
+                              : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>
