@@ -76,8 +76,10 @@ test('a spoken line shows the dialogue, which hides about 6 s later unless the p
 
 test('holding the Talk bubble stops at release and leaves keyboard driving unchanged', async ({ page }) => {
   await page.goto('/practice')
-  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
+  // Wait for the page to hydrate before choosing the drill, so the choice is not lost.
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI', includeHidden: true })).toBeEnabled()
+  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
+  await expect(page.getByText('Automatic turn cue')).toBeVisible()
   await portrait(page).hover()
   const talk = page.getByRole('button', { name: 'Hold to talk to GostanAI' })
   await talk.hover()
@@ -88,7 +90,7 @@ test('holding the Talk bubble stops at release and leaves keyboard driving uncha
 
   await page.keyboard.down('s')
   try {
-    await expect(page.getByRole('status').first()).toHaveText('Turn in now.')
+    await expect(page.locator('b').filter({ hasText: /^R$/ })).toBeVisible()
   } finally {
     await page.keyboard.up('s')
   }
@@ -96,8 +98,10 @@ test('holding the Talk bubble stops at release and leaves keyboard driving uncha
 
 test('clicking a bubble gives Space back to the brake, and P pauses and resumes', async ({ page }) => {
   await page.goto('/practice')
-  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
+  // Wait for the page to hydrate before choosing the drill, so the choice is not lost.
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI', includeHidden: true })).toBeEnabled()
+  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
+  await expect(page.getByText('Automatic turn cue')).toBeVisible()
   await portrait(page).hover()
   const mute = page.getByRole('button', { name: 'Mute coach voice' })
   await mute.click()
