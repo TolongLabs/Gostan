@@ -37,3 +37,17 @@ test('speed builds up, eases to a creep on release and takes distance to brake',
   await expect(gauges).toContainText('0 km/h')
   await expect(gauges).toContainText('N')
 })
+
+test('the Brake key fits its label at desktop and phone widths', async ({ page }) => {
+  for (const size of [
+    { width: 1355, height: 900 },
+    { width: 390, height: 844 }
+  ]) {
+    await page.setViewportSize(size)
+    await page.goto('/practice')
+    const brake = page.getByRole('button', { name: 'Brake', exact: true })
+    await expect(brake).toBeVisible()
+    const fits = await brake.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight)
+    expect(fits).toBe(true)
+  }
+})
