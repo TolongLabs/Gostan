@@ -92,7 +92,7 @@ export function Workspace({ title, children }: { title: string; children: React.
         </div>
         <small className="ll-rail-label">Workspace</small>
         {links()}
-        <Link href="/" className="ll-website" aria-label="Gostan Home">
+        <Link href="/" className="ll-website" aria-label="Gostan home">
           <Glyph name="arrow-up-right" />
           <span>Gostan Home</span>
         </Link>
