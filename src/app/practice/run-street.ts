@@ -1,4 +1,4 @@
-import { advance, condition, start, tick, walkersAt, type Trigger, type State } from '@/lib/street/simulation'
+import { advance, condition, start, tick, walkersAt, type Mix, type Trigger, type State } from '@/lib/street/simulation'
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { planView } from './plan-view'
@@ -24,7 +24,13 @@ export async function runStreet(
 ) {
   let canvas = document.createElement('canvas')
   let view: {
-      draw: (state: State, perspective: Perspective, look?: number, people?: { x: number; z: number }[]) => void
+      draw: (
+        state: State,
+        perspective: Perspective,
+        look?: number,
+        people?: { x: number; z: number }[],
+        speed?: number
+      ) => boolean | void
       theme: (dark: boolean) => void
       dispose: () => void
     },
@@ -57,7 +63,9 @@ export async function runStreet(
     reviewOnRelease = false,
     hasStarted = false,
     settleUntil = 0
-  let lastSpeed = 0
+  let lastSpeed = 0,
+    drawnSpeed = 0,
+    settling = false
   function speed(value: number) {
     if (lastSpeed !== value) {
       lastSpeed = value
@@ -128,11 +136,17 @@ export async function runStreet(
       redraw ||
       moved ||
       turned ||
+      // The seated view draws the cockpit wheel, which turns even while the car stands still.
+      (camera === "Driver's Seat" && state.steering !== before.steering) ||
       people.length > 0 ||
       state.waitingX !== before.waitingX ||
-      (camera !== 'Training' && now < settleUntil)
+      (camera !== 'Training' && now < settleUntil) ||
+      // Keep drawing while the body settles after a speed change (visual only).
+      settling ||
+      lastSpeed !== drawnSpeed
     ) {
-      view.draw(state, camera, look, people)
+      settling = !!view.draw(state, camera, look, people, lastSpeed)
+      drawnSpeed = lastSpeed
       redraw = false
     }
     raf = requestAnimationFrame(loop)
@@ -164,7 +178,7 @@ export async function runStreet(
   )
   return {
     is3D,
-    reset(trigger: Trigger, step: number) {
+    reset(trigger: Trigger | Mix, step: number) {
       state = start(course, vehicle)
       setting = condition(trigger, step, course, vehicle)
       track = begin(course, vehicle)

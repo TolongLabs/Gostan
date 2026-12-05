@@ -3,9 +3,18 @@ import { districtSky } from './sky'
 import { buildDistrict } from './district'
 import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
+import { level, settle } from './weight'
+import { buildCockpit } from './cockpit'
 import type { State } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
+
+// Road-wheel full lock (0.58 rad) is one and a quarter turns of the steering wheel, as on the overlay wheel.
+const wheelTurns = (2.5 * Math.PI) / 0.58
+// Each mirror camera, in car-local terms: outward yaw and downward pitch (radians), vertical fov and image width.
+const mirrorAim = { left: [-0.14, 0.12, 24, 256], rear: [0, 0.03, 13, 384], right: [0.14, 0.08, 24, 256] } as const
+// Turn the seated eye a little toward the cabin, so the nearside mirror is in view without looking left.
+const seatYaw = -0.17
 
 export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle: VehicleId) {
   const layout = courses[course]
@@ -30,7 +39,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   scene.fog = haze
   const follow = new T.PerspectiveCamera(50, 1, 0.1, 160)
   // Right-hand drive: the eye sits on the offside of the cabin, above the steering column.
-  const driver = new T.PerspectiveCamera(70, 1, 0.05, 160)
+  const driver = new T.PerspectiveCamera(75, 1, 0.05, 160)
   const body = vehicles[vehicle]
   const mirror = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 65)
   const target = new T.Vector3(),
@@ -38,6 +47,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     focus = new T.Vector3()
   let following = false,
     seated = false,
+    weight = level(),
+    weighed = performance.now(),
     lastPaint = 0
   const camera = new T.OrthographicCamera(-14, 14, 7, -7, 0.1, 100)
   const centreZ = (layout.bounds.minZ + layout.bounds.maxZ) / 2
@@ -45,6 +56,30 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   camera.lookAt(0, 0, centreZ)
   const signs = buildDistrict(scene, course)
   const { player, waiting } = addVehicles(scene, course, vehicle)
+  const chassis = player.userData.chassis as T.Group
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  // The cabin follows the car rigidly (no exterior y scale); only the seated main view shows it.
+  const cabin = buildCockpit(vehicle)
+  cabin.group.visible = false
+  scene.add(cabin.group)
+  // Each mirror camera renders into a small target shown on its glass; the pane flips it like a mirror.
+  const mirrors = (['left', 'rear', 'right'] as const).map((side) => {
+    const [, , fov, across] = mirrorAim[side]
+    const pane = cabin.panes[side]
+    const { width, height } = (pane.geometry as T.PlaneGeometry).parameters
+    const image = new T.WebGLRenderTarget(across, Math.round((across * height) / width), {
+      type: T.HalfFloatType,
+      samples: software ? 0 : 4
+    })
+    ;(pane.material as T.Material).dispose()
+    pane.material = new T.MeshBasicMaterial({ map: image.texture })
+    return { side, image, view: new T.PerspectiveCamera(fov, width / height, 0.05, 90) }
+  })
+  const carFrame = new T.Matrix4(),
+    glass = new T.Vector3(),
+    aim = new T.Vector3()
+  let speedKmh = 0,
+    mirrorFrame = 0
   // Two simple walkers, reused: body, head and a bright shirt so they read from every camera.
   const walkers = [0xbc4f2f, 0x2f6fbc].map((shirt) => {
     const figure = new T.Group()
@@ -79,11 +114,15 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       renderer.shadowMap.needsUpdate = true
       lastShadow = now
     }
-    // Hide the body from inside the cabin; the rear inset still shows it.
+    // Refresh the mirror glass every other seated frame (every third on a software renderer).
+    if (seated && mirrorFrame++ % (software ? 3 : 2) === 0) paintMirrors()
+    // Inside the cabin, swap the body for the cockpit; the mirrors still show the body.
     player.visible = !seated
+    cabin.group.visible = seated
     renderer.render(scene, seated ? driver : following ? follow : camera)
     player.visible = true
-    if (!following && !seated) return
+    cabin.group.visible = false
+    if (!following) return
     const left = Math.round(w * 0.014),
       top = Math.round(h * 0.205)
     const width = Math.max(1, Math.round(w * 0.22)),
@@ -94,6 +133,24 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     renderer.setScissorTest(true)
     renderer.render(scene, mirror)
     renderer.setScissorTest(false)
+  }
+  // Each camera sits at its glass and looks back. The cabin stays hidden, so no pane samples its own target.
+  function paintMirrors() {
+    carFrame.makeRotationY(player.rotation.y).setPosition(player.position)
+    cabin.group.visible = false
+    for (const { side, image, view } of mirrors) {
+      const [yaw, pitch] = mirrorAim[side]
+      glass.copy(cabin.mirrors[side])
+      aim.set(glass.x - 10, glass.y - 10 * Math.tan(pitch), glass.z + 10 * Math.tan(yaw))
+      view.position.copy(glass.applyMatrix4(carFrame))
+      view.lookAt(aim.applyMatrix4(carFrame))
+      // The wing mirrors show the car's flank; the rear-view mirror looks out through the cabin.
+      player.visible = side !== 'rear'
+      renderer.setRenderTarget(image)
+      renderer.render(scene, view)
+    }
+    renderer.setRenderTarget(null)
+    player.visible = true
   }
   const resize = new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = canvas
@@ -130,7 +187,21 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         mat.emissiveIntensity = 0.45
       }
     },
-    draw(s: State, perspective: Perspective = 'Training', look = 0, people: { x: number; z: number }[] = []) {
+    draw(
+      s: State,
+      perspective: Perspective = 'Training',
+      look = 0,
+      people: { x: number; z: number }[] = [],
+      speed = 0
+    ) {
+      speedKmh = speed
+      // Visual weight transfer only: the body dips on braking and squats on take-off.
+      const at = performance.now()
+      weight = still ? level() : settle(weight, speed / 3.6, (at - weighed) / 1000)
+      weighed = at
+      chassis.rotation.z = weight.pitch
+      cabin.group.rotation.z = weight.pitch
+      canvas.dataset.pitch = weight.pitch.toFixed(3)
       walkers.forEach((figure, i) => {
         const p = people[i]
         figure.visible = !!p
@@ -162,17 +233,31 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
           back = body.length * 0.08
         driver.position.set(-s.x - back * dx - dz * side, body.height * 0.8, s.z - back * dz + dx * side)
         // Positive look turns the head to the right: rotate the heading toward the offside.
-        const lx = dx * Math.cos(look) - dz * Math.sin(look),
-          lz = dz * Math.cos(look) + dx * Math.sin(look)
-        driver.lookAt(driver.position.x + 10 * lx, body.height * 0.8 - 0.9, driver.position.z + 10 * lz)
+        const turn = look + seatYaw
+        const lx = dx * Math.cos(turn) - dz * Math.sin(turn),
+          lz = dz * Math.cos(turn) + dx * Math.sin(turn)
+        driver.lookAt(
+          driver.position.x + 10 * lx,
+          body.height * 0.8 - 0.9 - 10 * Math.tan(weight.pitch),
+          driver.position.z + 10 * lz
+        )
+        cabin.group.position.copy(player.position)
+        cabin.group.rotation.y = player.rotation.y
+        const wheel = s.steering * wheelTurns
+        cabin.update(wheel, speedKmh)
+        canvas.dataset.wheel = String(Math.round((wheel * 180) / Math.PI))
       }
       lastPaint = now
       following = perspective === 'Follow'
+      // Fill the mirror glass on the first seated frame.
+      if (!seated) mirrorFrame = 0
       seated = perspective === "Driver's Seat"
       paint()
+      return weight.pitch !== 0 || weight.rate !== 0
     },
     dispose() {
       resize.disconnect()
+      for (const { image } of mirrors) image.dispose()
       const geometries = new Set<T.BufferGeometry>(),
         materials = new Set<T.Material>(),
         textures = new Set<T.Texture>()

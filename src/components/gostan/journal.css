@@ -1,32 +1,33 @@
-.ll-overview-top,
-.ll-overview-bottom,
+.ll-journal {
+  container-type: inline-size;
+}
+.ll-overview,
 .ll-metrics {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
-.ll-overview-top {
-  grid-template-columns: 1fr 1fr;
+.ll-overview {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
-.ll-overview-bottom,
 .ll-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 14px;
+  margin-top: 12px;
 }
-.ll-overview-top .ll-card {
-  min-height: 257px;
+.ll-overview > .ll-card {
+  grid-column: span 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ll-overview > .ll-card:nth-child(-n + 2) {
+  grid-column: span 3;
   display: flex;
   flex-direction: column;
 }
-.ll-overview-bottom .ll-card {
-  min-height: 213px;
-  display: block;
-}
-.ll-overview-bottom .ll-card h2 {
+.ll-overview > .ll-card:nth-child(n + 3) h2 {
   font-size: clamp(23px, 2.1vw, 33px);
   margin: 26px 0 9px;
 }
-.ll-overview-bottom p,
-.ll-overview-top p {
+.ll-overview p {
   margin-top: 14px;
   line-height: 1.35;
 }
@@ -37,15 +38,17 @@
   font-weight: 600;
   font-size: 14px;
 }
+.ll-card-label > span:not(.ll-icon) {
+  min-width: 0;
+}
 .ll-card-label > .ll-icon:last-child {
   margin-left: auto;
 }
-.ll-overview-top a:hover,
-.ll-overview-bottom a:hover {
+.ll-overview a:hover {
   text-decoration: none;
   box-shadow: inset 0 0 0 2px var(--secondary);
 }
-.ll-overview-top .ll-practice-tile {
+.ll-overview .ll-practice-tile {
   background:
     linear-gradient(110deg, rgb(20 25 21/0.83), rgb(20 25 21/0.5)),
     var(--art) center/cover;
@@ -65,8 +68,9 @@
 }
 .ll-overview-total {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 16px;
+  gap: 4px 16px;
   margin-top: 26px;
 }
 .ll-overview-total strong {
@@ -142,12 +146,13 @@
 }
 .ll-activity {
   display: grid;
-  grid-template-columns: repeat(7, 12px);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(100%, 108px);
   gap: 4px;
   margin: 11px 0;
 }
 .ll-activity i {
-  height: 12px;
+  aspect-ratio: 1;
   background: var(--panel);
   border: 1px solid rgb(92 99 73/0.18);
 }
@@ -163,7 +168,8 @@
   padding: 0 16px;
 }
 .ll-metrics > div {
-  min-height: 105px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ll-metrics strong {
   display: block;
@@ -184,10 +190,14 @@
 .ll-history-tools,
 .ll-history-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin: 24px 0;
+}
+.ll-history-tools {
+  flex-wrap: wrap;
 }
 .ll-filter {
   display: flex;
@@ -201,22 +211,48 @@
   border: 1px solid var(--secondary);
   border-radius: 8px;
 }
+.ll-filter [data-slot='select-trigger'] {
+  color: var(--text);
+  background: var(--card);
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--secondary);
+  border-radius: 8px;
+  font: inherit;
+}
+.ll-product.ll-history-picker {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  color: var(--text);
+  box-shadow: none;
+}
+.ll-history-picker [data-slot='select-item'] {
+  min-height: 44px;
+  padding-left: 10px;
+}
+.ll-history-picker [data-slot='select-item']:is(:focus, [data-highlighted], [data-state='checked']) {
+  background: var(--select);
+  color: var(--text);
+}
 .ll-session-list {
   list-style: none;
   padding: 0;
   border-radius: 16px;
   background: var(--panel);
-  overflow: hidden;
 }
 .ll-session-list li {
   padding: 17px;
   display: grid;
-  grid-template-columns: 1fr 1.6fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
+  overflow-wrap: anywhere;
 }
 .ll-session-list li:nth-child(even) {
   background: color-mix(in srgb, var(--card) 38%, transparent);
+}
+.ll-session-list li:last-child {
+  border-radius: 0 0 16px 16px;
 }
 .ll-session-list li small {
   display: block;
@@ -232,12 +268,48 @@
 .ll-history-empty h2 {
   margin: 18px 0 10px;
 }
+.ll-history-empty h2:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 4px;
+}
 .ll-history-empty .ll-action {
   margin-top: 23px;
 }
 .ll-history-foot {
   color: var(--secondary);
   font-size: 14px;
+}
+.ll-product.ll-history-dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 24px;
+}
+.ll-history-dialog h2 {
+  font-size: 24px;
+}
+.ll-history-dialog p {
+  color: var(--secondary);
+}
+.ll-history-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.ll-history-dialog.ll-product .ll-action {
+  gap: 14px;
+}
+.ll-history-dialog button:focus-visible {
+  outline-color: var(--text);
+}
+body:has(.ll-history-dialog) > [data-slot='dialog-overlay'] {
+  background: rgb(17 23 21/0.39);
+  backdrop-filter: blur(5px);
+}
+.dark body:has(.ll-history-dialog) > [data-slot='dialog-overlay'] {
+  background: rgb(17 23 21/0.54);
 }
 .ll-settings {
   max-width: 850px;
@@ -286,29 +358,42 @@
 .ll-switch[aria-checked='true']::before {
   background: var(--ready-ink);
 }
-@media (max-width: 760px) {
-  .ll-overview-top,
-  .ll-overview-bottom {
-    grid-template-columns: 1fr;
+@container (width < 680px) {
+  .ll-overview > .ll-card:nth-child(n) {
+    grid-column: span 3;
   }
-  .ll-overview-top .ll-card {
-    min-height: 215px;
+  .ll-overview > .ll-card:last-child {
+    grid-column: span 6;
   }
-  .ll-overview-bottom .ll-card {
-    min-height: 165px;
-  }
-  .ll-overview-bottom .ll-card h2 {
-    margin-top: 19px;
-  }
+}
+@container (width < 500px) {
+  .ll-overview,
   .ll-metrics {
-    gap: 7px;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .ll-metrics > div {
-    padding: 14px 9px;
-    min-height: 89px;
+  .ll-overview > .ll-card:nth-child(n) {
+    grid-column: auto;
   }
-  .ll-metrics small {
-    font-size: 10px;
+}
+@container (width < 560px) {
+  .ll-session-list li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ll-session-list li > span {
+    text-align: left;
+  }
+}
+@media (max-width: 760px) {
+  .ll-overview,
+  .ll-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ll-overview > .ll-card:nth-child(n) {
+    grid-column: auto;
+  }
+  .ll-overview > .ll-card:nth-child(n + 3) h2 {
+    margin-top: 19px;
   }
   .ll-chart {
     min-height: 135px;
@@ -321,14 +406,6 @@
   }
   .ll-overview-foot {
     margin-top: 30px !important;
-  }
-  .ll-session-list li {
-    grid-template-columns: 1fr 1.3fr;
-    gap: 5px 12px;
-  }
-  .ll-session-list li > span {
-    grid-column: 2;
-    text-align: left;
   }
   .ll-history-foot {
     align-items: flex-start;

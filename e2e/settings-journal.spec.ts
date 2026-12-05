@@ -68,7 +68,7 @@ test('settings opens over an illustrated example without leaving the debrief', a
   await dialog.getByRole('button', { name: 'Return to session' }).click()
   await expect(dialog).toBeHidden()
   await expect(debrief.getByRole('heading', { name: 'Example attempt' })).toBeVisible()
-  await expect(debrief.getByLabel('Overhead replay with the driven path and clean reference')).toBeVisible()
+  await expect(debrief.getByLabel('Overhead replay of a clean park')).toBeVisible()
   const retry = debrief.getByRole('button', { name: 'Retry this step' })
   await expect(retry).toBeVisible()
   await expect(retry).toBeEnabled()
