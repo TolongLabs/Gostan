@@ -112,9 +112,10 @@ test('clicking a bubble gives Space back to the brake, and P pauses and resumes'
   await page.keyboard.press('p')
   await expect(page.getByText('Session paused')).toBeHidden()
 
+  // The keyboard still drives: S selects reverse.
   await page.keyboard.down('s')
   try {
-    await expect(page.getByRole('status').first()).toHaveText('Turn in now.')
+    await expect(page.locator('b').filter({ hasText: /^R$/ })).toBeVisible()
   } finally {
     await page.keyboard.up('s')
   }
