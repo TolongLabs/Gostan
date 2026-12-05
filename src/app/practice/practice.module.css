@@ -361,14 +361,34 @@
 .review p {
   margin: 8px 0;
 }
+.review .reviewLead {
+  max-width: 60ch;
+  font-size: clamp(17px, 1.5vw, 22px);
+}
+.reviewNext {
+  margin: 16px 0 24px;
+}
+.reviewDetails {
+  margin: 20px 0 14px;
+  padding-block: 10px;
+  border-block: 1px solid var(--edge);
+}
+.reviewDetails summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.reviewDetails[open] summary {
+  margin-bottom: 10px;
+}
 .review .reviewCue {
   background: var(--ready);
   border-radius: 8px;
   padding: 8px 12px;
 }
 .review .actions a {
-  background: var(--act);
-  color: var(--act-ink);
+  background: transparent;
+  color: inherit;
 }
 @media (max-width: 760px) {
   .viewport {

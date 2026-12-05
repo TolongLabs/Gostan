@@ -43,7 +43,13 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
     await expect(debrief).toContainText('Parked in the bay')
     await expect(debrief).toContainText('0 kerb touches')
     await expect(debrief).toContainText(step < 3 ? `You can now start step ${step + 1}` : 'Final Step Complete')
-    if (step === 1) await expect(debrief).toContainText('previous 1 → current 0')
+    if (step === 1) {
+      await debrief.getByText('Compare this attempt', { exact: true }).click()
+      const previous = debrief.getByText('Previous attempt', { exact: true }).locator('..')
+      const current = debrief.getByText('This attempt', { exact: true }).locator('..')
+      await expect(previous.getByText('1 touch', { exact: true })).toBeVisible()
+      await expect(current.getByText('0 touches', { exact: true })).toBeVisible()
+    }
     if (step < 3) {
       await debrief.getByRole('button', { name: 'Advance to step ' + (step + 1) }).click()
       await expect(viewport).toBeFocused()
