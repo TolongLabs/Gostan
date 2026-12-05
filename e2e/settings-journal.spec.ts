@@ -136,6 +136,19 @@ test('journal counts a personal replay once, excludes the example and survives r
   await page.getByRole('button', { name: 'Review my attempt' }).click()
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
   await expect(debrief.getByRole('heading', { name: 'Park Incomplete' })).toBeVisible()
+  const retry = debrief.getByRole('button', { name: 'Retry this step' })
+  const details = debrief.locator('details')
+  await expect(retry).toBeVisible()
+  expect(
+    await retry.evaluate(
+      (button) =>
+        button.getBoundingClientRect().bottom <=
+        document.querySelector('canvas[aria-label*="Overhead replay"]')!.getBoundingClientRect().top
+    )
+  ).toBe(true)
+  await expect(details).not.toHaveAttribute('open', '')
+  await debrief.getByText('Compare this attempt', { exact: true }).click()
+  await expect(details.getByText('This attempt', { exact: true })).toBeVisible()
   await expect(debrief).toContainText('0 kerb touches')
   await expect(debrief).toContainText('Finish reversing into the marked bay without contact to unlock step 2')
   await expect(debrief.getByRole('button', { name: /Advance/ })).toHaveCount(0)
