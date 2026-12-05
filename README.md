@@ -14,10 +14,11 @@ inspects the attempt, and carries one request into the next lesson.
 - **Drill Composer:** A note that names more than one worry becomes one drill.
   AI composes it from tested building blocks: a waiting car (1 to 3 car lengths
   back), the turn cue (automatic, on request or off) and people walking behind
-  the car (1 or 2). Each block sits next to the exact words it came from. Code
-  checks every value before play and refuses out-of-range answers in plain
-  words. A ready-made drill plays while the AI works and after a failed call.
-  See `src/app/api/compose/route.ts` and `src/lib/street/compose.ts`.
+  the car (up to 3). Each block sits next to the exact words it came from. The
+  AI writes the three stages; code checks every value and requires each stage to
+  be harder than the last, or plays fixed rising stages and says why. A
+  ready-made drill plays while the AI works and after a failed call. See
+  `src/app/api/compose/route.ts` and `src/lib/street/compose.ts`.
 - **Two Courses and Three Cars:** A parallel shophouse street and a market
   reverse-bay court. A default Myvi, a compact sedan, and a family MPV. Keyboard
   driving with Training, Follow, and Driver’s Seat views. See
