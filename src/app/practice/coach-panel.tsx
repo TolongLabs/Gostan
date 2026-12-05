@@ -1,34 +1,123 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { offlineAnswer, type CoachAnswer, type CoachLanguage } from '@/lib/coach/fake'
+import { measuredChip, offlineAnswer, type CoachAnswer, type CoachLanguage } from '@/lib/coach/fake'
+import { connectLiveCoach, type LiveCoach } from '@/lib/coach/live'
 import type { CarSnapshot } from '@/lib/coach/snapshot'
+import type { Trigger } from '@/lib/street/simulation'
 import styles from './coach-panel.module.css'
 
 type CoachPanelProps = {
   getSnapshot: () => CarSnapshot | null
   language: CoachLanguage
+  trigger: Trigger
+  note?: string
+  voice: boolean
   disabled?: boolean
   onTalkStart?: () => void
 }
 
-export function CoachPanel({ getSnapshot, language, disabled, onTalkStart }: CoachPanelProps) {
-  const hold = useRef<number | 'keyboard' | null>(null)
-  const [reply, setReply] = useState<CoachAnswer | 'listening' | null>(null)
+type TalkInput = number | 'keyboard'
 
-  function start(input: number | 'keyboard') {
+export function CoachPanel({ getSnapshot, language, trigger, note, voice, disabled, onTalkStart }: CoachPanelProps) {
+  const hold = useRef<{ input: TalkInput; coach: LiveCoach | null } | null>(null)
+  const audio = useRef<HTMLAudioElement>(null)
+  const coach = useRef<LiveCoach | null>(null)
+  const snapshot = useRef<CarSnapshot | null>(null)
+  const tried = useRef<AbortController | null>(null)
+  const [mode, setMode] = useState<'offline' | 'connecting' | 'live'>('offline')
+  const [reply, setReply] = useState<Pick<CoachAnswer, 'text' | 'chip'> | 'listening' | null>(null)
+
+  async function connect(attempt: AbortController) {
+    const { signal } = attempt
+    try {
+      const response = await fetch('/api/coach/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trigger, note }),
+        signal
+      })
+      if (response.status !== 200) return
+      const { secret } = await response.json()
+      if (signal.aborted || !audio.current || typeof secret !== 'string' || !secret) return
+      setMode('connecting')
+      const live = await connectLiveCoach({
+        secret,
+        audio: audio.current,
+        signal,
+        snapshot: () => snapshot.current,
+        onCaption(text) {
+          if (signal.aborted) return
+          setReply((current) => (current && current !== 'listening' ? { ...current, text } : current))
+        },
+        onError(message) {
+          if (signal.aborted) return
+          attempt.abort()
+          coach.current?.close()
+          coach.current = null
+          if (hold.current?.coach) hold.current = null
+          setReply({ text: message, chip: null })
+          setMode('offline')
+        }
+      })
+      if (signal.aborted) {
+        live.close()
+        return
+      }
+      coach.current = live
+      setMode('live')
+    } catch {
+      if (!signal.aborted) setMode('offline')
+    }
+  }
+
+  function start(input: TalkInput) {
     if (disabled || hold.current !== null) return
-    hold.current = input
+    // Pin the coach at press time. A connection can finish before this same press is released.
+    hold.current = { input, coach: coach.current }
     onTalkStart?.()
+    if (coach.current) coach.current.talkStart()
+    else if (!tried.current && window.isSecureContext) {
+      tried.current = new AbortController()
+      void connect(tried.current)
+    }
     setReply('listening')
   }
 
-  function end(input: number | 'keyboard') {
-    if (hold.current !== input) return
+  function end(input: TalkInput) {
+    const active = hold.current
+    if (active?.input !== input) return
     hold.current = null
     const snap = disabled ? null : getSnapshot()
+    snapshot.current = snap
+    if (active.coach) {
+      setReply({ text: '', chip: snap ? measuredChip(snap, language) : null })
+      active.coach.talkEnd()
+      return
+    }
     setReply(snap ? offlineAnswer('How did that go?', snap, language) : null)
   }
+
+  const cancelHold = useEffectEvent(() => {
+    const active = hold.current
+    if (!active) return
+    // The microphone permission prompt can take focus before the first keyup reaches the page.
+    if (mode !== 'offline') end(active.input)
+    else {
+      hold.current = null
+      setReply(null)
+    }
+  })
+
+  useEffect(
+    () => () => {
+      tried.current?.abort()
+      coach.current?.close()
+      coach.current = null
+      hold.current = null
+    },
+    []
+  )
 
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key.toLowerCase() !== 't') return
@@ -54,11 +143,7 @@ export function CoachPanel({ getSnapshot, language, disabled, onTalkStart }: Coa
   useEffect(() => {
     if (disabled) return
     const key = (event: KeyboardEvent) => handleKey(event)
-    const cancel = () => {
-      if (hold.current === null) return
-      hold.current = null
-      setReply(null)
-    }
+    const cancel = () => cancelHold()
     window.addEventListener('keydown', key)
     window.addEventListener('keyup', key)
     window.addEventListener('blur', cancel)
@@ -93,8 +178,9 @@ export function CoachPanel({ getSnapshot, language, disabled, onTalkStart }: Coa
         >
           Talk
         </button>
-        <small>Coach offline · scripted answer</small>
+        <small>{mode === 'live' ? 'Coach live · OpenAI Realtime' : 'Coach offline · scripted answer'}</small>
       </div>
+      <audio ref={audio} hidden autoPlay muted={!voice} />
       <div role="status" hidden={!reply} lang={listening ? 'en' : language}>
         <p>{listening ? 'Listening…' : answer?.text}</p>
         {answer?.chip && (

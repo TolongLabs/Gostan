@@ -726,11 +726,24 @@
     font-size: 19px;
     letter-spacing: -0.03em;
   }
-  .ll-mobilebar .ll-theme {
+  .ll-mobilebar .ll-theme,
+  .ll-mobile-settings {
     margin-left: auto;
+  }
+  .ll-mobile-settings {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ll-mobile-settings + .ll-theme {
+    margin-left: 0;
   }
   .ll-mobilebar .ll-icon-button:first-child {
     display: inline-flex;
+    flex: none;
+    width: auto;
     align-items: center;
     gap: 4px;
     padding-inline: 5px;
@@ -815,6 +828,31 @@
   background: var(--signal);
   border-color: var(--signal);
   color: var(--asphalt);
+}
+@media (max-width: 380px) {
+  .ll-mobilebar {
+    gap: 6px;
+  }
+  .ll-mobilebar b {
+    font-size: 16px;
+    line-height: 1.18;
+  }
+  .ll-mast {
+    padding-inline: 10px;
+  }
+  .ll-mast .ll-brand {
+    gap: 5px;
+    font-size: 18px;
+  }
+  .ll-mast nav {
+    gap: 8px;
+  }
+  .ll-mast nav a {
+    font-size: 14px;
+  }
+  .ll-mast nav a .ll-icon {
+    display: none;
+  }
 }
 @media (max-width: 480px) {
   .ll-hero-links a {

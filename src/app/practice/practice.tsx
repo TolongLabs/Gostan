@@ -26,8 +26,12 @@ const controls = [
   ['←', 'arrowleft', 'Steer left'],
   ['↓', 'arrowdown', 'Reverse'],
   ['↑', 'arrowup', 'Forward'],
-  ['→', 'arrowright', 'Steer right']
+  ['→', 'arrowright', 'Steer right'],
+  ['Brake', ' ', 'Brake']
 ] as const
+// Like an automatic in gear: after W or S is released the car keeps rolling at 0.5 m/s
+// (1.6 m/s is full drive) until the brake. Recorded as a fractional drive, so replays stay exact.
+const creep = 0.5 / 1.6
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
   return course === 'parallel'
@@ -85,6 +89,8 @@ export function Practice({
   const practiceControl = useRef({ revision: 0, held: false, reviewed: false })
   const host = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()),
+    gear = useRef(0),
+    stalled = useRef(false),
     phone = useRef(neutral())
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
     config = useRef({ trigger: initialTrigger, step: initialStep }),
@@ -130,6 +136,7 @@ export function Practice({
   }, [prefs.effects])
   function release() {
     keys.current.clear()
+    gear.current = 0
     phone.current = neutral()
     audio.current?.travel(false)
   }
@@ -145,7 +152,8 @@ export function Practice({
     unlocked.current = false
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
-      if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h', 'q', 'e'].includes(k)) return
+      if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h', 'q', 'e', ' '].includes(k))
+        return
       if (e.type === 'keyup') {
         keys.current.delete(k)
         return
@@ -156,11 +164,17 @@ export function Practice({
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
-        (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select')))
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable ||
+            e.target.closest('input,textarea,select') ||
+            // Space still activates a focused button or link.
+            (k === ' ' && e.target.closest('button,a,summary'))))
       )
         return
       e.preventDefault()
       unlock()
+      // A brake tap counts even if it is shorter than one frame.
+      if (k === ' ') gear.current = 0
       keys.current.add(k)
     }
     const cb = {
@@ -169,8 +183,14 @@ export function Practice({
           k = keys.current
         const drive = Number(k.has('w') || k.has('arrowup')) - Number(k.has('s') || k.has('arrowdown'))
         const steer = Number(k.has('d') || k.has('arrowright')) - Number(k.has('a') || k.has('arrowleft'))
+        const pressing = k.has('s') || k.has('w') || k.has('arrowup') || k.has('arrowdown')
+        // A held key selects the gear; the brake or any live phone input returns to neutral.
+        // After a contact, stay in neutral until the drive key is let go.
+        if (!pressing) stalled.current = false
+        if (pressing && drive && !stalled.current) gear.current = drive
+        if (k.has(' ') || p.expires > 0) gear.current = 0
         return {
-          drive: k.has('s') || k.has('w') || k.has('arrowup') || k.has('arrowdown') ? drive : p.drive,
+          drive: k.has(' ') ? 0 : pressing ? drive : p.expires > 0 ? p.drive : gear.current * creep,
           steer: steer || p.steer,
           hint: k.has('h'),
           look: Number(k.has('e')) - Number(k.has('q'))
@@ -190,6 +210,8 @@ export function Practice({
       impact: (kind: string) => {
         audio.current?.hit(kind)
         if (kind !== 'horn') {
+          gear.current = 0
+          stalled.current = true
           setReaction('sheepish')
           if (kind === 'kerb') {
             setTouches((n) => n + 1)
@@ -337,8 +359,8 @@ export function Practice({
     mapDialog.current?.showModal()
   }
   function openSettings() {
-    pausedBeforeOverlay.current = held.current
-    togglePause(true)
+    pausedBeforeOverlay.current = held.current || reviewing.current
+    if (!reviewing.current) togglePause(true)
     settings.current?.showModal()
   }
   function closeOverlay(dialog: HTMLDialogElement | null) {
@@ -424,6 +446,9 @@ export function Practice({
                 </span>
               )}
               <CoachPanel
+                trigger={trigger}
+                note={reading?.cause}
+                voice={prefs.voice}
                 language={prefs.language}
                 disabled={!!review || paused || mode === 'Loading street'}
                 onTalkStart={() => {
@@ -509,7 +534,8 @@ export function Practice({
               </button>
             )}
             <p className={styles.help}>
-              WASD or arrows · Release to stop{camera === "Driver's Seat" && ' · Hold Q or E to look'}
+              WASD or arrows · Space to brake · The car creeps until you brake
+              {camera === "Driver's Seat" && ' · Hold Q or E to look'}
             </p>
           </div>
           <div className={styles.actions}>
@@ -584,6 +610,7 @@ export function Practice({
           step={step}
           prior={prior}
           cue={subtitle ? transcript[subtitle][prefs.language] : null}
+          onSettings={openSettings}
           onRetry={() => restart()}
           onAdvance={done && step < 2 && !review.example ? () => restart(trigger, step + 1) : undefined}
           onClose={() => {
@@ -640,7 +667,7 @@ export function Practice({
             <Glyph name="x" />
           </button>
         </div>
-        {paused && <SimulatorSettings />}
+        {(paused || review) && <SimulatorSettings />}
         <button className="ll-action" onClick={() => closeOverlay(settings.current)}>
           Return to session
         </button>

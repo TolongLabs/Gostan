@@ -5,7 +5,8 @@ import { UserMenu } from '@/components/auth/user-menu'
 
 const NAV = [
   { href: '/dashboard', label: 'Dashboard' },
-  { href: '/chat', label: 'Chat' }
+  { href: '/chat', label: 'Chat' },
+  { href: '/settings', label: 'Settings' }
 ]
 
 export function SiteHeader() {
@@ -14,7 +15,7 @@ export function SiteHeader() {
   return (
     <header className="border-b bg-background">
       <div className="mx-auto flex min-h-16 w-full max-w-5xl flex-wrap items-center justify-between gap-y-1 px-6 py-2">
-        <nav aria-label="Primary" className="flex items-center gap-1">
+        <nav aria-label="Primary" className="flex flex-wrap items-center gap-1">
           <Link
             href="/"
             translate="no"
