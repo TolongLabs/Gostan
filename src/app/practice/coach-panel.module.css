@@ -1,0 +1,36 @@
+.panel {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.controls .talk {
+  min-height: 36px;
+  padding: 4px 12px;
+  touch-action: none;
+  user-select: none;
+}
+
+.talk[aria-pressed='true'] {
+  background: var(--act);
+  color: var(--act-ink);
+}
+
+.chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-top: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--select);
+  color: var(--text);
+  font: 12px/1.4 var(--mono);
+}
