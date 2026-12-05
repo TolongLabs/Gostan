@@ -3,28 +3,28 @@ import { cn } from 'cn'
 import { Slot } from 'radix-ui'
 import * as React from 'react'
 
-/**
- * Geist button (https://vercel.com/geist/button). Variants map to Geist's
- * default / secondary / tertiary / error; sizes to small / medium / large.
- */
+const primaryAction =
+  'border-transparent bg-[var(--act)] text-[var(--act-ink)] hover:bg-[color-mix(in_srgb,var(--act)_88%,var(--act-ink))]'
+
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border type-button-14 whitespace-nowrap transition-colors duration-150 select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
+  'inline-flex min-w-0 max-w-full items-center justify-center gap-2 rounded-[9px] border type-button-14 whitespace-normal wrap-anywhere text-center transition-colors duration-150 select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground hover:bg-gray-900',
-        outline: 'border-border bg-background text-foreground hover:border-gray-500 hover:bg-gray-100',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground hover:bg-gray-200',
-        ghost: 'border-transparent text-muted-foreground hover:bg-gray-100 hover:text-foreground',
-        destructive: 'border-transparent bg-destructive text-white hover:bg-red-800 focus-visible:ring-red-700',
-        link: 'border-transparent text-blue-900 underline-offset-4 hover:underline'
+        default: primaryAction,
+        'last-light': primaryAction,
+        outline: 'border-[var(--ll-secondary)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--select)]',
+        secondary: 'border-transparent bg-[var(--panel)] text-[var(--text)] hover:bg-[var(--select)]',
+        ghost: 'border-transparent text-[var(--ll-secondary)] hover:bg-[var(--select)] hover:text-[var(--text)]',
+        destructive: 'border-[var(--bad-ink)] bg-[var(--bad)] text-[var(--bad-ink)] hover:brightness-95',
+        link: 'border-transparent text-[var(--text)] underline-offset-4 hover:underline'
       },
       size: {
-        default: 'h-10 px-3.5',
-        sm: 'h-8 px-3 type-label-13',
-        lg: 'h-12 px-5 type-copy-16 font-medium',
-        icon: 'size-10',
-        'icon-sm': 'size-8'
+        default: 'min-h-11 px-3.5 py-2',
+        sm: 'min-h-9 px-3 py-1.5 type-label-13',
+        lg: 'min-h-12 px-5 py-2 type-copy-16 font-medium',
+        icon: 'size-11 min-h-11 min-w-11 shrink-0',
+        'icon-sm': 'size-11 min-h-11 min-w-11 shrink-0'
       },
       shape: {
         rounded: '',
