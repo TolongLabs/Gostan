@@ -43,16 +43,32 @@ export class SessionExpired extends ControllerError {
 }
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 export const leaseMs = 650
+// A code waits 15 minutes for a phone. Once paired, every authenticated request slides the expiry to an
+// hour from now, never past 12 hours after the code was made. Each ticket starts with its pairing's
+// creation time in 12 hex digits; the hash check authenticates it, so the table needs no new column.
+export const joinMs = 15 * 60 * 1000,
+  idleMs = 60 * 60 * 1000,
+  capMs = 12 * 60 * 60 * 1000
+const ticket = (created: Date) => created.getTime().toString(16).padStart(12, '0') + randomBytes(18).toString('hex')
+export function slideUntil(token: string, now: Date) {
+  const created = parseInt(token.slice(0, 12), 16)
+  // Tickets issued before this scheme parse to junk; they keep their original expiry.
+  if (!(created <= +now)) return now
+  return new Date(Math.min(+now + idleMs, created + capMs))
+}
+// Unpaired codes never slide, so traffic on an open code cannot keep it alive.
+const slide = (until: Date) =>
+  sql`case when ${sessions.phoneHash} is null then ${sessions.expires} else greatest(${sessions.expires}, ${until.toISOString()}::timestamptz) end`
 export async function handleController(db: Db, c: z.infer<typeof command>) {
   const now = new Date()
   if (c.action === 'create') {
     await db.delete(sessions).where(lt(sessions.expires, now))
-    const token = randomBytes(24).toString('hex')
+    const token = ticket(now)
     for (let i = 0; i < 4; i++) {
       const code = String(randomInt(100000, 1000000))
       const inserted = await db
         .insert(sessions)
-        .values({ hostHash: hash(token), code, expires: new Date(+now + 15 * 60 * 1000) })
+        .values({ hostHash: hash(token), code, expires: new Date(+now + joinMs) })
         .onConflictDoNothing()
         .returning({ code: sessions.code })
       if (inserted.length) return { code, token }
@@ -61,7 +77,13 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
   }
   const session = and(eq(sessions.code, c.code), gt(sessions.expires, now))
   if (c.action === 'join') {
-    const token = randomBytes(24).toString('hex'),
+    // An unpaired code has not slid, so its expiry minus the join window is its creation time.
+    const [open] = await db
+      .select({ expires: sessions.expires })
+      .from(sessions)
+      .where(and(session, isNull(sessions.phoneHash)))
+    if (!open) throw new ControllerError('Code expired or already paired.')
+    const token = ticket(new Date(+open.expires - joinMs)),
       challenge = String(randomInt(1000, 10000))
     const row = await db
       .update(sessions)
@@ -72,7 +94,8 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
     return { code: c.code, token, challenge }
   }
   const host = eq(sessions.hostHash, hash(c.token)),
-    phone = eq(sessions.phoneHash, hash(c.token))
+    phone = eq(sessions.phoneHash, hash(c.token)),
+    expires = slide(slideUntil(c.token, now))
   if (c.action === 'close') {
     const row = await db.delete(sessions).where(and(session, host)).returning({ code: sessions.code })
     if (!row.length) throw new SessionExpired()
@@ -81,7 +104,7 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
   if (c.action === 'approve') {
     const rows = await db
       .update(sessions)
-      .set({ approved: true })
+      .set({ approved: true, expires })
       .where(and(session, host, isNotNull(sessions.phoneHash)))
       .returning({ challenge: sessions.challenge })
     if (!rows[0]?.challenge) throw new ControllerError('Phone has not joined.')
@@ -98,7 +121,8 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
         armed: false,
         drive: 0,
         steer: 0,
-        seq: sql`${sessions.seq} + 1000`
+        seq: sql`${sessions.seq} + 1000`,
+        expires
       })
       .where(and(session, host, lt(sessions.hostRevision, c.revision)))
     const [state] = await db.select({ revision: sessions.hostRevision }).from(sessions).where(and(session, host))
@@ -108,7 +132,7 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
   if (c.action === 'arm' || c.action === 'pause') {
     const rows = await db
       .update(sessions)
-      .set({ armed: c.action === 'arm', seq: sql`${sessions.seq} + 1000`, drive: 0, steer: 0, updated: now })
+      .set({ armed: c.action === 'arm', seq: sql`${sessions.seq} + 1000`, drive: 0, steer: 0, updated: now, expires })
       .where(
         and(session, phone, eq(sessions.approved, true), c.action === 'arm' ? eq(sessions.held, false) : undefined)
       )
@@ -125,7 +149,7 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
   if (c.action === 'input') {
     const rows = await db
       .update(sessions)
-      .set({ drive: c.drive, steer: c.steer, seq: c.seq, updated: now })
+      .set({ drive: c.drive, steer: c.steer, seq: c.seq, updated: now, expires })
       .where(
         and(
           session,
@@ -153,6 +177,9 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
   }
   const [row] = await db.select().from(sessions).where(session)
   if (!row || (row.hostHash !== hash(c.token) && row.phoneHash !== hash(c.token))) throw new SessionExpired()
+  // Polls run several times a second, so write the slide at most once a minute.
+  if (row.phoneHash && +row.expires < +slideUntil(c.token, now) - 60_000)
+    await db.update(sessions).set({ expires }).where(session)
   const remaining = Math.max(0, leaseMs - (Date.now() - +row.updated)),
     active = row.approved && row.armed && remaining > 0
   return {

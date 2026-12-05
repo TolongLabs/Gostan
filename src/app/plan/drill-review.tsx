@@ -18,12 +18,14 @@ const captions: Record<string, string> = {
 
 export function DrillReview({
   composed,
+  exampleNote,
   setup,
   onSetup,
   onEdit,
   onStart
 }: {
   composed: Composed
+  exampleNote: boolean
   setup: PracticeSetup
   onSetup: (next: PracticeSetup) => void
   onEdit: () => void
@@ -35,9 +37,9 @@ export function DrillReview({
       <h1>Your Practice Drill</h1>
       <div className={'ll-card ll-subtle ' + styles.quote}>
         <div>
-          <small>Your Starting Note</small>
+          <small>{exampleNote ? 'Example Note' : 'Your Starting Note'}</small>
           <button className="ll-text-button" onClick={onEdit}>
-            Edit note
+            {exampleNote ? 'Edit example' : 'Edit note'}
           </button>
         </div>
         <blockquote>“{note}”</blockquote>
