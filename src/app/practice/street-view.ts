@@ -120,10 +120,11 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     player.visible = true
     cabin.group.visible = false
     if (!following) return
-    const left = Math.round(w * 0.014),
-      top = Math.round(h * 0.205)
     const width = Math.max(1, Math.round(w * 0.22)),
       height = Math.max(1, Math.round(h * 0.22))
+    // Match the HUD's rear-view frame below the top-right tools.
+    const left = w - width - Math.round(w * 0.014),
+      top = Math.round(Math.max(h * 0.205, 108))
     frameRearView(mirror, player.position, waiting.position, width / height, layout.bounds.maxZ, vehicles[vehicle])
     renderer.setViewport(left, h - top - height, width, height)
     renderer.setScissor(left, h - top - height, width, height)

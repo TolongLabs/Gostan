@@ -3,6 +3,9 @@
   z-index: 45;
   inset-block-start: max(8px, env(safe-area-inset-top));
   margin: 0 auto 8px;
+  /* The practice section is a grid, where auto margins do not centre: centre the item itself. */
+  justify-self: center;
+  align-self: start;
   width: max-content;
   max-width: calc(100vw - 24px);
   padding: 8px 12px 4px;

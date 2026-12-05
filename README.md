@@ -218,13 +218,14 @@ GitHub theme.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/practice-flow-dark.svg" />
-    <img src="docs/diagrams/practice-flow-light.svg" alt="The learner's words go to the note reader or the drill composer, become a three-step plan, drive the street with keyboard or phone, then the replay and debrief save to the journal" width="100%" />
+    <img src="docs/diagrams/practice-flow-light.svg" alt="The learner's words go to the drill builder or its fallback note reader, become a three-step plan, drive the street with keyboard or phone, then the replay and debrief save to the journal" width="100%" />
   </picture>
 </p>
 
 1. **Describe.** The learner writes the hard moment, or picks a saved example.
-2. **Read.** One worry goes to the note reader; several go to the drill
-   composer. Code checks every quote and value.
+2. **Build.** Build my drill tries the drill builder first. If it cannot return
+   a valid drill, Gostan tries the note reader and can offer a saved example.
+   Code checks the quoted words and driving conditions before practice starts.
 3. **Plan.** The learner confirms the trigger, then picks a course and a car.
 4. **Drive.** The street runs on one simulation clock. A paired phone relays
    brake, gear, steering and accelerator.
@@ -237,17 +238,17 @@ GitHub theme.
 
 ### Features
 
-| Feature                         | What A Learner Gets                                                        |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| **Note Reading**                | Fine and Trigger quotes from the learner's own words, or a clear refusal   |
-| **Drill Composer**              | Several worries combined into one drill from tested building blocks        |
-| **Two Courses And Three Cars**  | A shophouse parallel street, a market reverse-bay court; Myvi, sedan, MPV  |
-| **Three Camera Views**          | Training, Follow and Driver's Seat on the same attempt                     |
-| **Counted Contacts And Replay** | One count per scrape, path versus reference, first-turn offset in metres   |
-| **Phone Controller**            | QR or six-digit pairing; hold to move, brake wins, tilt or button steering |
-| **GostanAI Coach**              | Spoken cues in English or Bahasa Melayu, captions and a live portrait      |
-| **Journal And Settings**        | History, analytics and preferences kept in this browser                    |
-| **Works Offline**               | Saved examples and a fake model when no key is set                         |
+| Feature                         | What A Learner Gets                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Note Reading**                | Fine and Trigger quotes from the learner's own words, or a clear refusal                                                                    |
+| **Drill Composer**              | Several worries combined into one drill from tested building blocks                                                                         |
+| **Courses And Cars**            | Reverse into a bay at the market, parallel park by the shophouses, or practise on the JPJ-style training range. Choose a Myvi, sedan or MPV |
+| **Three Camera Views**          | Training, Follow and Driver's Seat on the same attempt                                                                                      |
+| **Counted Contacts And Replay** | One count per scrape, path versus reference, first-turn offset in metres                                                                    |
+| **Phone Controller**            | QR or six-digit pairing; hold to move, brake wins, tilt or button steering                                                                  |
+| **GostanAI Coach**              | Spoken cues in English or Bahasa Melayu, captions and a live portrait                                                                       |
+| **Journal And Settings**        | History, analytics and preferences kept in this browser                                                                                     |
+| **Works Offline**               | Saved examples and a fake model when no key is set                                                                                          |
 
 See [`docs/PRD.md`](docs/PRD.md) for requirements and
 [`docs/TRD.md`](docs/TRD.md) for how each part works.
@@ -462,6 +463,15 @@ Every change starts and ends on GitHub.
 | A tester could not find how to start; the hero now opens the plan      | [Pull request #17](https://github.com/TolongLabs/Gostan/pull/17) |
 | Phone input measured under latency, then pairing and disconnect tested | [Pull request #12](https://github.com/TolongLabs/Gostan/pull/12) |
 | A kerb touch, a retry on the same step, and the count dropping to zero | [`e2e/retry.spec.ts`](e2e/retry.spec.ts)                         |
+
+The
+[module map](https://github.com/TolongLabs/Gostan/blob/d8903cf257bec80db2397e1c4e436cb8ff3b493d/docs/diagrams/practice-modules.svg)
+links the drill builder, simulator, review and journal to their source. The
+[tester workflow](https://github.com/TolongLabs/Gostan/blob/d8903cf257bec80db2397e1c4e436cb8ff3b493d/docs/diagrams/codex-workflow.svg)
+traces the missing start button through the fix and its browser test.
+[Drill builder and fallbacks](https://github.com/TolongLabs/Gostan/pull/147) ·
+[Training range](https://github.com/TolongLabs/Gostan/pull/163) ·
+[Verified source references](https://github.com/TolongLabs/Gostan/pull/164)
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
