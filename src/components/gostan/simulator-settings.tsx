@@ -70,6 +70,7 @@ export function SimulatorSettings() {
             value={prefs.camera}
             onChange={(e) => setPreferences({ camera: e.target.value as Preferences['camera'] })}
           >
+            <option>Driver&apos;s Seat</option>
             <option>Training</option>
             <option>Follow</option>
           </select>
