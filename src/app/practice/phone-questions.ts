@@ -1,9 +1,11 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { Ticket } from '@/lib/controller/client'
 import { readTicket } from './pair-phone'
 
 export type PhoneQuestion = { seq: number; text: string }
+export type PhoneCommand = { seq: number; kind: 'retry' }
+type Item = { seq: number; kind?: string; text: string }
 export const questionPollMs = 600
 const seqKey = 'gostan.phone-question-seq'
 
@@ -24,9 +26,17 @@ function remember(code: string, seq: number) {
   }
 }
 
-/** Polls the paired phone's Talk questions while `paired`. Returns the newest unanswered one. */
-export function usePhoneQuestions(paired: boolean, ticketFor: () => Ticket | null = readTicket) {
+/**
+ * Polls the paired phone's Talk questions and commands while `paired`. Returns the newest unanswered
+ * question, and calls `onCommand` once for the newest new command.
+ */
+export function usePhoneQuestions(
+  paired: boolean,
+  onCommand: (command: PhoneCommand) => void = () => {},
+  ticketFor: () => Ticket | null = readTicket
+) {
   const [question, setQuestion] = useState<PhoneQuestion | null>(null)
+  const command = useEffectEvent((c: PhoneCommand) => onCommand(c))
   useEffect(() => {
     if (!paired) return
     const ticket = ticketFor()
@@ -43,12 +53,14 @@ export function usePhoneQuestions(paired: boolean, ticketFor: () => Ticket | nul
         // Talk unavailable (no table yet) or a hiccup: keep driving, and check again slowly.
         if (!res.ok) wait = 10_000
         else {
-          const { questions } = (await res.json()) as { questions: PhoneQuestion[] }
-          const newest = questions.filter((q) => q.seq > after).at(-1)
-          if (newest && !abort.signal.aborted) {
-            after = newest.seq
+          const fresh = ((await res.json()) as { questions: Item[] }).questions.filter((q) => q.seq > after)
+          if (fresh.length && !abort.signal.aborted) {
+            after = fresh.at(-1)!.seq
             remember(ticket!.code, after)
-            setQuestion(newest)
+            const asked = fresh.filter((q) => (q.kind ?? 'question') === 'question').at(-1)
+            const retry = fresh.filter((q) => q.kind === 'retry').at(-1)
+            if (asked) setQuestion({ seq: asked.seq, text: asked.text })
+            if (retry) command({ seq: retry.seq, kind: 'retry' })
           }
         }
       } catch {

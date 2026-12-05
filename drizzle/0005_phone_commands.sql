@@ -1,0 +1,1 @@
+ALTER TABLE "controller_questions" ADD COLUMN "kind" text DEFAULT 'question' NOT NULL;
