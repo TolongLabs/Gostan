@@ -140,9 +140,10 @@ export function PhoneTalk({ ticket }: { ticket: Ticket }) {
           </button>
         ))}
       </div>
-      <p className={styles.heard} role="status" hidden={!status && !caption}>
-        {caption && <q>{caption}</q>} <small>{status}</small>
-      </p>
+      <div className={styles.heard} role="status" hidden={!status && !caption}>
+        {caption && <q tabIndex={0}>{caption}</q>}
+        {status && <small tabIndex={0}>{status}</small>}
+      </div>
     </div>
   )
 }
