@@ -92,6 +92,32 @@ export function walkersAt(walkers: Walker[], clock: number, course: CourseId, ve
   }
   return people
 }
+/** heading: direction of travel in road coordinates, atan2(dz, dx). walked: metres along the display path. */
+export type WalkerPose = { x: number; z: number; heading: number; moving: boolean; walked: number }
+// Metres of far pavement a person walks before stepping onto the road.
+const lead = 1.2
+/**
+ * Where each person is drawn, by walker index, or null when off the map. Display only: collisions use walkersAt.
+ * They walk from the far pavement across behind the car (the same line as walkersAt), then up onto the near
+ * pavement on the street, or along the stall line at the market, and away until they leave the map.
+ */
+export function walkerPoses(walkers: Walker[], clock: number, course: CourseId, vehicle: VehicleId) {
+  const { x, fromZ, toZ } = crossing(course, vehicle)
+  const { bounds, bay } = courses[course]
+  const kerbZ = course === 'parallel' ? bounds.maxZ + 0.6 : toZ
+  const across = kerbZ - fromZ + lead
+  return walkers.map((w, i): WalkerPose | null => {
+    const road = (clock - w.startTick) * tick * w.speed,
+      walked = road + lead
+    if (walked < 0) return null
+    if (walked <= across) return { x, z: fromZ + road, heading: Math.PI / 2, moving: true, walked }
+    // On the street they alternate directions; at the market they walk away from the bay.
+    const away = course === 'parallel' ? (i % 2 ? -1 : 1) : Math.sign(x - bay.x) || 1
+    const along = x + away * (walked - across)
+    if (Math.abs(along) > bounds.maxX + 3) return null
+    return { x: along, z: kerbZ, heading: away > 0 ? 0 : Math.PI, moving: true, walked }
+  })
+}
 /** Tick after which every person has left the road. */
 export function walkersClear(walkers: Walker[], course: CourseId, vehicle: VehicleId) {
   const { fromZ, toZ } = crossing(course, vehicle)
