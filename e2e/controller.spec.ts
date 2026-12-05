@@ -84,6 +84,17 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
   const mobile = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true })
   try {
     const phone = await mobile.newPage()
+    await phone.emulateMedia({ reducedMotion: 'no-preference' })
+    await phone.addInitScript(() => {
+      const calls: VibratePattern[] = []
+      Object.defineProperty(window, 'vibrationCalls', { value: calls })
+      Object.defineProperty(navigator, 'vibrate', {
+        value: (pattern: VibratePattern) => {
+          calls.push(pattern)
+          return true
+        }
+      })
+    })
     await phone.goto(address)
     await phone.getByRole('button', { name: 'Join desktop' }).click()
     await page.getByRole('button', { name: 'Approve phone' }).click()
@@ -97,6 +108,7 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await expect(phone.getByText('Turn your phone sideways to drive.')).toBeHidden()
     await phone.getByRole('radio', { name: /Forward/ }).click()
     await expect(phone.getByRole('radio', { name: /Forward/ })).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => phone.evaluate(() => Reflect.get(window, 'vibrationCalls'))).toContain(15)
     await phone.screenshot({ path: 'test-results/phone-landscape.png' })
     const canvas = page.locator('div[tabindex="0"] canvas')
     const brake = phone.getByRole('button', { name: 'Brake' }),

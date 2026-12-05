@@ -2,6 +2,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { relay, RelayRejected, type Ticket } from '@/lib/controller/client'
+import { initialSteeringHaptics, leverHaptic, steeringHaptic } from '@/lib/controller/haptics'
 import { TiltSteering } from '@/lib/controller/steering'
 import Link from 'next/link'
 import { Brand, Glyph, ThemeSwitch } from '@/components/gostan/brand'
@@ -17,6 +18,16 @@ function subscribeCode(listener: () => void) {
 function codeFromLink() {
   const value = location.hash.slice(1)
   return /^\d{6}$/.test(value) ? value : ''
+}
+function hapticSettings(enabled: boolean) {
+  return {
+    enabled,
+    paused: document.hidden,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+}
+function vibrate(pattern: number | null) {
+  if (pattern !== null && typeof navigator.vibrate === 'function') navigator.vibrate(pattern)
 }
 // Hold control: press sets, and release, cancel or lost capture clears, so a failed
 // pointer capture can never leave a pedal stuck down.
@@ -67,6 +78,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     seq = useRef(0),
     steering = useRef(new TiltSteering()),
     steerButton = useRef(0)
+  const hapticSteering = useRef(initialSteeringHaptics())
   const wakeSender = useRef<() => void>(() => {})
   const [degrees, setDegrees] = useState(0)
   const activeNow = useRef(false)
@@ -135,6 +147,9 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       setDegrees(Math.round(sample.degrees))
       motion.current.steer = sample.steer
       wakeSender.current()
+      const feedback = steeringHaptic(hapticSteering.current, sample.steer, hapticSettings(activeNow.current))
+      hapticSteering.current = feedback.state
+      vibrate(feedback.pattern)
     }
     window.addEventListener('deviceorientation', update)
     return () => window.removeEventListener('deviceorientation', update)
@@ -148,6 +163,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       if (api.requestPermission && (await api.requestPermission()) !== 'granted')
         throw Error('Use steering buttons or allow motion access.')
       steering.current = new TiltSteering()
+      hapticSteering.current = initialSteeringHaptics()
       setError('')
       setTilt(true)
     } catch (e) {
@@ -289,6 +305,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
   }, [active, phone, stop, clear])
   function centreTilt() {
     steering.current.recentre()
+    hapticSteering.current = initialSteeringHaptics()
     motion.current.steer = 0
     setDegrees(0)
     wakeSender.current()
@@ -342,8 +359,10 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
               onValueChange={(value) => {
                 if (accelerator.current) return
                 const dir = value === '1' ? 1 : -1
+                const previous = gear.current
                 gear.current = dir
                 setDirection(dir)
+                vibrate(leverHaptic(previous, dir, hapticSettings(activeNow.current)))
               }}
             >
               {([1, -1] as const).map((dir) => (
