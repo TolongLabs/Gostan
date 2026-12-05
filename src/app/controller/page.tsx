@@ -1,4 +1,5 @@
 'use client'
+import type React from 'react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { relay, RelayRejected, type Ticket } from '@/lib/controller/client'
 import Link from 'next/link'
@@ -13,6 +14,30 @@ function codeFromLink() {
   const value = location.hash.slice(1)
   return /^\d{6}$/.test(value) ? value : ''
 }
+// Hold control: press sets, and release, cancel or lost capture clears, so a failed
+// pointer capture can never leave a pedal stuck down.
+function HoldButton({
+  press,
+  release,
+  ...rest
+}: { press: () => void; release: () => void } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...rest}
+      onPointerDown={(e) => {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          /* Capture is best effort; pointerup still releases. */
+        }
+        press()
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+    />
+  )
+}
 export default function Controller() {
   const sharedCode = useSyncExternalStore(subscribeCode, codeFromLink, () => '')
   return <PhoneController key={sharedCode} sharedCode={sharedCode} />
@@ -26,7 +51,12 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const [tilt, setTilt] = useState(false),
-    [direction, setDirection] = useState(-1)
+    [direction, setDirection] = useState(-1),
+    [braking, setBraking] = useState(false),
+    [accelerating, setAccelerating] = useState(false)
+  const brake = useRef(false),
+    accelerator = useRef(false),
+    gear = useRef(-1)
   const motion = useRef({ drive: 0, steer: 0 }),
     seq = useRef(0),
     angle = useRef(0),
@@ -38,6 +68,10 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
   const clear = useCallback(() => {
     motion.current = { drive: 0, steer: 0 }
     steerButton.current = 0
+    accelerator.current = false
+    brake.current = false
+    setAccelerating(false)
+    setBraking(false)
   }, [])
   const stop = useCallback(() => {
     activeNow.current = false
@@ -99,7 +133,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     window.addEventListener('deviceorientation', update)
     return () => window.removeEventListener('deviceorientation', update)
   }, [tilt])
-  async function enableTilt() {
+  async function enableTilt(quiet = false) {
     try {
       if (typeof DeviceOrientationEvent === 'undefined') throw Error('Tilt unavailable. Use the steering buttons.')
       const api = DeviceOrientationEvent as typeof DeviceOrientationEvent & {
@@ -111,10 +145,15 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       setError('')
       setTilt(true)
     } catch (e) {
-      setError((e as Error).message)
+      if (!quiet) setError((e as Error).message)
     }
   }
   async function arm() {
+    // Same tap: ask for motion access so the phone steers, and try to hold landscape.
+    if (!tilt) void enableTilt(true)
+    void (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })
+      .lock?.('landscape')
+      .catch(() => {})
     setBusy(true)
     setError('')
     clear()
@@ -171,7 +210,8 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       if (performance.now() - lastOk > 2500) return fail(Error('Phone connection lost. Enable controls again.'))
       inFlight++
       try {
-        const { drive, steer } = motion.current
+        const { steer } = motion.current
+        const drive = brake.current || !accelerator.current ? 0 : gear.current
         await relay('input', { ...phone, seq: ++seq.current, drive, steer: steerButton.current || steer }, abort.signal)
         lastOk = performance.now()
       } catch (e) {
@@ -213,7 +253,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       Centre tilt
     </button>
   ) : (
-    <button className="ll-soft" onClick={enableTilt}>
+    <button className="ll-soft" onClick={() => void enableTilt()}>
       Use tilt steering
     </button>
   )
@@ -232,64 +272,78 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
         </header>
         <h1 className="sr-only">Phone controller</h1>
         <div className={styles.pedals}>
-          <button className={styles.brake} onPointerDown={clear} onClick={clear}>
+          <HoldButton
+            className={styles.brake}
+            aria-pressed={braking}
+            press={() => {
+              brake.current = true
+              setBraking(true)
+            }}
+            release={() => {
+              brake.current = false
+              setBraking(false)
+            }}
+          >
             <Glyph name="pause" size={44} />
             <strong>Brake</strong>
-          </button>
+          </HoldButton>
           <div className={styles.wheel}>
-            <small>Steering Angle</small>
-            <b>{tilt ? degrees + '°' : '← →'}</b>
-            <span>{tilt ? 'Tilt to steer' : 'Use the steering buttons'}</span>
-            <div className={styles.steer}>
-              {([-1, 1] as const).map((dir) => (
-                <button
-                  key={dir}
-                  aria-label={dir < 0 ? 'Steer left' : 'Steer right'}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId)
-                    steerButton.current = dir
-                  }}
-                  onLostPointerCapture={() => {
-                    steerButton.current = 0
-                  }}
-                >
-                  {dir < 0 ? '←' : '→'}
-                </button>
-              ))}
-            </div>
-            <div className={styles.gears}>
+            <small>{tilt ? 'Tilt to steer · ' + degrees + '°' : 'Steering buttons'}</small>
+            <div className={styles.lever} role="radiogroup" aria-label="Direction">
               {([1, -1] as const).map((dir) => (
                 <button
                   key={dir}
-                  aria-pressed={direction === dir}
+                  role="radio"
+                  aria-checked={direction === dir}
+                  disabled={accelerating && direction !== dir}
                   onClick={() => {
-                    clear()
+                    if (accelerator.current) return
+                    gear.current = dir
                     setDirection(dir)
                   }}
                 >
+                  <b>{dir === 1 ? 'F' : 'R'}</b>
                   {dir === 1 ? 'Forward' : 'Reverse'}
                 </button>
               ))}
             </div>
+            <div className={styles.steer} hidden={tilt}>
+              {([-1, 1] as const).map((dir) => (
+                <HoldButton
+                  key={dir}
+                  aria-label={dir < 0 ? 'Steer left' : 'Steer right'}
+                  press={() => {
+                    steerButton.current = dir
+                  }}
+                  release={() => {
+                    steerButton.current = 0
+                  }}
+                >
+                  {dir < 0 ? '←' : '→'}
+                </HoldButton>
+              ))}
+            </div>
           </div>
-          <button
+          <HoldButton
             className={styles.move}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              motion.current.drive = direction
+            press={() => {
+              accelerator.current = true
+              setAccelerating(true)
             }}
-            onLostPointerCapture={() => {
-              motion.current.drive = 0
+            release={() => {
+              accelerator.current = false
+              setAccelerating(false)
             }}
           >
             <Glyph name="arrow-right" size={42} />
-            <strong>Hold to move</strong>
-          </button>
+            <strong>Accelerator</strong>
+          </HoldButton>
         </div>
+        <p className={styles.rotate}>Turn your phone sideways to drive.</p>
         <footer>
           <button onClick={stop}>Pause controls</button>
           {tiltButton}
-          <small>Release Move to Stop</small>
+          <small>Release the accelerator to stop · Brake wins</small>
         </footer>
         {errorMessage}
       </section>

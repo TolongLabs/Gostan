@@ -24,9 +24,9 @@ test('a phone pairs, drives the desktop and loses authority when disconnected', 
     await expect(page.getByText('Paired · enable controls on phone')).toBeVisible()
     await expect(async () => {
       await phone.getByRole('button', { name: 'Enable controls' }).click()
-      await expect(phone.getByRole('button', { name: 'Hold to move' })).toBeVisible({ timeout: 1000 })
+      await expect(phone.getByRole('button', { name: 'Accelerator' })).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 6000 })
-    const move = phone.getByRole('button', { name: 'Hold to move' })
+    const move = phone.getByRole('button', { name: 'Accelerator' })
     await move.hover()
     await phone.mouse.down()
     try {
@@ -56,9 +56,47 @@ test('a phone pairs, drives the desktop and loses authority when disconnected', 
     await phone.getByRole('button', { name: 'Enable controls' }).waitFor()
     await page.getByRole('button', { name: 'Review my attempt' }).click()
     await expect(phone.getByRole('heading', { name: 'Attempt Saved' })).toBeVisible()
-    await expect(phone.getByRole('button', { name: 'Hold to move' })).toHaveCount(0)
+    await expect(phone.getByRole('button', { name: 'Accelerator' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Retry this step' }).click()
     await expect(phone.getByRole('button', { name: 'Enable controls' })).toBeVisible()
+  } finally {
+    await mobile.close()
+  }
+})
+
+test('a landscape phone drives with brake, lever and accelerator, and the brake wins', async ({ browser, page }) => {
+  test.setTimeout(90000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/practice')
+  await page.getByRole('button', { name: 'Pair phone', exact: true }).click()
+  const link = page.getByRole('link', { name: 'Open phone controller' })
+  const address = (await link.getAttribute('href'))!
+  const mobile = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true })
+  try {
+    const phone = await mobile.newPage()
+    await phone.goto(address)
+    await phone.getByRole('button', { name: 'Join desktop' }).click()
+    await page.getByRole('button', { name: 'Approve phone' }).click()
+    await phone.getByRole('button', { name: 'Enable controls' }).click()
+    await expect(page.getByText('Phone controls active')).toBeVisible()
+    await expect(phone.getByText('Turn your phone sideways to drive.')).toBeHidden()
+    await phone.getByRole('radio', { name: /Forward/ }).click()
+    await expect(phone.getByRole('radio', { name: /Forward/ })).toHaveAttribute('aria-checked', 'true')
+    await phone.screenshot({ path: 'test-results/phone-landscape.png' })
+    const canvas = page.locator('div[tabindex="0"] canvas')
+    const brake = phone.getByRole('button', { name: 'Brake' }),
+      accelerator = phone.getByRole('button', { name: 'Accelerator' })
+    // Hold the brake with one finger, then the accelerator with another: the car stays put.
+    const tap = async (target: typeof brake, type: 'pointerdown' | 'pointerup', pointerId: number) =>
+      target.dispatchEvent(type, { pointerId, pointerType: 'touch', isPrimary: pointerId === 1, bubbles: true })
+    await tap(brake, 'pointerdown', 1)
+    await tap(accelerator, 'pointerdown', 2)
+    await expect(phone.getByRole('radio', { name: /Reverse/ })).toBeDisabled()
+    const held = await canvas.screenshot()
+    await page.waitForTimeout(500)
+    expect((await canvas.screenshot()).equals(held)).toBe(true)
+    await tap(brake, 'pointerup', 1)
+    await expect(async () => expect((await canvas.screenshot()).equals(held)).toBe(false)).toPass({ timeout: 4000 })
   } finally {
     await mobile.close()
   }
