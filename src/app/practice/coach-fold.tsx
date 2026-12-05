@@ -41,9 +41,11 @@ export function CoachFold({ head, headClassName, children }: CoachFoldProps) {
           aria-expanded={open}
           aria-controls={id}
           aria-label={open ? 'Hide coach' : 'Show coach'}
-          onClick={() => {
+          onClick={(event) => {
             setOpen(!open)
             setFresh(false)
+            // After a mouse or touch press, give Space back to the brake instead of this button.
+            if (event.detail > 0) event.currentTarget.blur()
           }}
         >
           <Glyph name="caret-down" size={14} />

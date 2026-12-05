@@ -70,6 +70,9 @@ test('clicking the coach toggle leaves keyboard driving unchanged', async ({ pag
   await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI' })).toBeEnabled()
   await page.getByRole('button', { name: 'Hide coach' }).click()
+  // Space is the brake, not a second press of the focused toggle.
+  await page.keyboard.press(' ')
+  await expect(page.getByRole('button', { name: 'Show coach' })).toHaveAttribute('aria-expanded', 'false')
   await page.getByRole('button', { name: 'Show coach' }).click()
 
   await page.keyboard.down('s')
@@ -82,7 +85,8 @@ test('clicking the coach toggle leaves keyboard driving unchanged', async ({ pag
 
 for (const size of [
   { width: 390, height: 844 },
-  { width: 844, height: 390 }
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 }
 ]) {
   test(`at ${size.width}x${size.height} long feedback scrolls inside a bounded coach panel`, async ({ page }) => {
     await page.setViewportSize(size)
@@ -90,8 +94,9 @@ for (const size of [
     await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI' })).toBeEnabled()
     await page.keyboard.down('t')
     await page.keyboard.up('t')
-    const hide = page.getByRole('button', { name: 'Hide coach' })
-    const body = page.locator(`[id="${await hide.getAttribute('aria-controls')}"]`)
+    const id = await page.getByRole('button', { name: 'Hide coach' }).getAttribute('aria-controls')
+    const hide = page.locator(`[aria-controls="${id}"]`)
+    const body = page.locator(`[id="${id}"]`)
     await body.evaluate((node) => {
       for (let i = 0; i < 30; i++) {
         const line = document.createElement('p')
@@ -103,5 +108,18 @@ for (const size of [
     const box = await panel.boundingBox()
     expect(box!.height).toBeLessThan(size.height * 0.45)
     expect(await body.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
+    // Expanded or collapsed, the coach stays clear of the on-screen Brake button.
+    const brake = page.getByRole('button', { name: 'Brake', exact: true })
+    for (const state of ['expanded', 'collapsed']) {
+      if (state === 'collapsed') await hide.click()
+      await brake.scrollIntoViewIfNeeded()
+      const [coach, pedal] = [await panel.boundingBox(), await brake.boundingBox()]
+      const apart =
+        coach!.y + coach!.height <= pedal!.y ||
+        pedal!.y + pedal!.height <= coach!.y ||
+        coach!.x + coach!.width <= pedal!.x ||
+        pedal!.x + pedal!.width <= coach!.x
+      expect(apart, state).toBe(true)
+    }
   })
 }
