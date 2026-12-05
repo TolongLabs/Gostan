@@ -330,8 +330,8 @@ export function Practice({
     mapDialog.current?.showModal()
   }
   function openSettings() {
-    pausedBeforeOverlay.current = held.current
-    togglePause(true)
+    pausedBeforeOverlay.current = held.current || reviewing.current
+    if (!reviewing.current) togglePause(true)
     settings.current?.showModal()
   }
   function closeOverlay(dialog: HTMLDialogElement | null) {
@@ -575,6 +575,7 @@ export function Practice({
           step={step}
           prior={prior}
           cue={subtitle ? transcript[subtitle][prefs.language] : null}
+          onSettings={openSettings}
           onRetry={() => restart()}
           onAdvance={done && step < 2 && !review.example ? () => restart(trigger, step + 1) : undefined}
           onClose={() => {
@@ -631,7 +632,7 @@ export function Practice({
             <Glyph name="x" />
           </button>
         </div>
-        {paused && <SimulatorSettings />}
+        {(paused || review) && <SimulatorSettings />}
         <button className="ll-action" onClick={() => closeOverlay(settings.current)}>
           Return to session
         </button>
