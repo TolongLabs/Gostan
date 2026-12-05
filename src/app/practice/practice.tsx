@@ -25,6 +25,7 @@ import { SteeringWheel } from './steering-wheel'
 import { drivingSound } from './driving-sound'
 import { Debrief } from './debrief'
 import { Portrait } from './portrait'
+import warningStyles from './collision-warning.module.css'
 import styles from './practice.module.css'
 const touchPointer = () => matchMedia('(pointer: coarse)')
 function subscribePointer(update: () => void) {
@@ -103,6 +104,7 @@ export function Practice({
     [status, setStatus] = useState(() => guide(initialCourse, initialVehicle))
   const [mode, setMode] = useState('Loading street'),
     [camera, setCamera] = useState<Perspective>('Training')
+  const [collision, setCollision] = useState({ kind: '', count: 0 })
   const [touches, setTouches] = useState(0),
     [done, setDone] = useState(false),
     [muted, setMuted] = useState(false)
@@ -176,6 +178,16 @@ export function Practice({
     practiceControl.current = { revision: practiceControl.current.revision + 1, held, reviewed }
     phone.current = neutral()
   }
+  function keepDriving() {
+    setCollision((last) => ({ ...last, kind: '' }))
+    host.current?.focus({ preventScroll: true })
+  }
+  const collisionKey = useEffectEvent((key: string) => {
+    if (!collision.kind || held.current) return false
+    if (key === 'r') restart()
+    else keepDriving()
+    return true
+  })
   const pauseKey = useEffectEvent(() => togglePause(!held.current))
   useEffect(() => {
     const container = host.current
@@ -185,20 +197,22 @@ export function Practice({
     unlocked.current = false
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
-      // P pauses and resumes, so the hidden Pause bubble is never the only way.
       if (
-        k === 'p' &&
+        (k === 'p' || k === 'r' || k === 'escape') &&
         e.type === 'keydown' &&
         !e.repeat &&
         !reviewing.current &&
         !e.metaKey &&
         !e.altKey &&
         !e.ctrlKey &&
-        !document.querySelector('dialog[open]') &&
+        !e.shiftKey &&
+        !document.querySelector('dialog[open], [role="dialog"][data-state="open"]') &&
         !(e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select')))
       ) {
-        e.preventDefault()
-        pauseKey()
+        if (k === 'p') {
+          e.preventDefault()
+          pauseKey()
+        } else if (collisionKey(k)) e.preventDefault()
         return
       }
       if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h', 'q', 'e', ' '].includes(k))
@@ -261,6 +275,7 @@ export function Practice({
       impact: (kind: string) => {
         audio.current?.hit(kind)
         if (kind !== 'horn') {
+          setCollision((last) => ({ kind, count: last.count + 1 }))
           gear.current = 0
           stalled.current = true
           setReaction('sheepish')
@@ -372,6 +387,7 @@ export function Practice({
     setStep(level)
     setStatus(guide(changedSetup?.course ?? course, changedSetup?.vehicle ?? vehicle))
     setTouches(0)
+    setCollision({ kind: '', count: 0 })
     setReaction('relaxed')
     setStarted(false)
     setDone(false)
@@ -429,6 +445,30 @@ export function Practice({
   }
   return (
     <section className={'ll-product ' + styles.practice}>
+      {collision.kind && !review && !paused && (
+        <section className={warningStyles.notice} aria-label="Collision warning">
+          <div role="alert" aria-atomic="true" className={warningStyles.message}>
+            <strong>
+              {collision.kind === 'pedestrian'
+                ? 'You hit a person crossing. Stop and check the path.'
+                : collision.kind === 'street end'
+                  ? 'You reached the end of the street.'
+                  : `You hit the ${collision.kind}.`}
+            </strong>
+            <span>
+              {collision.count} {collision.count === 1 ? 'hit' : 'hits'} this run.
+            </span>
+          </div>
+          <div className={warningStyles.actions}>
+            <button type="button" aria-keyshortcuts="Escape" onClick={keepDriving}>
+              Keep driving
+            </button>
+            <button type="button" aria-keyshortcuts="R" onClick={() => restart()}>
+              Restart run <kbd aria-hidden="true">R</kbd>
+            </button>
+          </div>
+        </section>
+      )}
       <div hidden={!!review}>
         <div className={styles.street} data-seated={camera === "Driver's Seat" || undefined}>
           <div
