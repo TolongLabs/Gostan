@@ -24,7 +24,13 @@ export async function runStreet(
 ) {
   let canvas = document.createElement('canvas')
   let view: {
-      draw: (state: State, perspective: Perspective, look?: number, people?: { x: number; z: number }[]) => void
+      draw: (
+        state: State,
+        perspective: Perspective,
+        look?: number,
+        people?: { x: number; z: number }[],
+        speed?: number
+      ) => void
       theme: (dark: boolean) => void
       dispose: () => void
     },
@@ -128,11 +134,13 @@ export async function runStreet(
       redraw ||
       moved ||
       turned ||
+      // The seated view draws the cockpit wheel, which turns even while the car stands still.
+      (camera === "Driver's Seat" && state.steering !== before.steering) ||
       people.length > 0 ||
       state.waitingX !== before.waitingX ||
       (camera !== 'Training' && now < settleUntil)
     ) {
-      view.draw(state, camera, look, people)
+      view.draw(state, camera, look, people, lastSpeed)
       redraw = false
     }
     raf = requestAnimationFrame(loop)
