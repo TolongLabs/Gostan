@@ -157,7 +157,9 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 ? 'The bay stays the same. On the final step, the waiting driver sounds the horn.'
                 : note.trim() === examples.marker.note
                   ? 'The bay stays the same. Practise first with a turn cue, then find the marker yourself.'
-                  : 'Your plan will quote the moment you want to practise. You can correct the reading before you drive.'}
+                  : note.trim() === examples.pedestrian.note
+                    ? 'The bay stays the same. Wait for one person, then two, to cross behind the car before you reverse.'
+                    : 'Your plan will quote the moment you want to practise. You can correct the reading before you drive.'}
             </p>
             {error && (
               <p role="alert" className={styles.error}>
@@ -176,6 +178,9 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
               </button>
               <button className="ll-soft" onClick={() => saved('marker')}>
                 I lose my turn marker <Glyph name="arrow-right" size={16} />
+              </button>
+              <button className="ll-soft" onClick={() => saved('pedestrian')}>
+                People walk behind me <Glyph name="arrow-right" size={16} />
               </button>
             </div>
           </div>
@@ -208,7 +213,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 {correct && (
                   <fieldset>
                     <legend>What should change in practice?</legend>
-                    {(['traffic', 'marker'] as const).map((t) => (
+                    {(['traffic', 'marker', 'pedestrian'] as const).map((t) => (
                       <button
                         key={t}
                         className="ll-soft"
@@ -217,7 +222,11 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                           setCorrect(false)
                         }}
                       >
-                        {t === 'traffic' ? 'Distance of the waiting car' : 'Help with the turn-in marker'}
+                        {t === 'traffic'
+                          ? 'Distance of the waiting car'
+                          : t === 'pedestrian'
+                            ? 'People crossing behind the car'
+                            : 'Help with the turn-in marker'}
                       </button>
                     ))}
                     <button
@@ -250,11 +259,17 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                               'Repeat in the same bay with two lengths behind.',
                               'One car length behind. The waiting driver sounds the horn.'
                             ]
-                          : [
-                              'GostanAI calls out the turn-in point.',
-                              'Request the cue when you need it.',
-                              'Find the same turn without a cue.'
-                            ])[i]
+                          : supported === 'pedestrian'
+                            ? [
+                                'One person crosses behind the car. Wait, then reverse.',
+                                'Two people cross, one after the other.',
+                                'The second person starts later and walks slower.'
+                              ]
+                            : [
+                                'GostanAI calls out the turn-in point.',
+                                'Request the cue when you need it.',
+                                'Find the same turn without a cue.'
+                              ])[i]
                       }
                     </p>
                   </li>

@@ -27,6 +27,16 @@ export function Workspace({ title, children }: { title: string; children: React.
     el.addEventListener('pointermove', move)
     return () => el.removeEventListener('pointermove', move)
   }, [])
+  useEffect(() => {
+    const mobile = matchMedia('(max-width: 760px)')
+    const resize = (e: MediaQueryListEvent) => {
+      if (e.matches || !menu.current?.open) return
+      menu.current.close()
+      canvas.current?.querySelector<HTMLAnchorElement>('.ll-rail a[aria-current="page"]')?.focus()
+    }
+    mobile.addEventListener('change', resize)
+    return () => mobile.removeEventListener('change', resize)
+  }, [])
   function links() {
     return (
       <nav aria-label="Workspace">
@@ -71,7 +81,10 @@ export function Workspace({ title, children }: { title: string; children: React.
           className="ll-icon-button"
           aria-label="Open workspace navigation"
           aria-haspopup="dialog"
-          onClick={() => menu.current?.showModal()}
+          onClick={(e) => {
+            e.currentTarget.focus()
+            menu.current?.showModal()
+          }}
         >
           <Glyph name="list" />
           Menu

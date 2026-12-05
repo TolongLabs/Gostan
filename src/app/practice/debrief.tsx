@@ -115,7 +115,9 @@ export function Debrief({
   const lesson =
     trigger === 'traffic'
       ? 'Can we repeat the park with a car waiting behind me and check when I turn?'
-      : 'Can I try the turn before you give me the marker?'
+      : trigger === 'pedestrian'
+        ? 'Can we practise reversing where people cross behind the car, so I learn to stop and wait?'
+        : 'Can I try the turn before you give me the marker?'
   return (
     <section className={styles.review} aria-label="Attempt debrief">
       <header className={styles.reviewHead}>

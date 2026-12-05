@@ -14,7 +14,7 @@ export default async function Page({
   }>
 }) {
   const params = await searchParams
-  const ladder = params.ladder === 'marker' ? 'marker' : 'traffic'
+  const ladder = params.ladder === 'marker' || params.ladder === 'pedestrian' ? params.ladder : 'traffic'
   const step = params.step === '2' ? 1 : params.step === '3' ? 2 : 0
   const course = isCourseId(params.course) ? params.course : 'parallel'
   const vehicle = isVehicleId(params.vehicle) ? params.vehicle : 'myvi'
