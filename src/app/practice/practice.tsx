@@ -257,10 +257,9 @@ export function Practice({
         setCamera(initial)
         // runStreet queues its first draw before resolving. Wait for that draw
         // before allowing the phone to start its short input lease.
+        setMode(run.is3D ? 'Street view' : 'Plan view')
         requestAnimationFrame(() => {
-          if (controller.signal.aborted) return
-          streetReady.current = true
-          setMode(run.is3D ? 'Street view' : 'Plan view')
+          if (!controller.signal.aborted) streetReady.current = true
         })
       })
       .catch(() => {
