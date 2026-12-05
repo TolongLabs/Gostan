@@ -1,7 +1,7 @@
-import { advance, condition, start, tick, walkersAt, type Trigger, type State } from '@/lib/street/simulation'
+import { advance, condition, start, tick, walkersAt, type Mix, type Trigger, type State } from '@/lib/street/simulation'
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
-import { fullSpeed, rampDrive } from '@/lib/street/drive-ramp'
+import { rampDrive } from '@/lib/street/drive-ramp'
 import { planView } from './plan-view'
 export type Perspective = 'Training' | 'Follow' | "Driver's Seat"
 export const perspectives: Perspective[] = ['Training', 'Follow', "Driver's Seat"]
@@ -30,9 +30,8 @@ export async function runStreet(
         perspective: Perspective,
         look?: number,
         people?: { x: number; z: number }[],
-        speed?: number,
-        accel?: number
-      ) => void
+        speed?: number
+      ) => boolean | void
       theme: (dark: boolean) => void
       dispose: () => void
     },
@@ -65,11 +64,12 @@ export async function runStreet(
     reviewOnRelease = false,
     hasStarted = false,
     settleUntil = 0
-  let lastSpeed = 0
-  // The drive that moves the car ramps toward the driver's input, so speed builds and
-  // brakes over distance. accel is its last change in m/s², positive toward the nose.
-  let applied = 0,
-    accel = 0
+  let lastSpeed = 0,
+    drawnSpeed = 0,
+    settling = false,
+    // The drive that moves the car ramps toward the driver's input, so speed builds up and
+    // braking takes distance. Reference parks and replays call advance() directly, unramped.
+    applied = 0
   function speed(value: number) {
     if (lastSpeed !== value) {
       lastSpeed = value
@@ -90,10 +90,8 @@ export async function runStreet(
       accumulator -= tick
       const ramped = rampDrive(applied, input.drive)
       const next = advance(state, ramped, input.steer, setting, input.hint)
-      // A contact keeps the old pose: the collision stops the car. accel leaves that jolt
-      // to impact(), so it stays within the ramp's rates (±4 m/s²).
+      // A contact keeps the old pose: the collision stops the car.
       const blocked = ramped !== 0 && next.x === state.x && next.z === state.z
-      accel = (ramped - applied) * (fullSpeed / tick)
       speed(Math.sign(ramped) * Math.round((Math.hypot(next.x - state.x, next.z - state.z) / tick) * 3.6))
       if (!hasStarted && (next.x !== state.x || next.z !== state.z)) {
         hasStarted = true
@@ -150,9 +148,13 @@ export async function runStreet(
       (camera === "Driver's Seat" && state.steering !== before.steering) ||
       people.length > 0 ||
       state.waitingX !== before.waitingX ||
-      (camera !== 'Training' && now < settleUntil)
+      (camera !== 'Training' && now < settleUntil) ||
+      // Keep drawing while the body settles after a speed change (visual only).
+      settling ||
+      lastSpeed !== drawnSpeed
     ) {
-      view.draw(state, camera, look, people, lastSpeed, accel)
+      settling = !!view.draw(state, camera, look, people, lastSpeed)
+      drawnSpeed = lastSpeed
       redraw = false
     }
     raf = requestAnimationFrame(loop)
@@ -184,7 +186,7 @@ export async function runStreet(
   )
   return {
     is3D,
-    reset(trigger: Trigger, step: number) {
+    reset(trigger: Trigger | Mix, step: number) {
       state = start(course, vehicle)
       setting = condition(trigger, step, course, vehicle)
       track = begin(course, vehicle)
@@ -197,13 +199,13 @@ export async function runStreet(
       reviewOnRelease = false
       hasStarted = false
       crowd = 0
-      applied = accel = 0
+      applied = 0
       speed(0)
       cb.travel(false)
     },
     pause(value: boolean) {
       paused = value || state.complete
-      applied = accel = 0
+      applied = 0
       previous = performance.now()
       accumulator = 0
       speed(0)

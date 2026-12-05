@@ -36,7 +36,7 @@ it('persists the chosen course and car and restores both on the next practice li
   const current = screen.getByRole('link', { name: /Current Practice/ })
   expect(current).toHaveAttribute('href', '/practice?ladder=marker&step=2&course=reverse-bay&vehicle=sedan')
   expect(current).toHaveTextContent('Reverse Bay Parking · Compact Sedan')
-  expect(screen.getByRole('link', { name: /Next Condition/ })).toHaveAttribute('href', current.getAttribute('href'))
+  expect(screen.getByRole('link', { name: /Retry This Step/ })).toHaveAttribute('href', current.getAttribute('href'))
 })
 
 it('compares the closest earlier attempt with the same course, car, trigger and step', () => {
@@ -50,6 +50,10 @@ it('compares the closest earlier attempt with the same course, car, trigger and 
   seed('current', 6, setup)
   const view = render(<Journal screen="analytics" />)
   expect(screen.getByText(/kerb touches went from 3 to 0/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Retry this exercise/ })).toHaveAttribute(
+    'href',
+    '/practice?ladder=marker&step=2&course=reverse-bay&vehicle=sedan'
+  )
   localStorage.removeItem(prefix + 'match')
   localStorage.removeItem(prefix + 'older-match')
   view.rerender(<Journal screen="analytics" />)
@@ -68,4 +72,12 @@ it('keeps a personal session in memory when the browser denies storage', () => {
   } finally {
     getter.mockRestore()
   }
+})
+
+it('offers a repeat after the final clean park', () => {
+  seed('final', 1, { step: 2 })
+  render(<Journal screen="overview" />)
+  const repeat = screen.getByRole('link', { name: /Final Step Complete/ })
+  expect(repeat).toHaveAttribute('href', '/practice?ladder=marker&step=3&course=parallel&vehicle=myvi')
+  expect(repeat).toHaveTextContent('Repeat the final step')
 })
