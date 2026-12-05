@@ -13,8 +13,8 @@ inspects the attempt, and carries one request into the next lesson.
   readings. See `src/app/api/reading/route.ts` and `src/lib/street/reading.ts`.
 - **Two Courses and Three Cars:** A parallel shophouse street and a market
   reverse-bay court. A default Myvi, a compact sedan, and a family MPV. Keyboard
-  driving with Training and Follow views. See `src/lib/street/courses.ts` and
-  `src/app/practice/run-street.ts`.
+  driving with Training, Follow, and Driver’s Seat views. See
+  `src/lib/street/courses.ts` and `src/app/practice/run-street.ts`.
 - **Counted Contacts and Replay:** A sustained scrape counts once. The replay
   shows the learner path, the clean reference, and the first-turn offset in
   metres. Retry restarts from the identical pose. See `src/lib/street/replay.ts`
@@ -50,19 +50,12 @@ inspects the attempt, and carries one request into the next lesson.
 
 ## How It Works
 
-```mermaid
-flowchart LR
-    Note["Note Input<br/>src/app/plan/plan.tsx"] --> Route["Reading Route<br/>src/app/api/reading/route.ts"]
-    Route --> Reader["Reader<br/>src/lib/street/reading.ts"]
-    Reader --> Sim["Vehicle Model<br/>src/lib/street/simulation.ts"]
-    Sim --> Views["Street Views<br/>src/app/practice/street-view.ts"]
-    Sim --> Score["Scoring<br/>src/lib/street/replay.ts"]
-    Score --> Debrief["Debrief UI<br/>src/app/practice/debrief.tsx"]
-    Sim --> Coach["Coach<br/>src/app/practice/portrait.tsx"]
-    Views --> App["Practice UI<br/>src/app/practice/practice.tsx"]
-    Debrief --> App
-    Coach --> App
-```
+![Module map of the practice plan, note reader, driving controls, simulation, replay and local journal](docs/diagrams/practice-modules.svg)
+
+The plan sends a note to the reader or opens a saved drill. The learner confirms
+the trigger and drives with the keyboard or a paired phone. The browser updates
+the street and records the path from the same simulation tick. Review draws the
+actual and reference paths. The journal saves the reviewed attempt’s summary.
 
 | Module        | Files                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -75,9 +68,41 @@ flowchart LR
 
 ## Built With Codex
 
-The team used OpenAI Codex agents to write modules and tests. Agents worked
-under the repo rules in `AGENTS.md` and the skills in `.agents/skills`. Each
-change passed checks before it shipped.
+**Build plan.** Turn a learner’s note into a drill, give the street one
+simulation clock, then compare the measured path with a reference on the same
+course. The demo runs with saved examples and keyboard input. The test suite
+also exercises the live-reader fallback, phone pairing, and the learner’s
+journal. [Product requirements](docs/PRD.md) · [Technical design](docs/TRD.md).
+
+A tester found it hard to tell how to start parking practice. The Codex product
+session opened the landing page at handset and desktop widths, reproduced the
+missing first-screen action, and linked the hero directly to the guest plan.
+[Navigation fix and test results](https://github.com/TolongLabs/Gostan/pull/17).
+
+![How a tester report became a Codex change, a worker-written browser test and a checked pull request](docs/diagrams/codex-workflow.svg)
+
+**What the agents did.** Codex implemented the navigation change and reviewed a
+worker’s Playwright test. A Muse worker drafted the test. Its first version
+tried to inspect a menu that closed as soon as the visitor chose a destination.
+A Codex worker corrected the test. Codex ran it at 390 × 844 and 1280 × 800 and
+checked the complete suite.
+[Implementation and browser test](https://github.com/TolongLabs/Gostan/commit/1f4e2069cf2c3cdacf1aa058ca20f469a9be4e36).
+
+**See the regression.** A first-screen check on the earlier landing page failed
+with `element(s) not found` for “Start parking practice.” The replacement link
+opens the plan without scrolling. Both viewport tests now visit History, return
+to Practice Plan, and check which link is active. The change passed 171 unit
+tests and 21 browser tests. To repeat the navigation checks locally, run
+`bun run test:e2e e2e/navigation.spec.ts`.
+[Earlier landing page](https://github.com/TolongLabs/Gostan/blob/a9af67e2a67daefc5479ac0923fcecf00852fbfe/src/app/page.tsx)
+· [Navigation tests](e2e/navigation.spec.ts).
+
+**Other product checks.** The replay test drives a kerb touch, retries the same
+step and checks the personal result changes from one touch to zero. A separate
+phone fix measured the time a scripted desktop held usable phone input under
+latency, then tested pairing, driving and disconnect. The measured phone runs
+are documented in the pull request. [Replay test](e2e/retry.spec.ts) ·
+[Phone measurements and fix](https://github.com/TolongLabs/Gostan/pull/12).
 
 ## Credits
 
