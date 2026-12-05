@@ -54,8 +54,16 @@ function CardLabel({ icon, children }: { icon: string; children: React.ReactNode
     <span className="ll-card-label">
       <Glyph name={icon} size={17} />
       <span>{children}</span>
-      <Glyph name="arrow-up-right" size={15} />
     </span>
+  )
+}
+function Action({ children, as = 'span' }: { children: React.ReactNode; as?: 'span' | 'p' }) {
+  const Tag = as
+  return (
+    <Tag className="ll-card-cta">
+      {children}
+      <Glyph name="arrow-right" size={16} />
+    </Tag>
   )
 }
 function shortDate(date: number) {
@@ -85,6 +93,13 @@ function Overview({ records }: { records: SessionRecord[] }) {
   const nextDrill = latest ? practiceHref(latest, level) : '/plan'
   const finalStepComplete = latest && clean(latest) && latest.step === 2
   const unlocked = latest && level > latest.step
+  const nextLabel = finalStepComplete
+    ? 'Final Step Complete'
+    : unlocked
+      ? 'Next Step Unlocked'
+      : latest
+        ? 'Retry This Step'
+        : 'Practice Plan'
   return (
     <>
       <h1>Practice Overview</h1>
@@ -92,50 +107,61 @@ function Overview({ records }: { records: SessionRecord[] }) {
         <Link href={nextDrill} className="ll-card ll-practice-tile">
           <CardLabel icon="map-trifold">Current Practice</CardLabel>
           <h2>{latest ? ladderName(latest.trigger) : 'Your First Practice'}</h2>
-          <small>{latest ? `Step ${level + 1} of 3 · ${setupName(latest)}` : 'George Town · Side parking'}</small>
-          <p>{latest ? 'Continue with this course and car.' : 'Describe the parking moment you want to rehearse.'}</p>
+          <small>
+            {latest ? `Step ${level + 1} of 3 · ${setupName(latest)}` : 'One moment you find hard. Three steps.'}
+          </small>
+          {latest && (
+            <span className="ll-step-track" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <i key={i} className={i < level || finalStepComplete ? 'done' : i === level ? 'current' : ''} />
+              ))}
+            </span>
+          )}
+          <Action as="p">{finalStepComplete ? 'Repeat step 3' : latest ? 'Continue practice' : 'Start my plan'}</Action>
         </Link>
         <Link href="/journal/analytics" className="ll-card ll-tinted">
           <CardLabel icon="chart-bar">Recent Attempts</CardLabel>
           <div className="ll-overview-total">
             <strong>{latest ? cleanCount + ' of ' + records.length : '—'}</strong>
-            <span>Clean Runs</span>
+            <span>clean parks</span>
           </div>
           <Chart records={records} mini />
-          <p className="ll-caption">{latest ? 'Kerb touches across your latest attempts' : 'No sessions yet'}</p>
+          <Action>See analytics</Action>
         </Link>
         <Link href="/pair" className="ll-card">
           <CardLabel icon="device-mobile">Controller</CardLabel>
-          <h2>Phone Steering</h2>
-          <small>Pair a Phone</small>
-          <p>Tilt to steer and hold to move.</p>
+          <h2>Drive With Your Phone</h2>
+          <p>Tilt to steer. Hold to move.</p>
+          <Action>Pair phone</Action>
         </Link>
         <Link href={nextDrill} className="ll-card ll-subtle">
-          <CardLabel icon="flag-checkered">
-            {finalStepComplete
-              ? 'Final Step Complete'
-              : unlocked
-                ? 'Next Step Unlocked'
-                : latest
-                  ? 'Retry This Step'
-                  : 'Practice Plan'}
-          </CardLabel>
+          <CardLabel icon="flag-checkered">{nextLabel}</CardLabel>
           <h2>{latest ? stepNames[latest.trigger][level] : 'Choose Your Drill'}</h2>
           <p>
             {finalStepComplete
-              ? 'You parked without contact on step 3. Repeat the final step whenever you like.'
+              ? 'All three steps parked without contact.'
               : unlocked
-                ? `Start step ${level + 1} on the same course.`
+                ? 'Same course, one level harder.'
                 : latest
-                  ? `Try step ${level + 1} again. Park in the bay without contact to complete it.`
-                  : 'Start with your own words or a saved example.'}
+                  ? 'Park without contact to unlock the next step.'
+                  : 'Use your own words or a saved example.'}
           </p>
+          <Action>
+            {finalStepComplete
+              ? 'Repeat the final step'
+              : unlocked
+                ? `Start step ${level + 1}`
+                : latest
+                  ? `Retry step ${level + 1}`
+                  : 'Open practice plan'}
+          </Action>
         </Link>
         <Link href="/journal/history" className="ll-card">
           <CardLabel icon="calendar-blank">Practice Activity</CardLabel>
           <h2>
             {days} {days === 1 ? 'Day' : 'Days'}
           </h2>
+          <p>Practised in the last 14 days.</p>
           <div className="ll-activity" aria-hidden="true">
             {Array.from({ length: 14 }, (_, i) => {
               const date = new Date()
@@ -150,12 +176,9 @@ function Overview({ records }: { records: SessionRecord[] }) {
               )
             })}
           </div>
-          <small>Last 14 days</small>
+          <Action>See history</Action>
         </Link>
       </div>
-      <p className="ll-overview-foot">
-        George Town <span>/</span> Last Light
-      </p>
     </>
   )
 }
@@ -173,8 +196,8 @@ function Analytics({ records }: { records: SessionRecord[] }) {
       <h1>Practice Analytics</h1>
       <div className="ll-metrics">
         {[
-          ['Recorded Attempts', records.length],
-          ['Clean Runs', records.length ? records.filter(clean).length + ' of ' + records.length : '—'],
+          ['Attempts', records.length],
+          ['Clean Parks', records.length ? records.filter(clean).length + ' of ' + records.length : '—'],
           ['Kerb Touches', records.length ? records.reduce((a, b) => a + b.touches, 0) : '—']
         ].map(([title, value], i) => (
           <div key={title} className={'ll-card ' + (i === 1 ? 'll-tinted' : 'll-subtle')}>
@@ -185,6 +208,7 @@ function Analytics({ records }: { records: SessionRecord[] }) {
       </div>
       <section className="ll-card ll-ink ll-analysis-chart">
         <h2>Kerb Touches by Attempt</h2>
+        <p className="ll-chart-note">Your last six attempts, oldest first. Lower is better.</p>
         <Chart records={records} />
       </section>
       <section className="ll-card ll-tinted ll-insight">
@@ -209,8 +233,8 @@ function Analytics({ records }: { records: SessionRecord[] }) {
                 : 'The latest attempt did not finish contact-free.')
             : 'Repeat the same step on the same course with the same car to compare your attempts.'}
         </p>
-        <Link href={latest ? practiceHref(latest) : '/plan'}>
-          {latest ? 'Retry this exercise' : 'Open practice plan'} ↗
+        <Link className="ll-action" href={latest ? practiceHref(latest) : '/plan'}>
+          {latest ? 'Retry this exercise' : 'Open practice plan'}
         </Link>
       </section>
     </>
@@ -251,8 +275,10 @@ function History({ records }: { records: SessionRecord[] }) {
               <div>
                 <b>{stepNames[r.trigger][r.step]}</b>
                 <small>{setupName(r)}</small>
-                <small>{clean(r) ? 'Clean park' : r.parked ? 'Parked with contact' : 'Unfinished attempt'}</small>
               </div>
+              <em className={'ll-status ' + (clean(r) ? 'clean' : r.parked ? 'contact' : 'unfinished')}>
+                {clean(r) ? 'Clean park' : r.parked ? 'Parked with contact' : 'Unfinished attempt'}
+              </em>
               <span>
                 {r.touches} kerb {r.touches === 1 ? 'touch' : 'touches'}
               </span>
@@ -266,9 +292,7 @@ function History({ records }: { records: SessionRecord[] }) {
             {records.length ? 'No Matching Runs' : 'No Sessions Yet'}
           </h2>
           <p>
-            {records.length
-              ? 'Choose another filter to see your attempts.'
-              : 'Your personal attempts will appear here after you drive and review a run.'}
+            {records.length ? 'Choose another filter to see your attempts.' : 'Drive one attempt and it appears here.'}
           </p>
           <Link className="ll-action" href="/plan">
             Open practice plan
@@ -277,7 +301,7 @@ function History({ records }: { records: SessionRecord[] }) {
       )}
       <Dialog>
         <div className="ll-history-foot">
-          <p>Each entry records the street condition and kerb touches on this device.</p>
+          <p>Saved in this browser only.</p>
           {records.length > 0 && (
             <DialogTrigger asChild>
               <Button variant="ghost" className="ll-text-button">

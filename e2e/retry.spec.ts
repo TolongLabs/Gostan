@@ -31,7 +31,7 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
   await page.keyboard.up('s')
   await page.clock.runFor(48)
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
-  const viewport = page.getByLabel(/Drive the .* with WASD or the arrow keys/)
+  const viewport = page.getByRole('region', { name: /Drive the .* with WASD or the arrow keys/ })
   await expect(debrief).toContainText('1 kerb touch')
   await expect(debrief).toContainText('Attempt ended before parking')
   await expect(debrief).toContainText('without contact to unlock step 2')
@@ -61,7 +61,7 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
 test('back to street restores driving focus after watching an example', async ({ page }) => {
   await page.goto('/practice')
   await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
-  const viewport = page.getByLabel(/Drive the .* with WASD or the arrow keys/)
+  const viewport = page.getByRole('region', { name: /Drive the .* with WASD or the arrow keys/ })
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
   await page.getByRole('button', { name: 'Watch an example correction' }).click()
   await expect(debrief.getByRole('heading', { name: 'How to park without contact' })).toBeVisible()

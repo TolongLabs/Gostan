@@ -7,6 +7,10 @@ export const transcript = {
   clear: { en: 'Nicely parked. Take a look at your replay.', ms: 'Cantik parkir tadi. Jom tengok semula.' }
 }
 let speaking: HTMLAudioElement | null = null
+/** True while a spoken coach cue is still playing. */
+export function isSpeaking() {
+  return speaking !== null
+}
 export function stopSpeech() {
   if (speaking) {
     speaking.pause()
