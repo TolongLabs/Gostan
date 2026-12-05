@@ -80,7 +80,7 @@ test('the full-course map locates the driven MPV in the 3D market court', async 
   await expect(map.locator('strong')).toHaveText(currentDistance.toFixed(1) + ' m')
   await page.keyboard.press('Escape')
   await page.clock.runFor(64)
-  await expect(page.getByRole('button', { name: 'Pause session' })).toBeVisible()
+  await expect(page.getByText('Session paused')).toBeHidden()
   await expect(page.getByRole('button', { name: 'Review my attempt' })).toBeEnabled()
 })
 
@@ -95,12 +95,13 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   await press('View: Training')
   await press('View: Follow')
   await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
-  // The seat clears the street: the coach, the brake and the way out stay; the cockpit mirrors replace the overview.
+  // The seat clears the street: the coach portrait, the view switch, the brake and the way out stay; the cockpit
+  // mirrors replace the overview. The coach's bubbles stay closed until the portrait is opened.
   await expect(page.getByText('Rear view', { exact: true })).toBeHidden()
   await expect(page.getByTestId('steering-wheel')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pause session' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open course map' })).toBeHidden()
-  await expect(page.getByText('GostanAI', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'GostanAI coach controls' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
   const canvas = page.locator('div[tabindex="0"] canvas')
   await page.clock.runFor(64)

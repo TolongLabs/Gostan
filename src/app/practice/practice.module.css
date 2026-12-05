@@ -6,6 +6,8 @@
   display: none !important;
 }
 .street {
+  /* One height for the bottom HUD boxes: gauges, coach dialogue and portrait. */
+  --hud: clamp(56px, 6vw, 86px);
   position: relative;
   isolation: isolate;
   background: #43493c;
@@ -43,8 +45,8 @@
 }
 .identity,
 .gauges,
-.pause,
-.gear {
+.gear,
+.viewSwitch {
   background: rgb(30 35 27/0.88);
   border: 1px solid rgb(238 241 210/0.55);
   color: #f7f5e8;
@@ -69,6 +71,20 @@
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+.viewSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.viewSwitch:disabled {
+  opacity: 0.6;
 }
 .hudTools .gear,
 .hudTools :global(.ll-theme) {
@@ -103,7 +119,8 @@
   align-items: center;
   gap: clamp(16px, 3vw, 50px);
   min-width: 140px;
-  padding: 12px 18px;
+  height: var(--hud);
+  padding: 0 18px;
 }
 .gauges small,
 .gauges b,
@@ -118,36 +135,22 @@
   font: 500 0.49em var(--mono);
 }
 .coach {
-  max-width: 570px;
-  min-width: min(33%, 370px);
+  /* The dialogue sits beside the portrait, on the same side of the street. */
+  margin-left: auto;
+  max-width: 520px;
+  min-width: min(33%, 340px);
   width: fit-content;
+  min-height: var(--hud);
   background: rgb(243 240 226/0.93);
   border: 1px solid rgb(250 248 231/0.8);
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 9px 14px;
   color: #22271f;
   backdrop-filter: blur(8px);
 }
-.coachHead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-}
-.coachHead small {
+.coachName {
+  display: block;
   font-weight: 600;
-}
-.coach:has([aria-expanded='false']) {
-  min-width: 0;
-}
-.coachHead button {
-  display: grid;
-  place-items: center;
-  min-width: 36px;
-  min-height: 28px;
-  border: 0;
-  border-radius: 6px;
-  background: #d9decb;
 }
 .coach p {
   font-size: clamp(13px, 1.22vw, 18px);
@@ -159,15 +162,17 @@
   padding-top: 3px;
 }
 .face {
-  margin-left: auto;
   flex: none;
+}
+.talkSlot {
+  display: contents;
 }
 .portrait {
   pointer-events: none;
   display: block;
   border: 2px solid #f9f8ed;
-  width: clamp(56px, 6vw, 86px);
-  height: clamp(56px, 6vw, 86px);
+  width: var(--hud);
+  height: var(--hud);
   overflow: hidden;
   border-radius: 50%;
   background-size: 340%;
@@ -175,21 +180,42 @@
   background-color: #383e48;
   box-shadow: 0 2px 18px #1116;
 }
-.pause {
-  border: 2px solid #e9e055;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 13px;
-}
-/* Driver's Seat clears the street: only the coach stays on top. The panels keep their space,
-   so the coach does not move. */
-.street[data-seated] .hudTop,
-.street[data-seated] .gauges,
-.street[data-seated] .face,
-.street[data-seated] .pause {
+/* Driver's Seat clears the street: only the view switch and the coach stay on top. The coach docks
+   over the passenger side of the windscreen, portrait first, so it never covers the wheel or cluster. */
+.street[data-seated] .hudTop {
   visibility: hidden;
+}
+.street[data-seated] .viewSwitch {
+  visibility: visible;
+}
+.street[data-seated] .gauges {
+  display: none;
+}
+.street[data-seated] .hudBottom {
+  top: 2.5%;
+  bottom: auto;
+  right: auto;
+  max-width: min(52%, 460px);
+  align-items: flex-start;
+}
+.street[data-seated] .face {
+  order: -1;
+}
+.street[data-seated] .face > [role='group'] {
+  top: calc(100% + 8px);
+  bottom: auto;
+  left: 0;
+  right: auto;
+  align-items: flex-start;
+}
+.street[data-seated] .coach {
+  margin-left: 0;
+  min-width: 0;
+  max-width: none;
+  padding: 7px 11px;
+}
+.street[data-seated] .coach p {
+  font-size: clamp(12px, 1.05vw, 15px);
 }
 .pauseNotice {
   position: absolute;
@@ -200,6 +226,12 @@
   color: #f4f0e5;
   border-radius: 10px;
   font-weight: 650;
+  text-align: center;
+}
+.pauseNotice small {
+  display: block;
+  font-weight: 500;
+  opacity: 0.8;
 }
 .rearLabel {
   position: absolute;
@@ -387,6 +419,9 @@
     padding: 8px 10px;
     min-width: 0;
   }
+  .street {
+    --hud: 54px;
+  }
   .identity small,
   .gauges small,
   .coach small {
@@ -417,28 +452,18 @@
   }
   .gauges {
     min-width: 78px;
-    padding: 7px;
+    padding: 0 7px;
     gap: 8px;
   }
   .coach {
     flex: 1;
-    min-width: 145px;
+    min-width: 0;
     padding: 7px 9px;
   }
-  .pause {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 7px);
-    padding: 5px 9px;
-    min-height: 35px;
+  .viewSwitch {
+    height: 36px;
+    padding: 0 9px;
     font-size: 12px;
-  }
-  .portrait {
-    width: 48px;
-    height: 48px;
-  }
-  .coachHead button {
-    min-height: 23px;
   }
   .deck {
     padding-top: 16px;

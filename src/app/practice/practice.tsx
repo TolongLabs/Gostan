@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
@@ -14,7 +14,7 @@ import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt 
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import { captureSnapshot } from '@/lib/coach/snapshot'
-import { CoachFold } from './coach-fold'
+import { CoachDialogue, CoachHub } from './coach-hud'
 import { CoachPanel } from './coach-panel'
 import { neutral } from '@/lib/controller/client'
 import { usePhoneRelay } from './pair-phone'
@@ -89,6 +89,7 @@ export function Practice({
   const [review, setReview] = useState<{ track: Attempt; example: boolean } | null>(null),
     [prior, setPrior] = useState<Attempt | null>(null)
   const [reaction, setReaction] = useState<'relaxed' | 'determined' | 'sheepish' | 'happy'>('relaxed')
+  const [talkTarget, setTalkTarget] = useState<HTMLDivElement | null>(null)
   const practiceControl = useRef({ revision: 0, held: false, reviewed: false })
   const streetReady = useRef(false)
   const host = useRef<HTMLDivElement>(null),
@@ -149,6 +150,7 @@ export function Practice({
     practiceControl.current = { revision: practiceControl.current.revision + 1, held, reviewed }
     phone.current = neutral()
   }
+  const pauseKey = useEffectEvent(() => togglePause(!held.current))
   useEffect(() => {
     const container = host.current
     if (!container) return
@@ -157,6 +159,22 @@ export function Practice({
     unlocked.current = false
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
+      // P pauses and resumes, so the hidden Pause bubble is never the only way.
+      if (
+        k === 'p' &&
+        e.type === 'keydown' &&
+        !e.repeat &&
+        !reviewing.current &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !document.querySelector('dialog[open]') &&
+        !(e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select')))
+      ) {
+        e.preventDefault()
+        pauseKey()
+        return
+      }
       if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h', 'q', 'e', ' '].includes(k))
         return
       if (e.type === 'keyup') {
@@ -404,6 +422,21 @@ export function Practice({
             </div>
             <div className={styles.hudTools}>
               <button
+                className={styles.viewSwitch}
+                title="Change the camera view"
+                disabled={mode !== 'Street view'}
+                onClick={(event) => {
+                  const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
+                  runtime.current?.camera(next)
+                  setCamera(next)
+                  // After a mouse press, give Space back to the brake instead of this button.
+                  if (event.detail > 0) event.currentTarget.blur()
+                }}
+              >
+                <Glyph name="arrows-counter-clockwise" size={16} />
+                View: {camera}
+              </button>
+              <button
                 className={styles.gear}
                 aria-label="Open course map"
                 title="Course map"
@@ -453,66 +486,73 @@ export function Practice({
                 <b>{speed < 0 ? 'R' : speed > 0 ? 'D' : 'N'}</b>
               </div>
             </div>
-            <div className={styles.coach}>
-              <CoachFold
-                headClassName={styles.coachHead}
-                head={
-                  <>
-                    <small>GostanAI</small>
-                    <button
-                      aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
-                      aria-pressed={!prefs.voice}
-                      onClick={() => {
-                        if (prefs.voice) stopSpeech()
-                        setPreferences({ voice: !prefs.voice })
-                      }}
-                    >
-                      <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
-                    </button>
-                  </>
-                }
+            <CoachDialogue className={styles.coach}>
+              <small className={styles.coachName}>GostanAI</small>
+              <p role="status">{status}</p>
+              {subtitle && (
+                <span className={styles.caption} lang={prefs.language}>
+                  {transcript[subtitle][prefs.language]}
+                </span>
+              )}
+              <CoachPanel
+                trigger={trigger}
+                note={reading?.cause}
+                voice={prefs.voice}
+                language={prefs.language}
+                disabled={!!review || paused || mode === 'Loading street'}
+                talkTarget={talkTarget}
+                onTalkStart={() => {
+                  stopSpeech()
+                  setSubtitle(null)
+                }}
+                getSnapshot={() => {
+                  const state = runtime.current?.pose()
+                  const track = runtime.current?.track()
+                  return state && track
+                    ? captureSnapshot({
+                        state,
+                        track,
+                        trigger: config.current.trigger,
+                        step: config.current.step,
+                        speedKmh: speed
+                      })
+                    : null
+                }}
+              />
+            </CoachDialogue>
+            <CoachHub className={styles.face} portrait={<Portrait available={livePortrait} reaction={reaction} />}>
+              <button
+                aria-pressed={paused}
+                aria-keyshortcuts="P"
+                onClick={(event) => {
+                  togglePause(!paused)
+                  if (event.detail > 0) event.currentTarget.blur()
+                }}
               >
-                <p role="status">{status}</p>
-                {subtitle && (
-                  <span className={styles.caption} lang={prefs.language}>
-                    {transcript[subtitle][prefs.language]}
-                  </span>
-                )}
-                <CoachPanel
-                  trigger={trigger}
-                  note={reading?.cause}
-                  voice={prefs.voice}
-                  language={prefs.language}
-                  disabled={!!review || paused || mode === 'Loading street'}
-                  onTalkStart={() => {
-                    stopSpeech()
-                    setSubtitle(null)
-                  }}
-                  getSnapshot={() => {
-                    const state = runtime.current?.pose()
-                    const track = runtime.current?.track()
-                    return state && track
-                      ? captureSnapshot({
-                          state,
-                          track,
-                          trigger: config.current.trigger,
-                          step: config.current.step,
-                          speedKmh: speed
-                        })
-                      : null
-                  }}
-                />
-              </CoachFold>
-            </div>
-            <div className={styles.face}>
-              <Portrait available={livePortrait} reaction={reaction} />
-            </div>
-            <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
-              <Glyph name={paused ? 'play' : 'pause'} size={17} />
-              {paused ? 'Resume session' : 'Pause session'}
-            </button>
+                <Glyph name={paused ? 'play' : 'pause'} size={16} />
+                {paused ? 'Resume session' : 'Pause session'}
+              </button>
+              {/* The Talk button from the coach panel renders here. */}
+              <div ref={setTalkTarget} className={styles.talkSlot} />
+              <button
+                aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
+                aria-pressed={!prefs.voice}
+                onClick={(event) => {
+                  if (prefs.voice) stopSpeech()
+                  setPreferences({ voice: !prefs.voice })
+                  if (event.detail > 0) event.currentTarget.blur()
+                }}
+              >
+                <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={16} />
+                {prefs.voice ? 'Mute' : 'Unmute'}
+              </button>
+            </CoachHub>
           </div>
-          {paused && <div className={styles.pauseNotice}>Session paused</div>}
+          {paused && (
+            <div className={styles.pauseNotice}>
+              Session paused <small>Press P or open GostanAI to resume</small>
+            </div>
+          )}
         </div>
         <section className={styles.deck} aria-label="Practice controls">
           <div className={styles.condition}>
@@ -568,21 +608,11 @@ export function Practice({
               </button>
             )}
             <p className={styles.help}>
-              WASD or arrows · Space to brake · The car creeps until you brake
+              WASD or arrows · Space to brake · The car creeps until you brake · Hold T to talk · P to pause
               {camera === "Driver's Seat" && ' · Hold Q or E to look'}
             </p>
           </div>
           <div className={styles.actions}>
-            <button
-              disabled={mode !== 'Street view'}
-              onClick={() => {
-                const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
-                runtime.current?.camera(next)
-                setCamera(next)
-              }}
-            >
-              View: {camera}
-            </button>
             {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
             <button
               aria-pressed={muted}
