@@ -111,7 +111,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       // Code checks every value again before play.
       const checked = checkComposition(asked, result.composition)
       if (!checked.ok) return setRefusal(checked.refusal)
-      setComposed({ note: asked, drill: checked.drill, source: result.source })
+      setComposed({ note: asked, composition: result.composition, drill: checked.drill, source: result.source })
       chooseSetup({ course: checked.drill.course, vehicle: checked.drill.vehicle })
     } catch (e) {
       if (composer.current === controller)

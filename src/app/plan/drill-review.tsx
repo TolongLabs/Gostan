@@ -1,13 +1,19 @@
 'use client'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
-import { blocks, checkComposition, savedDrill, summary, type Drill } from '@/lib/street/compose'
+import { blocks, checkComposition, savedDrill, summary, type Composition, type Drill } from '@/lib/street/compose'
 import styles from './plan.module.css'
 
-export type Composed = { note: string; drill: Drill; source: string }
+/** The checked drill with the answer it came from, so a restored page can check it again. */
+export type Composed = { note: string; composition: Composition; drill: Drill; source: string }
 const saved = checkComposition(savedDrill.note, savedDrill.composition)
 if (!saved.ok) throw Error(saved.refusal)
 /** The ready-made drill offered while composing and after a slow or failed AI call. */
-export const readyDrill: Composed = { note: savedDrill.note, drill: saved.drill, source: 'Saved drill' }
+export const readyDrill: Composed = {
+  note: savedDrill.note,
+  composition: savedDrill.composition,
+  drill: saved.drill,
+  source: 'Saved drill'
+}
 
 const captions: Record<string, string> = {
   'Composed by AI': 'AI composed this drill from tested building blocks, using your words.',
