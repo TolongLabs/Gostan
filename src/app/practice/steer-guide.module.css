@@ -1,0 +1,90 @@
+/* Driver's Seat steering readout. It sits low over the passenger dash, clear of the wheel, the
+   cluster, the mirrors and the coach dock. */
+.guide {
+  position: absolute;
+  left: 2%;
+  bottom: 4%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(46%, 360px);
+  padding: 8px 14px 8px 8px;
+  background: var(--photo-scrim);
+  border: 1px solid var(--photo-ink);
+  border-radius: 12px;
+  color: var(--photo-ink);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+.gauge {
+  flex: none;
+  width: clamp(64px, 6.4vw, 96px);
+  height: auto;
+  overflow: visible;
+}
+.gauge text {
+  fill: currentColor;
+  font: 600 9px var(--mono);
+  opacity: 0.75;
+}
+.track {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.centre {
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.target {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 3;
+}
+.target[data-on] {
+  fill: var(--signal);
+}
+.needle {
+  stroke: var(--signal);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.hub {
+  fill: currentColor;
+}
+.copy {
+  min-width: 0;
+}
+.degrees {
+  display: block;
+  font: 600 clamp(14px, 1.35vw, 20px) / 1.2 var(--mono);
+  color: var(--signal);
+  white-space: nowrap;
+}
+.instruction {
+  margin: 3px 0 0;
+  font-size: clamp(12px, 1.05vw, 15px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.instruction:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .target {
+    transition: fill 150ms ease-out;
+  }
+}
+@media (max-height: 480px) {
+  .guide {
+    bottom: 3%;
+    padding: 5px 10px 5px 5px;
+    gap: 6px;
+  }
+  .gauge {
+    width: 54px;
+  }
+}

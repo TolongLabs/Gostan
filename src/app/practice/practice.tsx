@@ -22,6 +22,7 @@ import { usePhoneRelay } from './pair-phone'
 import { usePhoneQuestions } from './phone-questions'
 import { perspectives, runStreet, type Perspective } from './run-street'
 import { SteeringWheel } from './steering-wheel'
+import { SteerGuide } from './steer-guide'
 import { drivingSound } from './driving-sound'
 import { Debrief } from './debrief'
 import { Portrait } from './portrait'
@@ -444,6 +445,9 @@ export function Practice({
             }
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
+          {camera === "Driver's Seat" && mode === 'Street view' && (
+            <SteerGuide read={() => runtime.current?.pose()} hint={() => keys.current.has('h')} cue={rules.cue} />
+          )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
