@@ -11,6 +11,8 @@ import { SimulatorSettings } from '@/components/gostan/simulator-settings'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
+import { captureSnapshot } from '@/lib/coach/snapshot'
+import { CoachPanel } from './coach-panel'
 import { neutral } from '@/lib/controller/client'
 import { PairPhone } from './pair-phone'
 import { runStreet, type Perspective } from './run-street'
@@ -400,6 +402,27 @@ export function Practice({
                   {transcript[subtitle][prefs.language]}
                 </span>
               )}
+              <CoachPanel
+                language={prefs.language}
+                disabled={!!review || paused || mode === 'Loading street'}
+                onTalkStart={() => {
+                  stopSpeech()
+                  setSubtitle(null)
+                }}
+                getSnapshot={() => {
+                  const state = runtime.current?.pose()
+                  const track = runtime.current?.track()
+                  return state && track
+                    ? captureSnapshot({
+                        state,
+                        track,
+                        trigger: config.current.trigger,
+                        step: config.current.step,
+                        speedKmh: speed
+                      })
+                    : null
+                }}
+              />
             </div>
             <div className={styles.face}>
               <Portrait available={livePortrait} reaction={reaction} />
