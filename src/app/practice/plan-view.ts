@@ -38,10 +38,32 @@ export function drawPlanCar(ctx: CanvasRenderingContext2D, p: Pose, model: Vehic
   ctx.restore()
 }
 
+// Parked cars, or on the training range the painted obstacle outlines with a pole at each corner.
+export function drawParked(ctx: CanvasRenderingContext2D, course: CourseId, color: string, outline: string) {
+  const { parked } = courses[course]
+  if (course !== 'training-range') return parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', color))
+  const { length, width } = vehicles.myvi
+  ctx.strokeStyle = outline
+  ctx.lineWidth = 0.1
+  ctx.fillStyle = '#e0b21f'
+  for (const p of parked) {
+    ctx.strokeRect(p.x - length / 2, p.z - width / 2, length, width)
+    for (const dx of [-1, 1])
+      for (const dz of [-1, 1]) {
+        ctx.beginPath()
+        ctx.arc(p.x + dx * (length / 2 - 0.04), p.z + dz * (width / 2 - 0.04), 0.12, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+  }
+}
+
 export function planView(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('A canvas renderer is required.')
-  const lines = { parallel: roadMarkings('parallel'), 'reverse-bay': roadMarkings('reverse-bay') }
+  const lines = Object.fromEntries((Object.keys(courses) as CourseId[]).map((id) => [id, roadMarkings(id)])) as Record<
+    CourseId,
+    PaintLine[]
+  >
   let night = false
   return {
     theme(dark: boolean) {
@@ -63,7 +85,7 @@ export function planView(canvas: HTMLCanvasElement) {
       ctx.translate(w / 2 + centerX * scale, h / 2 - ((layout.bounds.minZ + layout.bounds.maxZ) * scale) / 2)
       ctx.scale(-scale, scale)
       drawPavement(ctx, s.course, lines[s.course], night)
-      layout.parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', '#9ba69e'))
+      drawParked(ctx, s.course, '#9ba69e', night ? '#e8e6da' : '#f4f2ea')
       drawPlanCar(ctx, { x: s.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#a7795d')
       drawPlanCar(ctx, s, s.vehicle, finishes[s.vehicle].map)
       for (const p of people) {

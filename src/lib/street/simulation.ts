@@ -36,7 +36,7 @@ export function validMix(m: Mix) {
 }
 const fullLock = 0.58
 function turnMarkerX(course: CourseId, vehicle: VehicleId) {
-  if (course === 'parallel') return courses[course].cueX
+  if (courses[course].kind === 'parallel') return courses[course].cueX
   // A quarter turn shifts x by the rear axle offset plus its turning radius.
   const wheelbaseDifference = vehicles[vehicle].wheelbase - car.wheelbase
   return courses[course].cueX + wheelbaseDifference * (0.5 + 1 / Math.tan(fullLock))
@@ -78,7 +78,7 @@ function crossing(course: CourseId, vehicle: VehicleId) {
   const x = start.x - vehicles[vehicle].length / 2 - 1.2
   const fromZ = bounds.minZ + 0.5
   // On the parallel street they reach the pavement; at the market they stop at the stall line.
-  const toZ = course === 'parallel' ? bounds.maxZ - 0.4 : bay.z - bay.length / 2 - 0.3
+  const toZ = courses[course].kind === 'parallel' ? bounds.maxZ - 0.4 : bay.z - bay.length / 2 - 0.3
   return { x, fromZ, toZ }
 }
 /** Positions of the people on the road at a simulation tick. Pure, so replays repeat exactly. */
@@ -104,7 +104,7 @@ const lead = 1.2
 export function walkerPoses(walkers: Walker[], clock: number, course: CourseId, vehicle: VehicleId) {
   const { x, fromZ, toZ } = crossing(course, vehicle)
   const { bounds, bay } = courses[course]
-  const kerbZ = course === 'parallel' ? bounds.maxZ + 0.6 : toZ
+  const kerbZ = courses[course].kind === 'parallel' ? bounds.maxZ + 0.6 : toZ
   const across = kerbZ - fromZ + lead
   return walkers.map((w, i): WalkerPose | null => {
     const road = (clock - w.startTick) * tick * w.speed,
@@ -112,7 +112,7 @@ export function walkerPoses(walkers: Walker[], clock: number, course: CourseId, 
     if (walked < 0) return null
     if (walked <= across) return { x, z: fromZ + road, heading: Math.PI / 2, moving: true, walked }
     // On the street they alternate directions; at the market they walk away from the bay.
-    const away = course === 'parallel' ? (i % 2 ? -1 : 1) : Math.sign(x - bay.x) || 1
+    const away = courses[course].kind === 'parallel' ? (i % 2 ? -1 : 1) : Math.sign(x - bay.x) || 1
     const along = x + away * (walked - across)
     if (Math.abs(along) > bounds.maxX + 3) return null
     return { x: along, z: kerbZ, heading: away > 0 ? 0 : Math.PI, moving: true, walked }
@@ -200,7 +200,7 @@ function inGoal(pose: Pose, course: CourseId, vehicle: VehicleId) {
   const angle = pose.heading - bay.heading
   if (Math.abs(Math.sin(angle)) >= 0.09 || Math.cos(angle) <= 0) return false
   // The original Myvi lesson uses the centre marker for its measured stopping frame.
-  if (course === 'parallel' && vehicle === 'myvi') return Math.abs(pose.x - bay.x) < 1.05 && pose.z > 1.48
+  if (courses[course].kind === 'parallel' && vehicle === 'myvi') return Math.abs(pose.x - bay.x) < 1.05 && pose.z > 1.48
   // Project the body onto both bay axes so every corner clears the painted box.
   const fits = (axis: Axis, size: number) => {
     const offset = (pose.x - bay.x) * axis[0] + (pose.z - bay.z) * axis[1]
@@ -245,7 +245,7 @@ export function advance(
       ? touchesPerson(pose, body, people, 0.03)
       : !!s.contact && obstacle(pose, waitingX, 0.03, s.course, s.vehicle) === s.contact
   const contact = hit || (still ? s.contact : '')
-  const complete = !contact && (s.course === 'parallel' || drive < 0) && inGoal(pose, s.course, s.vehicle)
+  const complete = !contact && (courses[s.course].kind === 'parallel' || drive < 0) && inGoal(pose, s.course, s.vehicle)
   const cueX = setting.cueX ?? turnMarkerX(s.course, s.vehicle)
   return {
     ...pose,

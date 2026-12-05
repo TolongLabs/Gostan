@@ -46,11 +46,15 @@ export function record(a: Attempt, s: State, frame: number, drive: number, steer
 }
 // Steering segments use the same 60 Hz reverse input as a held keyboard or phone control.
 // Parallel: align, turn in, countersteer. Reverse bay: align, quarter turn.
+// The training range shares the parallel street's geometry, so it shares its ticks.
 const referenceTicks = {
-  myvi: { parallel: [8, 96, 108], 'reverse-bay': [21, 227] },
-  sedan: { parallel: [8, 104, 111], 'reverse-bay': [10, 240] },
-  mpv: { parallel: [7, 104, 116], 'reverse-bay': [4, 250] }
-} satisfies Record<VehicleId, { parallel: [number, number, number]; 'reverse-bay': [number, number] }>
+  myvi: { parallel: [8, 96, 108], 'reverse-bay': [21, 227], 'training-range': [8, 96, 108] },
+  sedan: { parallel: [8, 104, 111], 'reverse-bay': [10, 240], 'training-range': [8, 104, 111] },
+  mpv: { parallel: [7, 104, 116], 'reverse-bay': [4, 250], 'training-range': [7, 104, 116] }
+} satisfies Record<
+  VehicleId,
+  { parallel: [number, number, number]; 'reverse-bay': [number, number]; 'training-range': [number, number, number] }
+>
 
 type Segment = [ticks: number, steer: number, drive?: number]
 
@@ -81,12 +85,16 @@ function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean):
 // Parallel: align, turn in, countersteer, straighten, pull forward to centre.
 // Reverse bay: align, quarter turn, straighten and reverse to the bay centre.
 const demonstrationTicks = {
-  myvi: { parallel: [8, 98, 115, 17, 21], 'reverse-bay': [23, 226, 140] },
-  sedan: { parallel: [7, 101, 118, 17, 26], 'reverse-bay': [12, 238, 135] },
-  mpv: { parallel: [7, 103, 119, 17, 30], 'reverse-bay': [4, 248, 130] }
+  myvi: { parallel: [8, 98, 115, 17, 21], 'reverse-bay': [23, 226, 140], 'training-range': [8, 98, 115, 17, 21] },
+  sedan: { parallel: [7, 101, 118, 17, 26], 'reverse-bay': [12, 238, 135], 'training-range': [7, 101, 118, 17, 26] },
+  mpv: { parallel: [7, 103, 119, 17, 30], 'reverse-bay': [4, 248, 130], 'training-range': [7, 103, 119, 17, 30] }
 } satisfies Record<
   VehicleId,
-  { parallel: [number, number, number, number, number]; 'reverse-bay': [number, number, number] }
+  {
+    parallel: [number, number, number, number, number]
+    'reverse-bay': [number, number, number]
+    'training-range': [number, number, number, number, number]
+  }
 >
 
 function teachingManoeuvre(course: CourseId, vehicle: VehicleId): Segment[] {
