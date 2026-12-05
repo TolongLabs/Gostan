@@ -129,6 +129,14 @@ export function Practice({
   const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
   // Retry on the phone is the desktop's own Retry: it closes a review and restarts the same step.
   const phoneQuestion = usePhoneQuestions(connection === 'Phone paired' || connection === 'Phone connected', (c) => {
+    if (c.kind === 'advance') {
+      // Next step from the phone is the desktop's own Advance: only after a passed review.
+      if (review && done && step < 2 && !review.example) {
+        restart(trigger, step + 1)
+        setStatus('Next step from phone')
+      } else setStatus('Pass this step to move on')
+      return
+    }
     if (c.kind !== 'retry') return
     restart()
     setStatus('Retry from phone')

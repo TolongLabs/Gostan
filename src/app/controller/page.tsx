@@ -9,7 +9,7 @@ import { Brand, Glyph } from '@/components/gostan/brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { PhoneTalk, RetryButton } from './phone-talk'
+import { NextStepButton, PhoneTalk, RetryButton } from './phone-talk'
 import styles from './phone.module.css'
 type Phone = Ticket & { challenge: string }
 function subscribeCode(listener: () => void) {
@@ -489,7 +489,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
           <h1>{reviewed ? 'Attempt Saved' : 'Centre Your Phone'}</h1>
           <p>
             {reviewed
-              ? 'Your personal replay and journal are on the desktop. Choose Retry here or on the desktop to drive again.'
+              ? 'Your personal replay and journal are on the desktop. Choose Retry to drive this step again, or Next step after a pass.'
               : 'Turn the phone sideways. Hold it level in both hands, set the centre, or use the steering buttons.'}
           </p>
           <div hidden={reviewed} className={styles.sample}>
@@ -503,6 +503,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
             </Button>
           </div>
           <RetryButton ticket={phone} />
+          {reviewed && <NextStepButton ticket={phone} />}
           {!reviewed && <PhoneTalk ticket={phone} />}
           <small>Controls paused</small>
           {errorMessage}

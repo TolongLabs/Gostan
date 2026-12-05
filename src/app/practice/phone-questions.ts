@@ -4,7 +4,7 @@ import type { Ticket } from '@/lib/controller/client'
 import { readTicket } from './pair-phone'
 
 export type PhoneQuestion = { seq: number; text: string }
-export type PhoneCommand = { seq: number; kind: 'retry' }
+export type PhoneCommand = { seq: number; kind: 'retry' | 'advance' }
 type Item = { seq: number; kind?: string; text: string }
 export const questionPollMs = 600
 const seqKey = 'gostan.phone-question-seq'
@@ -58,9 +58,9 @@ export function usePhoneQuestions(
             after = fresh.at(-1)!.seq
             remember(ticket!.code, after)
             const asked = fresh.filter((q) => (q.kind ?? 'question') === 'question').at(-1)
-            const retry = fresh.filter((q) => q.kind === 'retry').at(-1)
+            const order = fresh.filter((q) => q.kind === 'retry' || q.kind === 'advance').at(-1)
             if (asked) setQuestion({ seq: asked.seq, text: asked.text })
-            if (retry) command({ seq: retry.seq, kind: 'retry' })
+            if (order) command({ seq: order.seq, kind: order.kind === 'advance' ? 'advance' : 'retry' })
           }
         }
       } catch {
