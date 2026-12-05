@@ -1,12 +1,22 @@
 import type { Metadata } from 'next'
-import { connection } from 'next/server'
-import { SignInForm } from '@/components/auth/sign-in-form'
-import { enabledSocialProviders } from '@/lib/auth-providers'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export const metadata: Metadata = { title: 'Sign in' }
 
-export default async function SignInPage() {
-  // Render per request so the OAuth buttons follow the running deployment's env, not the build's.
-  await connection()
-  return <SignInForm providers={enabledSocialProviders()} />
+export default function SignInPage() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Welcome to Gostan</CardTitle>
+        <CardDescription>Practise without an account. Your attempts stay on this device.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button asChild className="w-full">
+          <Link href="/plan">Sign in as Guest</Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
 }

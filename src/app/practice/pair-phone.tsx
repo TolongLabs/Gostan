@@ -82,30 +82,48 @@ export function PairPhone({
     let timer: ReturnType<typeof setTimeout>
     let armed = false
     let retries = 0
+    // Once approved, start a poll every 120 ms without waiting for the last reply (at most 3 in
+    // flight). Serial polling over a ~310 ms hosted round trip left phone input expired most of the time.
+    let inFlight = 0,
+      newest = 0,
+      syncing = false,
+      approved = false
+    function schedule() {
+      if (!controller.signal.aborted) timer = setTimeout(tick, approved ? 120 : 700)
+    }
+    function tick() {
+      if (inFlight < (approved ? 3 : 1)) void poll()
+      schedule()
+    }
     async function poll() {
       const sent = performance.now()
+      inFlight++
       try {
         const s = await relay<Status>('poll', ticket!, controller.signal)
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || sent < newest) return
+        newest = sent
         const cycle = practice.current
         armed = s.active && !cycle.held && s.revision === cycle.revision
         inputRef.current = armed ? { drive: s.drive, steer: s.steer, expires: sent + s.remaining } : neutral()
-        if (s.revision < cycle.revision) {
-          await relay('setPractice', { ...ticket, ...cycle }, controller.signal)
-          if (!controller.signal.aborted) timer = setTimeout(poll, 0)
+        if (s.revision < cycle.revision && !syncing) {
+          syncing = true
+          try {
+            await relay('setPractice', { ...ticket, ...cycle }, controller.signal)
+          } finally {
+            syncing = false
+          }
           return
         }
         retries = 0
+        approved = s.approved
         setState((old) =>
           old?.challenge === s.challenge && old.approved === s.approved && old.active === s.active ? old : s
         )
-        timer = setTimeout(poll, s.approved ? 95 : 700)
       } catch (e) {
         if (!controller.signal.aborted) {
           inputRef.current = neutral()
-          if (!armed && !(e instanceof RelayRejected) && retries < 2) {
+          if (!(e instanceof RelayRejected) && retries < (armed ? 4 : 2)) {
             retries++
-            timer = setTimeout(poll, 500)
             return
           }
           setError(
@@ -115,9 +133,12 @@ export function PairPhone({
           )
           setTicket(null)
         }
+      } finally {
+        inFlight--
       }
     }
     void poll()
+    schedule()
     function hide() {
       if (document.hidden && armed) {
         inputRef.current = neutral()

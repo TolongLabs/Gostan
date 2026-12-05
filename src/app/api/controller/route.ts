@@ -10,7 +10,10 @@ export async function POST(request: Request) {
     return Response.json(await handleController(getDb(), parsed.data), { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
     return Response.json(
-      { error: e instanceof ControllerError ? e.message : 'Pairing unavailable. Use desktop keys.' },
+      {
+        error: e instanceof ControllerError ? e.message : 'Pairing unavailable. Use desktop keys.',
+        reason: e instanceof ControllerError ? e.reason : undefined
+      },
       { status: e instanceof SessionExpired ? 410 : 409 }
     )
   }
