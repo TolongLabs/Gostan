@@ -1,5 +1,5 @@
 'use client'
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { Glyph } from '@/components/gostan/brand'
 import { usePreferences, setPreferences, type Preferences } from '@/lib/gostan/device'
 import { speak, stopSpeech } from '@/lib/gostan/speech'
@@ -9,14 +9,21 @@ function Switch({ name, value, toggle }: { name: string; value: boolean; toggle:
     <button className="ll-switch" type="button" role="switch" aria-label={name} aria-checked={value} onClick={toggle} />
   )
 }
+const subscribeToHydration = () => () => {}
+
 export function SimulatorSettings() {
+  const ready = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false
+  )
   const prefs = usePreferences()
   useEffect(() => stopSpeech, [])
   useEffect(() => {
     if (!prefs.voice) stopSpeech()
   }, [prefs.voice])
   return (
-    <div className="ll-settings">
+    <fieldset disabled={!ready} aria-label="Simulator preferences" className="ll-settings m-0 min-w-0 border-0 p-0">
       <section className="ll-card">
         <h2>GostanAI Voice</h2>
         <div className="ll-setting-row">
@@ -76,7 +83,9 @@ export function SimulatorSettings() {
           </select>
         </label>
       </section>
-      <p className="ll-desc">These preferences apply to this browser.</p>
-    </div>
+      <p className="ll-desc" role="status">
+        {ready ? 'These preferences apply to this browser.' : 'Loading your preferences…'}
+      </p>
+    </fieldset>
   )
 }
