@@ -196,6 +196,12 @@ export function Debrief({
       )}
       <p>Next lesson · “{lesson}”</p>
       <small>Practice drill · Not official JPJ scoring</small>
+      <p>
+        <small>
+          Pilot idea: delivery-driver onboarding · Could a difficult kerbside stop from a ride-along become a practice
+          drill like this?
+        </small>
+      </p>
       <div className={styles.actions}>
         <button onClick={() => setPlay((x) => x + 1)}>Replay path</button>
         {onAdvance && <button onClick={onAdvance}>Advance to step {step + 2}</button>}
