@@ -79,6 +79,7 @@
 .hudTools :global(.ll-theme) {
   display: grid;
   place-items: center;
+  flex: none;
   width: 44px;
   height: 44px;
   border: 1px solid var(--photo-ink);
@@ -87,7 +88,8 @@
   background: var(--photo-scrim);
 }
 .connection {
-  min-height: 43px;
+  min-height: 44px;
+  min-width: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -273,7 +275,7 @@
 .actions {
   margin-top: 12px;
 }
-.actions button,
+.actions button:not([data-slot='button']),
 .actions a,
 .foot button,
 .foot a {
@@ -456,20 +458,14 @@
     font-size: 19px;
   }
   .hudTools {
+    flex-shrink: 0;
+    max-width: 50%;
     flex-wrap: wrap;
     gap: 3px;
   }
-  .hudTools :global(.ll-theme) {
-    display: none;
-  }
   .connection {
     font-size: 12px;
-    min-height: 36px;
     padding: 5px 7px;
-  }
-  .hudTools .gear {
-    height: 36px;
-    width: 36px;
   }
   .hudBottom {
     align-items: flex-end;
@@ -486,11 +482,9 @@
     padding: 7px 9px;
   }
   .pause {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 7px);
+    flex-shrink: 0;
+    margin-left: auto;
     padding: 5px 9px;
-    min-height: 35px;
     font-size: 12px;
   }
   .portrait {
@@ -521,6 +515,12 @@
   }
 }
 
+@media (orientation: landscape) and (max-height: 430px) {
+  .viewport {
+    height: 100svh;
+  }
+}
+
 .review h2:focus {
   outline: none;
 }
@@ -529,7 +529,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
+  min-height: 44px;
   pointer-events: auto;
   font-size: 13px;
   color: var(--photo-ink);
@@ -577,6 +577,8 @@
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 720 / 260;
+  min-height: 190px;
   border-radius: 10px;
   background: var(--panel);
 }

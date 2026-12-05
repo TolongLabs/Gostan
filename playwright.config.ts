@@ -12,7 +12,21 @@ export default defineConfig({
   fullyParallel: false,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: BASE_URL, trace: 'retain-on-failure' },
+  use: {
+    baseURL: BASE_URL,
+    trace: 'retain-on-failure',
+    // A first visit starts in the driver's seat. The suite was written from the Training view,
+    // so each test starts there unless it clears this (see e2e/camera.spec.ts).
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: BASE_URL,
+          localStorage: [{ name: 'gostan.settings.v1', value: JSON.stringify({ camera: 'Training' }) }]
+        }
+      ]
+    }
+  },
   // Locally the dev server compiles each route on first visit; a slow laptop needs longer than 5s.
   expect: { timeout: isCI ? 5_000 : 20_000 },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
