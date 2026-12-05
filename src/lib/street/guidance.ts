@@ -1,4 +1,4 @@
-import { condition, type State } from './simulation'
+import { condition, type Cue, type State } from './simulation'
 import { replay } from './replay'
 import type { CourseId, VehicleId } from './courses'
 
@@ -30,6 +30,15 @@ function marks(course: CourseId, vehicle: VehicleId): Marks {
   const result = { cueX: condition('traffic', 0, course, vehicle).cueX ?? 0, heading: Math.abs(at.heading), z: at.z }
   cache.set(key, result)
   return result
+}
+
+/**
+ * Whether to show the target and instruction. They are hidden only while the drill tests the
+ * turn marker (the marker ladder, or a composed drill that takes the cue away): then they follow
+ * the turn cue, so they show with the automatic cue or while the learner holds H.
+ */
+export function showGuide(cue: Cue, testsTurnCue: boolean, hint: boolean) {
+  return !testsTurnCue || cue === 'auto' || (cue === 'request' && hint)
 }
 
 const straight = 0.03

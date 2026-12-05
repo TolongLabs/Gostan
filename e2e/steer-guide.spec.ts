@@ -36,6 +36,13 @@ test("the driver's seat shows the wheel angle and, with the auto cue, what to do
   await page.screenshot({ path: 'test-results/guide-844.png' })
 })
 
+test('the default drill guides a beginner from the first frame', async ({ page }) => {
+  test.setTimeout(90000)
+  await seat(page, '/practice')
+  await expect(page.getByTestId('wheel-degrees')).toHaveText('Wheel straight')
+  await expect(page.getByTestId('steer-instruction')).toHaveText('Reverse straight · turn in at the marker')
+})
+
 test('the hardest marker step keeps the wheel angle but hides the instruction', async ({ page }) => {
   test.setTimeout(90000)
   await seat(page, '/practice?ladder=marker&step=3')
