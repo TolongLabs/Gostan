@@ -1,5 +1,79 @@
 import { expect, test } from '@playwright/test'
 
+for (const viewport of [
+  { name: 'mobile', width: 320, height: 844 },
+  { name: 'desktop', width: 1280, height: 800 }
+]) {
+  test(`guest pages link directly to Settings on ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    const effects = page.getByRole('switch', { name: 'Driving sounds' })
+
+    for (const path of ['/', '/plan', '/journal']) {
+      await page.goto(path)
+      const navigation =
+        path === '/'
+          ? page.locator('.ll-mast')
+          : viewport.name === 'mobile'
+            ? page.locator('.ll-mobilebar')
+            : page.getByRole('navigation', { name: 'Workspace', exact: true })
+      const settings = navigation.getByRole('link', { name: 'Settings', exact: true })
+      await expect(settings).toBeVisible()
+
+      if (viewport.name === 'mobile') {
+        await expect(navigation).toBeInViewport({ ratio: 1 })
+        await expect(settings).toBeInViewport({ ratio: 1 })
+        await expect(navigation.getByRole('button', { name: /Switch to (Day|Night) Theme/ })).toBeInViewport({
+          ratio: 1
+        })
+        if (path === '/') {
+          await expect(navigation.getByRole('link', { name: 'Gostan home' })).toBeInViewport({ ratio: 1 })
+          await expect(navigation.getByRole('link', { name: /Journal/ })).toBeInViewport({ ratio: 1 })
+        } else {
+          await expect(navigation.getByRole('button', { name: 'Open workspace navigation' })).toBeInViewport({
+            ratio: 1
+          })
+          await expect(page.getByRole('dialog', { name: 'Workspace navigation' })).toBeHidden()
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+      }
+
+      await settings.click()
+      await expect(page).toHaveURL(/\/settings$/)
+      await expect(page.getByRole('heading', { name: 'Simulator Settings' })).toBeVisible()
+      await expect(effects).toBeVisible()
+      if (path === '/') {
+        await expect(effects).toBeChecked()
+        await effects.click()
+      }
+      await expect(effects).not.toBeChecked()
+      if (path === '/') {
+        if (viewport.name === 'mobile') await page.getByRole('button', { name: 'Open workspace navigation' }).click()
+        await page.getByRole('link', { name: 'Gostan home', exact: true }).first().click()
+        await expect(page).toHaveURL(/\/$/)
+        await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+      }
+    }
+  })
+}
+
+test('settings opens over an illustrated example without leaving the debrief', async ({ page }) => {
+  await page.goto('/practice')
+  await page.getByRole('button', { name: 'Watch an example correction' }).click()
+  const debrief = page.getByRole('region', { name: 'Attempt debrief' })
+  await expect(debrief.getByRole('heading', { name: 'Example attempt' })).toBeVisible()
+  await debrief.getByRole('button', { name: 'Settings', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Simulator Settings' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('switch', { name: 'Coach speech' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Return to session' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(debrief.getByRole('heading', { name: 'Example attempt' })).toBeVisible()
+  await expect(debrief.getByLabel('Overhead replay with the driven path and clean reference')).toBeVisible()
+  const retry = debrief.getByRole('button', { name: 'Retry this step' })
+  await expect(retry).toBeVisible()
+  await expect(retry).toBeEnabled()
+})
+
 test('a learner mutes a playing Malay cue without muting driving sounds', async ({ page }) => {
   // Observe the real audio element. Playback still uses the browser decoder and the shipped MP3.
   await page.addInitScript(() => {
