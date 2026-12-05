@@ -142,9 +142,11 @@ export async function runStreet(
         cb.status(
           hillLane
             ? 'Hill start complete. ' + rollbackText(next.rollback) + '.'
-            : track.contact
-              ? 'Parked. Retry for a contact-free park.'
-              : 'Parked. Practice drill complete.'
+            : courses[course].kind === 'turn'
+              ? 'Turned around.' + (track.contact ? ' Retry for a contact-free run.' : ' Practice drill complete.')
+              : track.contact
+                ? 'Parked. Retry for a contact-free park.'
+                : 'Parked. Practice drill complete.'
         )
         paused = true
         cb.finish(track)

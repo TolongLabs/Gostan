@@ -18,6 +18,18 @@ function turnDescription(delta: number) {
 
 function personalResult(actual: Attempt, step: number, delta: number | null) {
   const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
+  if (courses[actual.course].kind === 'turn') {
+    if (actual.contact || actual.touches)
+      return {
+        heading: 'Touched the Kerb',
+        instruction: `On the retry, stop before each kerb, then change direction. Turn around without contact to ${goal}.`
+      }
+    if (!actual.complete)
+      return {
+        heading: 'Turn Incomplete',
+        instruction: `Keep turning until the car faces back, then brake to a stop, without contact to ${goal}.`
+      }
+  }
   if (courses[actual.course].kind === 'hill') {
     const rolled = rollbackText(actual.rollback ?? 0)
     if ((actual.rollback ?? 0) > hillRules.rollbackLimit)
@@ -98,7 +110,9 @@ export function Debrief({
     heading.current?.focus()
   }, [actual])
   const [play, setPlay] = useState(0)
-  const delta = turnError(actual, reference)
+  // A three-point turn has no single turn-in point to compare.
+  const pointed = courses[actual.course].kind !== 'turn'
+  const delta = pointed ? turnError(actual, reference) : null
   useEffect(() => {
     const el = canvas.current,
       ctx = el?.getContext('2d')
@@ -188,7 +202,7 @@ export function Debrief({
   }, [actual, example, reference, play, trigger, step])
   const result = personalResult(actual, step, delta)
   const hillLane = courses[actual.course].kind === 'hill'
-  const previousTurn = prior ? turnError(prior, reference) : null
+  const previousTurn = prior && pointed ? turnError(prior, reference) : null
   const finished = !example && actual.complete && !actual.contact && !actual.touches && step === 2
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
   const lesson =
@@ -218,13 +232,21 @@ export function Debrief({
         {example ? 'Example attempt' : 'Your attempt'}
       </h2>
       <h3>
-        {example ? (hillLane ? 'How to move off without rolling back' : 'How to park without contact') : result.heading}
+        {example
+          ? hillLane
+            ? 'How to move off without rolling back'
+            : pointed
+              ? 'How to park without contact'
+              : 'How to turn around without contact'
+          : result.heading}
       </h3>
       <p className={styles.reviewLead}>
         {example
           ? hillLane
             ? 'Watch the gold car stop at the STOP line, hold the brake, and climb to the FINISH line. This demonstration is separate from your saved attempts.'
-            : 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
+            : pointed
+              ? 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
+              : 'Watch the gold car turn around in three moves. This demonstration is separate from your saved attempts.'
           : result.instruction}
       </p>
       <div className={styles.reviewNext}>
@@ -288,9 +310,15 @@ export function Debrief({
           {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}.{' '}
           {hillLane
             ? `${rollbackText(actual.rollback ?? 0)}. ${actual.complete ? 'Crossed the FINISH line.' : 'Attempt ended before the FINISH line.'}`
-            : actual.complete
-              ? 'Parked in the bay.'
-              : 'Attempt ended before parking.'}
+            : courses[actual.course].kind === 'turn'
+              ? actual.touches
+                ? 'Touched the kerb.'
+                : actual.complete
+                  ? 'Turned around in three moves.'
+                  : 'Attempt ended before the turn.'
+              : actual.complete
+                ? 'Parked in the bay.'
+                : 'Attempt ended before parking.'}
           {actual.contacts
             .filter((c) => c !== 'kerb')
             .map((c) => (
@@ -300,8 +328,15 @@ export function Debrief({
         {!example && delta !== null && <p>Your first turn was {turnDescription(delta)}.</p>}
         {prior && !example && (
           <p>
-            Your previous attempt {prior.complete ? 'ended in the bay' : 'ended before parking'}.
-            {previousTurn !== null && ` Its first turn was ${turnDescription(previousTurn)}.`}
+            Your previous attempt{' '}
+            {courses[prior.course].kind === 'turn'
+              ? prior.complete
+                ? 'turned around'
+                : 'ended before the turn'
+              : prior.complete
+                ? 'ended in the bay'
+                : 'ended before parking'}
+            .{previousTurn !== null && ` Its first turn was ${turnDescription(previousTurn)}.`}
           </p>
         )}
         {cue && <p className={styles.reviewCue}>GostanAI · {cue}</p>}

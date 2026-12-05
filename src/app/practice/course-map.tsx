@@ -37,7 +37,8 @@ export function CourseMap({ state }: { state: State }) {
       ctx.scale(-scale, scale)
       ctx.fillStyle = block
       // The training range is an open yard: no shop blocks around it.
-      const range = state.course === 'training-range'
+      const range = state.course === 'training-range' || state.course === 'range-three-point'
+      const turn = courses[state.course].kind === 'turn'
       for (let x = -36; x < 36 && !range; x += 4) {
         if (state.course === 'parallel' && (Math.abs(x - 15.4) < 2 || Math.abs(x + 26.95) < 2)) continue
         if (state.course === 'parallel' || Math.abs(x) > 16) ctx.fillRect(x, bounds.minZ - 7, 3.7, 5.4)
@@ -58,12 +59,14 @@ export function CourseMap({ state }: { state: State }) {
         ctx.fill()
       }
       drawPavement(ctx, state.course, roadMarkings(state.course), dark)
-      ctx.save()
-      ctx.translate(bay.x, bay.z)
-      ctx.rotate(bay.heading)
-      ctx.fillStyle = '#e6cc6e69'
-      ctx.fillRect(-bay.length / 2, -bay.width / 2, bay.length, bay.width)
-      ctx.restore()
+      if (!turn) {
+        ctx.save()
+        ctx.translate(bay.x, bay.z)
+        ctx.rotate(bay.heading)
+        ctx.fillStyle = '#e6cc6e69'
+        ctx.fillRect(-bay.length / 2, -bay.width / 2, bay.length, bay.width)
+        ctx.restore()
+      }
       drawParked(ctx, state.course, '#abb2a7', dark ? '#f1efe4' : '#57625d')
       drawPlanCar(ctx, { x: state.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#b8977d')
       drawPlanCar(ctx, state, state.vehicle, finishes[state.vehicle].map)
@@ -95,7 +98,9 @@ export function CourseMap({ state }: { state: State }) {
       ctx.fillStyle = '#fffdf0'
       ctx.fill()
       ctx.restore()
-      const bayEdge = zAt(bay.z + (courses[state.course].kind === 'parallel' ? bay.width : bay.length) / 2)
+      const bayEdge = turn
+        ? zAt(bounds.maxZ)
+        : zAt(bay.z + (courses[state.course].kind === 'parallel' ? bay.width : bay.length) / 2)
       ctx.strokeStyle = dark ? '#f3d675' : '#826710'
       ctx.lineWidth = 1.5
       ctx.beginPath()
@@ -105,7 +110,7 @@ export function CourseMap({ state }: { state: State }) {
       ctx.textAlign = 'center'
       ctx.fillStyle = dark ? '#f3d675' : '#67510d'
       ctx.font = 'bold 14px sans-serif'
-      ctx.fillText('Target bay', xAt(bay.x), bayEdge + 28)
+      ctx.fillText(turn ? 'Turn around here' : 'Target bay', xAt(bay.x), bayEdge + 28)
       ctx.textAlign = 'center'
       ctx.fillStyle = dark ? '#eff1e1' : '#3c5049'
       ctx.font = '600 14px sans-serif'
@@ -134,7 +139,9 @@ export function CourseMap({ state }: { state: State }) {
   }, [state, layout])
   return (
     <>
-      <p className={styles.mapLocation}>{layout.name} · George Town</p>
+      <p className={styles.mapLocation}>
+        {layout.name} · {layout.kind === 'turn' ? 'JPJ-style training range' : 'George Town'}
+      </p>
       <canvas
         className={styles.districtMap}
         width={720}
@@ -144,7 +151,9 @@ export function CourseMap({ state }: { state: State }) {
         aria-label={
           'Course map showing your ' +
           vehicles[state.vehicle].name +
-          ', the target bay, parked vehicles and both street ends.'
+          (layout.kind === 'turn'
+            ? ', the road between both kerbs and both road ends.'
+            : ', the target bay, parked vehicles and both street ends.')
         }
       />
       <div className={styles.mapLegend}>
@@ -152,14 +161,17 @@ export function CourseMap({ state }: { state: State }) {
           <i style={{ background: finishes[state.vehicle].map }} />
           Your car
         </span>
-        <span>
-          <i className={styles.targetKey} />
-          Target bay
-        </span>
+        {layout.kind !== 'turn' && (
+          <span>
+            <i className={styles.targetKey} />
+            Target bay
+          </span>
+        )}
         <span>{layout.bounds.maxX - layout.bounds.minX} m practice area</span>
       </div>
       <p className={styles.mapDistance}>
-        Your car is <strong>{distance.toFixed(1)} m</strong> from the centre of the target bay.
+        Your car is <strong>{distance.toFixed(1)} m</strong> from the centre of the{' '}
+        {layout.kind === 'turn' ? 'road' : 'target bay'}.
       </p>
     </>
   )

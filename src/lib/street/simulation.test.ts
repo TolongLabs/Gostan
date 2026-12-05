@@ -62,13 +62,9 @@ test('the marker hides the cue unless requested in step two and always hides it 
 })
 
 test('the course and vehicle selectors accept only catalog IDs', () => {
-  expect(['parallel', 'reverse-bay', 'training-range', null, 'constructor'].map(isCourseId)).toEqual([
-    true,
-    true,
-    true,
-    false,
-    false
-  ])
+  expect(
+    ['parallel', 'reverse-bay', 'training-range', 'range-three-point', null, 'constructor'].map(isCourseId)
+  ).toEqual([true, true, true, true, false, false])
   expect(['myvi', 'sedan', 'mpv', null, 'toString'].map(isVehicleId)).toEqual([true, true, true, false, false])
 })
 

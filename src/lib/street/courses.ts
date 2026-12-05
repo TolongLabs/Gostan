@@ -1,9 +1,10 @@
 // Road coordinates in metres. +x is the starting direction; +z is toward the bay.
 export type Pose = { x: number; z: number; heading: number }
-export type CourseId = 'parallel' | 'reverse-bay' | 'training-range' | 'range-hill'
+export type CourseId = 'parallel' | 'reverse-bay' | 'training-range' | 'range-hill' | 'range-three-point'
 // How the course is parked and scored: alongside the kerb, reversed into a perpendicular bay,
-// or a hill start (stop at the line on the slope, then move off without rolling back).
-export type CourseKind = 'parallel' | 'bay' | 'hill'
+// a hill start (stop at the line on the slope, then move off without rolling back),
+// or turned around between two kerbs.
+export type CourseKind = 'parallel' | 'bay' | 'hill' | 'turn'
 
 // The hill start lane, in road metres along +x: a flat run-up, an 11% slope 12 m long, and a flat top.
 // The STOP line sits mid-slope and the FINISH line on the top. Practice only, not official JPJ scoring.
@@ -57,6 +58,19 @@ export const courses: Record<CourseId, Course> = {
     parked: [],
     waitingZ: -60,
     cueX: -100
+  },
+  // A straight two-kerb road on the training range: turn around in three moves. The bay is the
+  // turning area, facing back. The waiting car stays parked off the road, clear of the turn.
+  // Practice only, not official JPJ scoring.
+  'range-three-point': {
+    name: 'Three-Point Turn',
+    kind: 'turn',
+    bounds: { minX: -36, maxX: 36, minZ: -4.2, maxZ: 3.6 },
+    start: { x: 0, z: 2.45, heading: 0 },
+    bay: { x: 0, z: -0.3, heading: Math.PI, length: 7.8, width: 7.8 },
+    parked: [],
+    waitingZ: 8,
+    cueX: 0
   }
 }
 

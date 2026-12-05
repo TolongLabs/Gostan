@@ -7,6 +7,13 @@ export function roadMarkings(id: CourseId): PaintLine[] {
   const line = (x1: number, z1: number, x2: number, z2: number, kind: PaintLine['kind']) =>
     lines.push({ x1, z1, x2, z2, kind })
   for (const end of [bounds.minX, bounds.maxX]) line(end, bounds.minZ, end, bounds.maxZ, 'edge')
+  // The three-point turn road: white edge lines and a dashed centre line, no bay.
+  if (courses[id].kind === 'turn') {
+    for (const z of [bounds.maxZ - 0.25, bounds.minZ + 0.25]) line(bounds.minX, z, bounds.maxX, z, 'stall')
+    const centre = (bounds.minZ + bounds.maxZ) / 2
+    for (let x = bounds.minX + 2; x < bounds.maxX - 2; x += 3.5) line(x, centre, x + 1.7, centre, 'lane')
+    return lines
+  }
   if (courses[id].kind === 'hill') {
     // The lane edges, the foot and crest of the slope, then the STOP line mid-slope and the FINISH line on top.
     for (const z of [bounds.minZ + 0.15, bounds.maxZ - 0.15]) line(bounds.minX, z, bounds.maxX, z, 'edge')
