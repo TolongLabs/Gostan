@@ -528,14 +528,32 @@ body:has([data-slot='select-content'][data-state='open'])::before {
   padding: 0 10px;
 }
 .ll-rail-toggle {
-  margin-left: auto;
-  color: var(--secondary);
+  width: 100%;
+  height: 44px;
+  justify-content: flex-start;
+  padding: 0;
+  color: var(--text);
   background: transparent;
   border: 0;
+}
+.ll-rail-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 29px;
+  height: 29px;
+}
+.ll-rail-glyph > span {
+  grid-area: 1 / 1;
+  transition: opacity 160ms;
+}
+.ll-rail-glyph > .ll-icon {
   opacity: 0;
 }
-.ll-rail-top:hover .ll-rail-toggle,
-.ll-rail-top:focus-within .ll-rail-toggle {
+.ll-rail-toggle:is(:hover, :focus-visible) .ll-mark {
+  opacity: 0;
+}
+.ll-rail-toggle:is(:hover, :focus-visible) .ll-icon {
   opacity: 1;
 }
 .ll-rail-label {
@@ -580,18 +598,14 @@ body:has([data-slot='select-content'][data-state='open'])::before {
 .ll-compact .ll-rail nav {
   margin-top: 92px;
 }
-.ll-compact .ll-rail-top .ll-brand {
-  font-size: 0;
+.ll-compact .ll-rail-top {
+  padding: 0;
 }
 .ll-compact .ll-rail-toggle {
-  position: absolute;
-  inset: 4px;
-  opacity: 0;
+  justify-content: center;
 }
-.ll-compact .ll-rail-top:hover .ll-rail-toggle,
-.ll-compact .ll-rail-top:focus-within .ll-rail-toggle {
-  opacity: 1;
-  background: var(--panel);
+.ll-compact .ll-rail-wordmark {
+  display: none;
 }
 .ll-reading {
   min-height: calc(100svh - 16px);
@@ -615,13 +629,12 @@ body:has([data-slot='select-content'][data-state='open'])::before {
   display: none;
 }
 .ll-drawer {
-  margin: 8px auto 8px 8px;
-  position: fixed;
-  min-width: 260px;
-  max-width: 85vw;
+  margin: 8px;
+  width: min(280px, calc(100% - 16px));
   color: var(--text);
   padding: 14px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(10px);
 }
 .ll-drawer > div {
   display: flex;
@@ -630,7 +643,6 @@ body:has([data-slot='select-content'][data-state='open'])::before {
   justify-content: space-between;
   margin-bottom: 25px;
 }
-.ll-drawer::backdrop,
 .ll-dialog::backdrop {
   background: rgb(17 23 21/0.47);
   backdrop-filter: blur(5px);
@@ -783,11 +795,12 @@ body:has([data-slot='select-content'][data-state='open'])::before {
     display: flex;
     align-items: center;
     gap: 9px;
-    padding: 4px 7px;
+    height: 56px;
+    padding: 5px 7px;
     backdrop-filter: blur(10px);
     background: var(--surface);
   }
-  .ll-mobilebar b {
+  .ll-mobilebar h1 {
     font-size: 19px;
     letter-spacing: -0.03em;
   }
@@ -824,6 +837,9 @@ body:has([data-slot='select-content'][data-state='open'])::before {
     font-size: 32px;
     margin: 5px 0 22px;
   }
+  .ll-reading:not(.ll-plan-prompt) h1 {
+    display: none;
+  }
   .ll-card {
     padding: 20px;
   }
@@ -837,6 +853,9 @@ body:has([data-slot='select-content'][data-state='open'])::before {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ll-rail-glyph > span {
+    transition: none;
+  }
   .ll-mast {
     background: rgb(31 36 30/0.96);
   }
