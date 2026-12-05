@@ -1,8 +1,11 @@
 .notice {
-  position: sticky;
+  /* Fixed to the viewport so it always floats top centre, whatever the page layout. */
+  position: fixed;
   z-index: 45;
-  inset-block-start: max(8px, env(safe-area-inset-top));
-  margin: 0 auto 8px;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
   width: max-content;
   max-width: calc(100vw - 24px);
   padding: 8px 12px 4px;
