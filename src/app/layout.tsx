@@ -10,13 +10,27 @@ import './last-light.css'
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
   title: { default: 'Gostan', template: '%s · Gostan' },
-  description: 'Practise the parking moment you want to get right in George Town, Penang.'
+  description: 'Practise the parking moment you want to get right in George Town, Penang.',
+  icons: {
+    icon: [
+      {
+        url: '/gostan/last-light/gostan-glyph-light.svg',
+        media: '(prefers-color-scheme: light)',
+        type: 'image/svg+xml'
+      },
+      {
+        url: '/gostan/last-light/gostan-glyph-dark.svg',
+        media: '(prefers-color-scheme: dark)',
+        type: 'image/svg+xml'
+      }
+    ]
+  }
 }
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' }
+    { media: '(prefers-color-scheme: light)', color: '#DADED3' },
+    { media: '(prefers-color-scheme: dark)', color: '#1D282C' }
   ]
 }
 
