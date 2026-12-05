@@ -7,9 +7,14 @@ import { drawPavement, drawPlanCar } from './plan-view'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import Link from 'next/link'
 import { Brand, ThemeSwitch } from '@/components/gostan/brand'
-import { Button } from '@/components/ui/button'
 import styles from './practice.module.css'
-function personalResult(actual: Attempt, step: number) {
+function turnDescription(delta: number) {
+  return Math.abs(delta) < 0.005
+    ? 'at the reference point'
+    : Math.abs(delta).toFixed(2) + ' m ' + (delta > 0 ? 'later' : 'earlier')
+}
+
+function personalResult(actual: Attempt, step: number, delta: number | null) {
   const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
   if (actual.contacts.includes('pedestrian')) {
     return {
@@ -20,7 +25,10 @@ function personalResult(actual: Attempt, step: number) {
   if (actual.contact || actual.touches) {
     return {
       heading: actual.touches ? 'Kerb Contact' : 'Contact During the Attempt',
-      instruction: `Try this step again. Park in the marked bay without contact to ${goal}.`
+      instruction:
+        delta !== null && Math.abs(delta) > 0.05
+          ? `On the retry, start turning about ${Math.abs(delta).toFixed(2)} m ${delta > 0 ? 'earlier' : 'later'}. Park without contact to ${goal}.`
+          : `Park in the marked bay without contact to ${goal}.`
     }
   }
   if (!actual.complete) {
@@ -67,8 +75,7 @@ export function Debrief({
     heading.current?.focus()
   }, [actual])
   const [play, setPlay] = useState(0)
-  const delta = turnError(actual, reference),
-    distance = delta === null ? '' : Math.abs(delta).toFixed(2) + ' m'
+  const delta = turnError(actual, reference)
   useEffect(() => {
     const el = canvas.current,
       ctx = el?.getContext('2d')
@@ -156,7 +163,9 @@ export function Debrief({
     id = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(id)
   }, [actual, example, reference, play, trigger, step])
-  const result = personalResult(actual, step)
+  const result = personalResult(actual, step, delta)
+  const previousTurn = prior ? turnError(prior, reference) : null
+  const finished = !example && actual.complete && !actual.contact && !actual.touches && step === 2
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
   const lesson =
     typeof trigger === 'object'
@@ -185,29 +194,30 @@ export function Debrief({
         {example ? 'Example attempt' : 'Your attempt'}
       </h2>
       <h3>{example ? 'How to park without contact' : result.heading}</h3>
-      {!example && <p>{result.instruction}</p>}
-      {example ? (
-        <p>Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.</p>
-      ) : (
-        <div className={styles.reviewMetrics}>
-          <div>
-            <small>{prior ? 'Previous attempt' : 'Reference park'}</small>
-            <b>
-              {comparisonTouches} {comparisonTouches === 1 ? 'touch' : 'touches'}
-            </b>
-          </div>
-          <div>
-            <small>This attempt</small>
-            <b>
-              {actual.touches} {actual.touches === 1 ? 'touch' : 'touches'}
-            </b>
-          </div>
-        </div>
-      )}
-      {!example && !prior && (
-        <p>For now, compare with a clean park. Retry this step to compare your next attempt with this one.</p>
-      )}
-      {cue && <p className={styles.reviewCue}>GostanAI · {cue}</p>}
+      <p className={styles.reviewLead}>
+        {example
+          ? 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
+          : result.instruction}
+      </p>
+      <div className={styles.reviewNext}>
+        {example ? (
+          <button className="ll-action" onClick={onClose}>
+            Back to street
+          </button>
+        ) : onAdvance ? (
+          <button className="ll-action" onClick={onAdvance}>
+            Advance to step {step + 2}
+          </button>
+        ) : finished ? (
+          <Link className="ll-action" href="/journal/history">
+            View Session History ↗
+          </Link>
+        ) : (
+          <button className="ll-action" onClick={onRetry}>
+            Retry this step
+          </button>
+        )}
+      </div>
       <canvas
         width={700}
         height={220}
@@ -221,35 +231,49 @@ export function Debrief({
           ? 'The gold line shows where to drive. The ring marks where to start turning.'
           : 'Rings mark the first turn. Solid gold · Your path　 Dashed green · Clean reference'}
       </p>
-      <p>
-        {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}
-        {!example &&
-          delta !== null &&
-          (Math.abs(delta) < 0.005
-            ? ' · Turn matched the reference point'
-            : ' · Turn ' + distance + ' ' + (delta > 0 ? 'later' : 'earlier'))}
-        {actual.contacts
-          .filter((c) => c !== 'kerb')
-          .map((c) => (
-            <span key={c}> · Contact with {c}</span>
-          ))}
-      </p>
-      {!example && !actual.contacts.includes('pedestrian') && delta !== null && Math.abs(delta) > 0.05 && (
+      <div className={styles.actions}>
+        <button onClick={() => setPlay((x) => x + 1)}>Replay path</button>
+        {(example || onAdvance || finished) && <button onClick={onRetry}>Retry this step</button>}
+        {!example && <button onClick={onClose}>Back to street</button>}
+        {!finished && <Link href="/journal/history">View Session History ↗</Link>}
+      </div>
+      <details className={styles.reviewDetails}>
+        <summary>{example ? 'Example details' : 'Compare this attempt'}</summary>
+        {!example && (
+          <div className={styles.reviewMetrics}>
+            <div>
+              <small>{prior ? 'Previous attempt' : 'Reference park'}</small>
+              <b>
+                {comparisonTouches} {comparisonTouches === 1 ? 'touch' : 'touches'}
+              </b>
+            </div>
+            <div>
+              <small>This attempt</small>
+              <b>
+                {actual.touches} {actual.touches === 1 ? 'touch' : 'touches'}
+              </b>
+            </div>
+          </div>
+        )}
         <p>
-          On the retry, start the turn {delta > 0 ? 'earlier' : 'later'} by about {distance}.
+          {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}.{' '}
+          {actual.complete ? 'Parked in the bay.' : 'Attempt ended before parking.'}
+          {actual.contacts
+            .filter((c) => c !== 'kerb')
+            .map((c) => (
+              <span key={c}> Contact with {c}.</span>
+            ))}
         </p>
-      )}
-      <p>{actual.complete ? 'Parked in the bay.' : 'Attempt ended before parking.'}</p>
-      {prior && !example && (
-        <p>
-          Same step · previous {prior.touches} → current {actual.touches} kerb touches. Previous attempt{' '}
-          {prior.complete ? 'parked' : 'ended before parking'}.
-          {turnError(prior, reference) !== null &&
-            delta !== null &&
-            ` Turn difference from the reference, previous ${turnError(prior, reference)!.toFixed(2)} m → current ${delta.toFixed(2)} m (+ later, − earlier).`}
-        </p>
-      )}
-      <p>Next lesson · “{lesson}”</p>
+        {!example && delta !== null && <p>Your first turn was {turnDescription(delta)}.</p>}
+        {prior && !example && (
+          <p>
+            Your previous attempt {prior.complete ? 'ended in the bay' : 'ended before parking'}.
+            {previousTurn !== null && ` Its first turn was ${turnDescription(previousTurn)}.`}
+          </p>
+        )}
+        {cue && <p className={styles.reviewCue}>GostanAI · {cue}</p>}
+        <p>Next lesson · “{lesson}”</p>
+      </details>
       <small>Practice drill · Not official JPJ scoring</small>
       <p>
         <small>
@@ -257,23 +281,6 @@ export function Debrief({
           drill like this?
         </small>
       </p>
-      <div className={styles.actions}>
-        <Button variant="outline" onClick={() => setPlay((x) => x + 1)}>
-          Replay path
-        </Button>
-        {onAdvance && (
-          <Button variant="outline" onClick={onAdvance}>
-            Advance to step {step + 2}
-          </Button>
-        )}
-        <Button variant="outline" onClick={onRetry}>
-          Retry this step
-        </Button>
-        <Button variant="outline" onClick={onClose}>
-          Back to street
-        </Button>
-        <Link href="/journal/history">View Session History ↗</Link>
-      </div>
     </section>
   )
 }

@@ -53,3 +53,33 @@ test('a stalled reading keeps the original words and offers a saved drill', asyn
   await page.getByRole('button', { name: 'I lose my turn marker' }).click()
   await expect(page.getByRole('region', { name: 'Note reading' })).toContainText('Saved example')
 })
+
+test('a guest can return to their own note after exploring saved examples and reloading', async ({ page }) => {
+  let readerRequests = 0
+  await page.route('**/api/reading', async (route) => {
+    readerRequests++
+    await route.abort()
+  })
+  await page.goto('/plan')
+  const note = '  Quiet lane okay lah.\nI hesitate near the blue shop when the horn sounds.  '
+  const field = page.getByRole('textbox')
+  await expect(field).toHaveAccessibleName('Example Note')
+  await field.fill(note)
+  await expect(field).toHaveAccessibleName('Your Words')
+
+  await page.getByRole('button', { name: 'I lose my turn marker' }).click()
+  const reading = page.getByRole('region', { name: 'Note reading' })
+  await expect(reading).toContainText('Example Note')
+  await expect(reading).toContainText('Without a turn-in marker')
+  await reading.getByRole('button', { name: 'Edit example' }).click()
+  await page.getByRole('button', { name: 'People walk behind me' }).click()
+  await expect(reading).toContainText('people walk behind the car while I reverse')
+
+  await page.reload()
+  await expect(reading).toContainText('Example Note')
+  await expect(reading.locator('blockquote')).toContainText('people walk behind the car while I reverse')
+  await reading.getByRole('button', { name: 'Return to my note' }).click()
+  await expect(field).toHaveAccessibleName('Your Words')
+  await expect(field).toHaveValue(note)
+  expect(readerRequests).toBe(0)
+})

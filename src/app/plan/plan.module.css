@@ -47,6 +47,10 @@
   background: transparent;
   border: 0;
 }
+.note textarea::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
 .examples {
   margin: 35px 0;
 }

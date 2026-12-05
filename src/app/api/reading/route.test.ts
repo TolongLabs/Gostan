@@ -44,3 +44,22 @@ it.each([
     model.mockRestore()
   }
 })
+
+it('asks the model for low reasoning effort and logs a failure without the note', async () => {
+  const provider = await import('@/lib/ai')
+  const note = 'Once a lorry pulls up behind me I panic and cut the wheel too early.'
+  const fake = provider.fakeModel(JSON.stringify({ trigger: 'traffic', fine: '', cause: 'a bus honks' }))
+  const mode = vi.spyOn(provider, 'aiProvider').mockReturnValue('openai')
+  const model = vi.spyOn(provider, 'getModel').mockReturnValue(fake)
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    expect((await POST(request(note))).status).toBe(503)
+    expect(fake.doGenerateCalls.at(-1)?.providerOptions?.openai).toEqual({ reasoningEffort: 'low' })
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^reading failed: invalid after \d+ ms$/))
+    expect(String(warn.mock.calls)).not.toContain('lorry')
+  } finally {
+    mode.mockRestore()
+    model.mockRestore()
+    warn.mockRestore()
+  }
+})
