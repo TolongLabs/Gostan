@@ -126,7 +126,7 @@ test('journal counts a personal replay once, excludes the example and survives r
   await page.getByRole('link', { name: /View Session History/ }).click()
   await expect(page.getByRole('heading', { name: 'No Sessions Yet' })).toBeVisible()
   await page.goto('/practice')
-  await expect(page.getByRole('button', { name: 'Reverse', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Reverse', exact: true, includeHidden: true })).toBeEnabled()
   await page.keyboard.down('s')
   try {
     await expect(page.getByRole('button', { name: 'End and review' })).toBeEnabled()

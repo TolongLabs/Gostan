@@ -65,7 +65,9 @@ test('a learner drives a ready-made drill while theirs is composed, then sees it
     'Saved drill · not built from your note'
   )
   await page.getByRole('button', { name: 'Drive a saved drill while you wait' }).click()
+  await page.getByRole('button', { name: 'Setup', exact: true }).click()
   await expect(page.getByText('Saved drill · “A car waiting behind me” · “without the turn cue”')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('status').filter({ hasText: 'Building your drill' })).toBeVisible()
   release()
   await page.getByRole('button', { name: 'See my drill' }).click()
@@ -82,6 +84,7 @@ test('a failed AI call offers a saved drill that says it is saved', async ({ pag
   const saved = page.getByRole('region', { name: 'Saved drill' })
   await expect(saved).toContainText('Saved drill · not built from your note')
   await saved.getByRole('button', { name: 'Drive the saved drill' }).click()
+  await page.getByRole('button', { name: 'Setup', exact: true }).click()
   await expect(page.getByText('Saved drill · “A car waiting behind me”')).toBeVisible()
 })
 

@@ -1,6 +1,6 @@
 .practice {
   width: 100%;
-  min-height: 100svh;
+  min-height: 100dvh;
 }
 .practice [hidden] {
   display: none !important;
@@ -10,6 +10,7 @@
   --hud: clamp(56px, 6vw, 86px);
   position: relative;
   isolation: isolate;
+  overflow: clip;
   --focus-ink: var(--photo-ink);
   background: #43493c;
   color: var(--photo-ink);
@@ -19,7 +20,7 @@
   box-shadow: inset 0 0 0 6px var(--asphalt);
 }
 .viewport {
-  height: clamp(430px, 88svh, 980px);
+  height: 100dvh;
   width: 100%;
   overflow: hidden;
   outline-offset: -4px !important;
@@ -50,8 +51,7 @@
 }
 .identity,
 .gauges,
-.gear,
-.viewSwitch {
+.gear {
   background: var(--photo-scrim);
   border: 1px solid var(--photo-ink);
   color: var(--photo-ink);
@@ -66,6 +66,10 @@
 .gauges b,
 .reviewMetrics > div:last-child b {
   color: #f5ea4c;
+}
+.courseHeading {
+  margin: 0;
+  font: inherit;
 }
 .identity h1 {
   font-size: clamp(20px, 2.15vw, 35px);
@@ -124,14 +128,14 @@
   font-size: 14px;
 }
 .hudBottom {
-  bottom: 3%;
+  position: static;
   align-items: flex-end;
   justify-content: initial;
 }
 .gauges {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 3vw, 50px);
+  gap: clamp(8px, 1.8vw, 28px);
   min-width: 140px;
   height: var(--hud);
   padding: 0 18px;
@@ -195,8 +199,8 @@
   background-color: #383e48;
   box-shadow: 0 2px 18px #1116;
 }
-/* Driver's Seat clears the street: only the view switch and the coach stay on top. The coach docks
-   over the passenger side of the windscreen, portrait first, so it never covers the wheel or cluster. */
+/* Driver's Seat clears the top HUD. The coach docks over the passenger side of the windscreen,
+   portrait first, so it never covers the wheel or cluster. */
 .street[data-seated] .hudTop {
   /* Level with the docked portrait, so the two read as a pair. */
   top: 2.5%;
@@ -213,6 +217,7 @@
   display: none;
 }
 .street[data-seated] .hudBottom {
+  position: absolute;
   top: 2.5%;
   bottom: auto;
   right: auto;
@@ -269,43 +274,112 @@
   padding: 4px 6px;
   pointer-events: none;
 }
-.deck,
-.foot {
-  width: min(100%, 1190px);
-  margin: auto;
-  padding: 20px clamp(16px, 3vw, 38px);
+.conditionReadout {
+  display: grid;
+  gap: 2px;
+  font: 12px/1.4 var(--mono);
 }
-.condition,
-.details,
-.actions,
-.drill,
-.foot {
+.bottomStack {
+  position: absolute;
+  inset: auto 2% 12px;
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+.controlsOverlay {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+.street[data-seated] .bottomStack {
+  position: static;
+}
+.street[data-seated] .controlsOverlay {
+  position: absolute;
+  inset: auto 2% 12px;
+}
+.controlRow {
   display: flex;
   align-items: center;
+}
+.actionBar,
+.drivingKeys,
+.hint,
+.phoneError {
+  background: var(--photo-scrim);
+  border: 1px solid var(--photo-ink);
+  color: var(--photo-ink);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px;
+}
+.actionBar,
+.drivingKeys {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 9px;
+  gap: 6px;
+  pointer-events: auto;
 }
-.condition,
-.details,
-.foot {
-  justify-content: space-between;
+.actionBar {
+  justify-self: center;
+  /* The coach lives on the separate HUD row, with clear space at the right edge. */
+  max-width: calc(100% - 2 * (var(--hud) + 8px));
 }
-.condition > div:last-child {
-  text-align: right;
-  display: grid;
-  font: 13px/1.6 var(--mono);
+.actionBar button,
+.drivingKeys button {
+  --focus-ink: var(--photo-ink);
+  padding-inline: 10px;
+  font-size: 13px;
 }
-.condition h2 {
-  font-size: clamp(24px, 2.4vw, 36px);
-  margin: 4px 0 8px;
+.actionBar .wheelCompact {
+  color: var(--photo-ink);
+}
+.modeChip {
+  align-self: center;
+  padding: 0 8px;
+  font: 12px/1.4 var(--mono);
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.drivingKeys {
+  display: none;
+}
+.drivingKeys .key {
+  min-width: 46px;
+  min-height: 44px;
+  font: 22px var(--mono);
+  touch-action: none;
+  user-select: none;
+}
+.drivingKeys .wordKey {
+  font: 650 14px var(--font-dm);
+}
+.hint {
+  font: 12px/1.4 var(--mono);
+  padding: 6px 10px;
+}
+@media (pointer: coarse) {
+  .drivingKeys {
+    display: flex;
+  }
+  .hint:not(.touchHint) {
+    display: none;
+  }
 }
 .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
   margin-top: 12px;
 }
 .actions button:not([data-slot='button']),
-.actions a,
-.foot button,
-.foot a {
+.actions a {
   background: var(--panel);
   color: var(--text);
   padding: 8px 14px;
@@ -320,40 +394,8 @@
   touch-action: manipulation;
 }
 .actions :is(button, a):is(:hover, :focus-visible),
-.foot :is(button, a):is(:hover, :focus-visible),
 .actions button:active {
   background: var(--select);
-}
-.actions .key {
-  width: 46px;
-  font: 22px var(--mono);
-  touch-action: none;
-  user-select: none;
-}
-/* A worded key such as Brake sizes to its label in the button type, not the arrow glyph square. */
-.actions .wordKey {
-  width: auto;
-  min-width: 46px;
-  padding-inline: 16px;
-  font: inherit;
-  font-weight: 550;
-  font-size: 14px;
-}
-.help,
-.details,
-.drill {
-  font-size: 14px;
-}
-.details {
-  margin: 18px 0 12px;
-}
-.drill select {
-  max-width: 100%;
-  width: min(440px, 100%);
-}
-.foot {
-  padding-top: 8px;
-  padding-bottom: 28px;
 }
 .settings {
   width: min(590px, 95vw);
@@ -460,9 +502,6 @@
   background: color-mix(in srgb, var(--act) 88%, var(--act-ink));
 }
 @media (max-width: 760px) {
-  .viewport {
-    height: clamp(388px, 68svh, 660px);
-  }
   .hudTop,
   .hudBottom {
     left: 2.5%;
@@ -512,26 +551,31 @@
     min-width: 0;
     padding: 7px 9px;
   }
-  .viewSwitch {
-    padding: 0 9px;
-    font-size: 12px;
-  }
-  /* The name stays "View: <camera>"; only the prefix leaves the narrow screen. */
-  .viewPrefix {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  /* In Driver's Seat the docked coach starts below the view switch. */
   .street[data-seated] .hudBottom {
-    top: 52px;
+    top: 2%;
     max-width: 95%;
   }
-  .deck {
-    padding-top: 16px;
+  .bottomStack,
+  .street[data-seated] .controlsOverlay {
+    inset: auto 2.5% 8px;
+    gap: 5px;
+  }
+  .controlsOverlay {
+    gap: 5px;
+  }
+  .actionBar {
+    max-width: 100%;
+    gap: 4px;
+  }
+  .drivingKeys {
+    justify-content: flex-start;
+  }
+  .actionBar button {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .hint {
+    font-size: 11px;
   }
   .reviewMetrics {
     padding: 18px;
@@ -540,20 +584,8 @@
   .reviewHead {
     margin-bottom: 24px;
   }
-  .help {
-    width: 100%;
-  }
-  .condition > div:last-child {
-    text-align: left;
-  }
   .rearLabel {
     font-size: 9px;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 430px) {
-  .viewport {
-    height: 100svh;
   }
 }
 
@@ -570,6 +602,8 @@
   font-size: 13px;
   color: var(--photo-ink);
   text-decoration: none;
+  padding: 4px 0;
+  text-align: left;
 }
 .setupLink:is(:hover, :focus-visible),
 .hudTools :is(.gear, :global(.ll-theme)):is(:hover, :focus-visible),
@@ -582,11 +616,6 @@
   color: var(--text);
   border-color: var(--text);
 }
-.deck :global(.ll-course-picker) {
-  margin: 24px 0;
-  width: 100%;
-}
-
 .mapDialog {
   width: min(720px, calc(100% - 24px));
   max-height: 90dvh;

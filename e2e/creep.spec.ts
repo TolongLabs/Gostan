@@ -8,7 +8,6 @@ test('speed builds up, eases to a creep on release and takes distance to brake',
   await page.goto('/practice')
   await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
   await expect(page.getByText('Space to brake', { exact: false })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
   const gauges = page.locator('[class*="gauges"]')
   await page.getByLabel(/Drive the .* with WASD/).focus()
@@ -38,7 +37,9 @@ test('speed builds up, eases to a creep on release and takes distance to brake',
   await expect(gauges).toContainText('N')
 })
 
-test('the Brake key fits its label at desktop and phone widths', async ({ page }) => {
+test('the Brake key fits its label at tablet and phone widths', async ({ browser }) => {
+  // The on-screen driving keys show only on touch screens.
+  const page = await browser.newPage({ hasTouch: true })
   for (const size of [
     { width: 1355, height: 900 },
     { width: 390, height: 844 }
