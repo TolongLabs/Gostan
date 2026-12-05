@@ -1,11 +1,11 @@
 .notice {
-  /* Fixed to the viewport so it always floats top centre, whatever the page layout. */
-  position: fixed;
+  position: sticky;
   z-index: 45;
-  top: max(12px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
+  inset-block-start: max(8px, env(safe-area-inset-top));
+  margin: 0 auto 8px;
+  /* The practice section is a grid, where auto margins do not centre: centre the item itself. */
+  justify-self: center;
+  align-self: start;
   width: max-content;
   max-width: calc(100vw - 24px);
   padding: 8px 12px 4px;
