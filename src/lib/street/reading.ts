@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Trigger } from './simulation'
 export const readingSchema = z.object({
-  trigger: z.enum(['traffic', 'marker', 'unsupported']),
+  trigger: z.enum(['traffic', 'marker', 'pedestrian', 'unsupported']),
   fine: z.string(),
   cause: z.string()
 })
@@ -19,6 +19,14 @@ export const examples: Record<Trigger, Example> = {
   marker: {
     note: 'A car waiting behind me is fine. Without a turn-in marker I start turning too late.',
     reading: { trigger: 'marker', fine: 'A car waiting behind me is fine', cause: 'Without a turn-in marker' }
+  },
+  pedestrian: {
+    note: 'An empty street is fine. When people walk behind the car while I reverse, I panic and keep going.',
+    reading: {
+      trigger: 'pedestrian',
+      fine: 'An empty street is fine',
+      cause: 'people walk behind the car while I reverse'
+    }
   }
 }
 export function validatedReading(note: string, raw: unknown) {
@@ -66,6 +74,14 @@ export const library: Example[] = [
   {
     note: 'With a cue boleh. Bila cue hilang I miss the turn.',
     reading: { fine: 'With a cue boleh', cause: 'cue hilang', trigger: 'marker' }
+  },
+  {
+    note: 'Jalan kosong boleh. Bila orang lintas belakang kereta masa saya undur, saya gelabah.',
+    reading: {
+      fine: 'Jalan kosong boleh',
+      cause: 'orang lintas belakang kereta masa saya undur',
+      trigger: 'pedestrian'
+    }
   },
   {
     note: 'Flat street okay. Nak practise slope parking.',

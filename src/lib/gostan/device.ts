@@ -115,7 +115,7 @@ function snapshot() {
         Number.isSafeInteger(s.ended) &&
         s.ended >= 0 &&
         s.ended <= 8_640_000_000_000_000 &&
-        (s.trigger === 'traffic' || s.trigger === 'marker') &&
+        (s.trigger === 'traffic' || s.trigger === 'marker' || s.trigger === 'pedestrian') &&
         isCourseId(s.course) &&
         isVehicleId(s.vehicle) &&
         Number.isInteger(s.step) &&
@@ -172,8 +172,10 @@ export function clearJournal() {
   window.dispatchEvent(new Event(event))
 }
 export const clean = (s: SessionRecord) => s.parked && !s.contact && s.touches === 0
-export const ladderName = (t: Trigger) => (t === 'traffic' ? 'The Car Behind You' : 'Finding Your Turn')
+export const ladderName = (t: Trigger) =>
+  t === 'traffic' ? 'The Car Behind You' : t === 'pedestrian' ? 'People Behind You' : 'Finding Your Turn'
 export const stepNames = {
   traffic: ['Three Car Lengths', 'Two Car Lengths', 'One Short Honk'],
-  marker: ['Guided Turn', 'Ask for the Cue', 'Find Your Own Marker']
+  marker: ['Guided Turn', 'Ask for the Cue', 'Find Your Own Marker'],
+  pedestrian: ['One Person Crossing', 'Two People Crossing', 'A Slower Second Walker']
 } as const

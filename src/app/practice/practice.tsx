@@ -458,11 +458,13 @@ export function Practice({
               <b>
                 {trigger === 'traffic'
                   ? 'Waiting car · ' + rules.lengths + ' lengths'
-                  : rules.cue === 'auto'
-                    ? 'Automatic turn cue'
-                    : rules.cue === 'request'
-                      ? 'Hold H for the turn cue'
-                      : 'No turn cue'}
+                  : trigger === 'pedestrian'
+                    ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
+                    : rules.cue === 'auto'
+                      ? 'Automatic turn cue'
+                      : rules.cue === 'request'
+                        ? 'Hold H for the turn cue'
+                        : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>
@@ -556,6 +558,7 @@ export function Practice({
               <select value={trigger} onChange={(e) => restart(e.target.value as Trigger, 0)}>
                 <option value="traffic">When a car waits behind me, I rush the turn.</option>
                 <option value="marker">Waiting cars are fine. I lose my turn-in marker.</option>
+                <option value="pedestrian">People walking behind the car make me panic.</option>
               </select>
             </label>
           )}

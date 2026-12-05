@@ -1,4 +1,4 @@
-import { advance, condition, start, type State, type Trigger, type Pose } from './simulation'
+import { advance, condition, start, walkersClear, type State, type Trigger, type Pose } from './simulation'
 import type { CourseId, VehicleId } from './courses'
 export type Frame = Pose & { frame: number; drive: number; steer: number; waitingX: number }
 export type Attempt = {
@@ -85,6 +85,12 @@ export function replay(
     frame = 0
   const track = begin(course, vehicle),
     setting = condition(trigger, step, course, vehicle)
+  // With people crossing, the reference waits for the road to clear before reversing.
+  const wait = setting.walkers.length ? walkersClear(setting.walkers, course, vehicle) + 20 : 0
+  for (let i = 0; i < wait && !exampleFault; i++) {
+    s = advance(s, 0, 0, setting)
+    record(track, s, ++frame, 0, 0)
+  }
   for (const [length, steer] of manoeuvre(course, vehicle, exampleFault))
     for (let i = 0; i < length; i++) {
       s = advance(s, -1, steer, setting)
