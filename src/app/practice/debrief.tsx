@@ -8,6 +8,31 @@ import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import Link from 'next/link'
 import { Brand, ThemeSwitch } from '@/components/gostan/brand'
 import styles from './practice.module.css'
+function personalResult(actual: Attempt, step: number) {
+  const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
+  if (actual.contacts.includes('pedestrian')) {
+    return {
+      heading: 'Contact With a Pedestrian',
+      instruction: `On the retry, wait until everyone has crossed before reversing. Park without contact to ${goal}.`
+    }
+  }
+  if (actual.contact || actual.touches) {
+    return {
+      heading: actual.touches ? 'Kerb Contact' : 'Contact During the Attempt',
+      instruction: `Try this step again. Park in the marked bay without contact to ${goal}.`
+    }
+  }
+  if (!actual.complete) {
+    return {
+      heading: 'Park Incomplete',
+      instruction: `Finish reversing into the marked bay without contact to ${goal}.`
+    }
+  }
+  return step < 2
+    ? { heading: `Step ${step + 1} Complete`, instruction: `You can now start step ${step + 2} on this course.` }
+    : { heading: 'Final Step Complete', instruction: 'You parked without contact on step 3.' }
+}
+
 export function Debrief({
   actual,
   prior,
@@ -129,6 +154,7 @@ export function Debrief({
     id = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(id)
   }, [actual, example, reference, play, trigger, step])
+  const result = personalResult(actual, step)
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
   const lesson =
     typeof trigger === 'object'
@@ -156,15 +182,8 @@ export function Debrief({
       <h2 ref={heading} tabIndex={-1}>
         {example ? 'Example attempt' : 'Your attempt'}
       </h2>
-      <h3>
-        {example && actual.complete && !actual.contact
-          ? 'How to park without contact'
-          : actual.complete && !actual.contact
-            ? 'The Rear Wheel Cleared'
-            : actual.touches
-              ? 'Review the Kerb Touch'
-              : 'Review Your Turn'}
-      </h3>
+      <h3>{example ? 'How to park without contact' : result.heading}</h3>
+      {!example && <p>{result.instruction}</p>}
       {example ? (
         <p>Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.</p>
       ) : (
@@ -210,15 +229,9 @@ export function Debrief({
             <span key={c}> · Contact with {c}</span>
           ))}
       </p>
-      {example ? null : delta !== null && Math.abs(delta) > 0.05 ? (
+      {!example && !actual.contacts.includes('pedestrian') && delta !== null && Math.abs(delta) > 0.05 && (
         <p>
           On the retry, start the turn {delta > 0 ? 'earlier' : 'later'} by about {distance}.
-        </p>
-      ) : (
-        <p>
-          {actual.contact
-            ? 'Watch the rear corner as you unwind the wheel.'
-            : 'Use the same start and check your clearance on the next pass.'}
         </p>
       )}
       <p>{actual.complete ? 'Parked in the bay.' : 'Attempt ended before parking.'}</p>

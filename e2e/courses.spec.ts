@@ -72,19 +72,66 @@ test.describe('course and vehicle selection', () => {
     await expect(page.getByRole('radio', { name: 'Reverse Bay Parking' })).toBeChecked()
     await expect(page.getByLabel('Practice Vehicle')).toHaveValue('sedan')
     await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
+    await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
+    const street = page.getByLabel(/Reverse Bay Parking\. Drive the Compact Sedan/)
+    const reviewAttempt = page.getByRole('button', { name: 'Review my attempt' })
+    const drive = page.getByRole('button', { name: 'Drive this setup' })
+    const keep = page.getByRole('button', { name: 'Keep current setup' })
+    const currentUrl = page.url()
+    await street.focus()
+    await page.keyboard.down('w')
+    try {
+      await expect(reviewAttempt).toBeEnabled()
+    } finally {
+      await page.keyboard.up('w')
+      await page.keyboard.press(' ')
+    }
+    await page.getByLabel('Practice Vehicle').selectOption('mpv')
+    await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
+    await expect(reviewAttempt).toBeEnabled()
     await page.getByRole('radio', { name: 'Parallel Parking' }).check()
-    await expect(page.getByText('Practice Step 1 of 3')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Review my attempt' })).toBeDisabled()
-    await page.reload()
-    await expect(page.getByRole('radio', { name: 'Parallel Parking' })).toBeChecked()
+    await expect(drive).toHaveAccessibleDescription('Changing setup starts step 1 and ends your current attempt.')
+    await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
+    await expect(reviewAttempt).toBeEnabled()
+    await expect(street).toBeVisible()
+    await expect(page).toHaveURL(currentUrl)
+    await keep.click()
+    await expect(page.getByRole('radio', { name: 'Reverse Bay Parking' })).toBeChecked()
     await expect(page.getByLabel('Practice Vehicle')).toHaveValue('sedan')
+    await expect(keep).not.toBeVisible()
+    await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
+    await expect(reviewAttempt).toBeEnabled()
+
+    await page.getByRole('button', { name: 'Pause session' }).click()
+    await drive.click()
+    await expect(street).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Pause session' })).toBeVisible()
+    await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
+    await expect(reviewAttempt).toBeEnabled()
+    await expect(page).toHaveURL(currentUrl)
+
+    await page.getByRole('radio', { name: 'Parallel Parking' }).check()
+    await page.getByLabel('Practice Vehicle').selectOption('mpv')
+    await drive.click()
+    await expect(page.getByText('Practice Step 1 of 3')).toBeVisible()
+    await expect(reviewAttempt).toBeDisabled()
+    await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Pause session' })).toBeVisible()
+    await page.getByRole('button', { name: 'Open course map' }).click()
+    await expect(page.getByRole('img', { name: 'Course map showing your Family MPV', exact: false })).toBeVisible()
+    await page.getByRole('button', { name: 'Close course map' }).click()
+    await page.reload()
+    await expect(page.getByText('Practice Step 1 of 3')).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Parallel Parking' })).toBeChecked()
+    await expect(page.getByLabel('Practice Vehicle')).toHaveValue('mpv')
   })
 })
 
+// Speed builds up over about 0.6 s, so the parallel runs reverse straight about 0.3 s longer.
 const parkingRuns = [
-  { course: 'parallel', vehicle: 'mpv', name: 'Family MPV', align: 112, turn: 1728, counter: 1936 },
+  { course: 'parallel', vehicle: 'mpv', name: 'Family MPV', align: 432, turn: 1728, counter: 1936 },
   { course: 'reverse-bay', vehicle: 'mpv', name: 'Family MPV', align: 64, turn: 4160, counter: 0 },
-  { course: 'parallel', vehicle: 'sedan', name: 'Compact Sedan', align: 144, turn: 1728, counter: 1856 },
+  { course: 'parallel', vehicle: 'sedan', name: 'Compact Sedan', align: 464, turn: 1728, counter: 1856 },
   { course: 'reverse-bay', vehicle: 'myvi', name: 'Perodua Myvi 1.5 AV', align: 352, turn: 3776, counter: 0 }
 ]
 for (const { course, vehicle, name, align, turn, counter } of parkingRuns) {

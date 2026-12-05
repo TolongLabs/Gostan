@@ -5,6 +5,9 @@ import { relay, RelayRejected, type Ticket } from '@/lib/controller/client'
 import { TiltSteering } from '@/lib/controller/steering'
 import Link from 'next/link'
 import { Brand, Glyph, ThemeSwitch } from '@/components/gostan/brand'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import styles from './phone.module.css'
 type Phone = Ticket & { challenge: string }
 function subscribeCode(listener: () => void) {
@@ -23,7 +26,8 @@ function HoldButton({
   ...rest
 }: { press: () => void; release: () => void } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button
+    <Button
+      variant="secondary"
       {...rest}
       onPointerDown={(e) => {
         try {
@@ -66,6 +70,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
   const wakeSender = useRef<() => void>(() => {})
   const [degrees, setDegrees] = useState(0)
   const activeNow = useRef(false)
+  const codeInput = useRef<HTMLInputElement>(null)
   const code = manualCode ?? sharedCode
   const clear = useCallback(() => {
     motion.current = { drive: 0, steer: 0 }
@@ -88,6 +93,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       setPhone(t)
     } catch (e) {
       setError((e as Error).message)
+      codeInput.current?.focus()
     } finally {
       setBusy(false)
     }
@@ -288,16 +294,16 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     wakeSender.current()
   }
   const tiltButton = tilt ? (
-    <button className="ll-soft" onClick={centreTilt}>
+    <Button variant="secondary" className="ll-soft" onClick={centreTilt}>
       Centre tilt
-    </button>
+    </Button>
   ) : (
-    <button className="ll-soft" onClick={() => void enableTilt()}>
+    <Button variant="secondary" className="ll-soft" onClick={() => void enableTilt()}>
       Use tilt steering
-    </button>
+    </Button>
   )
   const errorMessage = error && (
-    <p className={styles.error} role="alert">
+    <p id={!phone ? 'pairing-code-error' : undefined} className={styles.error} role="alert">
       {error}
     </p>
   )
@@ -328,24 +334,32 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
           </HoldButton>
           <div className={styles.wheel}>
             <small>{tiltReady ? 'Tilt to steer · ' + degrees + '°' : 'Steering buttons'}</small>
-            <div className={styles.lever} role="radiogroup" aria-label="Direction">
+            <RadioGroup
+              className={styles.lever}
+              aria-label="Direction"
+              orientation="vertical"
+              value={String(direction)}
+              onValueChange={(value) => {
+                if (accelerator.current) return
+                const dir = value === '1' ? 1 : -1
+                gear.current = dir
+                setDirection(dir)
+              }}
+            >
               {([1, -1] as const).map((dir) => (
-                <button
-                  key={dir}
-                  role="radio"
-                  aria-checked={direction === dir}
-                  disabled={accelerating && direction !== dir}
-                  onClick={() => {
-                    if (accelerator.current) return
-                    gear.current = dir
-                    setDirection(dir)
-                  }}
-                >
-                  <b>{dir === 1 ? 'F' : 'R'}</b>
-                  {dir === 1 ? 'Forward' : 'Reverse'}
-                </button>
+                <div className={styles.gear} key={dir}>
+                  <RadioGroupItem
+                    value={String(dir)}
+                    aria-label={dir === 1 ? 'Forward' : 'Reverse'}
+                    disabled={accelerating && direction !== dir}
+                  />
+                  <span aria-hidden="true">
+                    <b>{dir === 1 ? 'F' : 'R'}</b>
+                    {dir === 1 ? 'Forward' : 'Reverse'}
+                  </span>
+                </div>
               ))}
-            </div>
+            </RadioGroup>
             <div className={styles.steer} hidden={tiltReady}>
               {([-1, 1] as const).map((dir) => (
                 <HoldButton
@@ -384,7 +398,9 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
           Turn your phone sideways to drive. If the screen stays upright, turn off rotation lock.
         </p>
         <footer>
-          <button onClick={stop}>Pause controls</button>
+          <Button variant="ghost" onClick={stop}>
+            Pause controls
+          </Button>
           {tiltButton}
           <small>Release the accelerator to stop · Brake wins</small>
         </footer>
@@ -409,21 +425,25 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
           >
             <label>
               Desktop pairing code
-              <input
+              <Input
+                ref={codeInput}
+                type="text"
                 inputMode="numeric"
                 pattern="[0-9]{6}"
                 autoComplete="off"
                 maxLength={12}
                 value={code}
                 placeholder="000 000"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'pairing-code-error' : undefined}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               />
             </label>
-            <button className="ll-action" disabled={busy || code.length !== 6}>
+            {errorMessage}
+            <Button type="submit" variant="default" className="ll-action" disabled={busy || code.length !== 6}>
               {busy ? 'Connecting…' : 'Join desktop'}
-            </button>
+            </Button>
           </form>
-          {errorMessage}
           <Link href="/plan">Back to Plan</Link>
         </div>
       ) : !approved ? (
@@ -435,7 +455,8 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
             <b>{phone.challenge}</b>
           </div>
           {errorMessage}
-          <button
+          <Button
+            variant="secondary"
             className="ll-soft"
             onClick={() => {
               setPhone(null)
@@ -443,7 +464,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
             }}
           >
             Change pairing code
-          </button>
+          </Button>
         </div>
       ) : (
         <div className={styles.sheet}>
@@ -459,9 +480,9 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
           </div>
           <div hidden={reviewed} className={styles.prepare}>
             {tiltButton}
-            <button className="ll-action" disabled={busy} onClick={arm}>
+            <Button variant="default" className="ll-action" disabled={busy} onClick={arm}>
               Enable controls
-            </button>
+            </Button>
           </div>
           <small>Controls paused</small>
           {errorMessage}

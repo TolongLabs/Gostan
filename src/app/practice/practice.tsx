@@ -184,7 +184,9 @@ export function Practice({
     }
     const cb = {
       input: () => {
-        const p = phone.current.expires > performance.now() ? phone.current : neutral(),
+        // A late poll on a slow link must not read as the brake now that braking takes distance:
+        // hold a lapsed phone input 250 ms. Disconnect, pause and relay errors still clear it at once.
+        const p = phone.current.expires + 250 > performance.now() ? phone.current : neutral(),
           k = keys.current
         const drive = Number(k.has('w') || k.has('arrowup')) - Number(k.has('s') || k.has('arrowdown'))
         const steer = Number(k.has('d') || k.has('arrowright')) - Number(k.has('a') || k.has('arrowleft'))

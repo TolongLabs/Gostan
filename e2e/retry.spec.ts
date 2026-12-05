@@ -5,7 +5,8 @@ test.use({ launchOptions: { args: ['--disable-webgl'] }, reducedMotion: 'reduce'
 async function cleanPark(page: Page, checkHorn = false) {
   // Drive through the normal keyboard events on the browser's controlled frame clock.
   await page.keyboard.down('s')
-  await page.clock.runFor(144)
+  // Speed builds up over about 0.6 s, so reverse straight a little longer before the turn.
+  await page.clock.runFor(496)
   if (checkHorn) await expect(page.getByRole('status')).toContainText('Horn')
   await page.keyboard.down('a')
   await page.clock.runFor(1600)
@@ -33,6 +34,7 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
   const viewport = page.getByLabel(/Drive the .* with WASD or the arrow keys/)
   await expect(debrief).toContainText('1 kerb touch')
   await expect(debrief).toContainText('Attempt ended before parking')
+  await expect(debrief).toContainText('without contact to unlock step 2')
   await debrief.getByRole('button', { name: 'Retry this step' }).click()
   await expect(viewport).toBeFocused()
   for (const step of [1, 2, 3]) {
@@ -40,6 +42,7 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
     await cleanPark(page, step === 3)
     await expect(debrief).toContainText('Parked in the bay')
     await expect(debrief).toContainText('0 kerb touches')
+    await expect(debrief).toContainText(step < 3 ? `You can now start step ${step + 1}` : 'Final Step Complete')
     if (step === 1) await expect(debrief).toContainText('previous 1 → current 0')
     if (step < 3) {
       await debrief.getByRole('button', { name: 'Advance to step ' + (step + 1) }).click()

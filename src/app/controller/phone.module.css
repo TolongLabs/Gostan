@@ -48,17 +48,29 @@
   color: var(--secondary);
   opacity: 0.65;
 }
+.sheet input {
+  height: auto;
+  min-height: 56px;
+}
+.sheet input[aria-invalid='true'] {
+  border-color: var(--bad-ink);
+  box-shadow: none;
+}
 .sheet .prepare,
 .remote footer,
-.steer,
-.gears {
+.steer {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.sheet form button,
+.sheet form :global(.ll-action),
 .prepare button {
   width: 100%;
+}
+.sheet button,
+.sheet :global(.ll-action) {
+  min-height: 56px;
+  height: auto;
 }
 .sheet > a {
   display: inline-flex;
@@ -79,8 +91,8 @@
   font-size: 16px;
   border-radius: 8px;
   padding: 12px;
-  color: #782b1c;
-  background: #f6daca;
+  color: var(--bad-ink);
+  background: var(--bad);
 }
 .calibrate,
 .remote {
@@ -118,7 +130,7 @@
   font: 13px var(--mono);
   color: #f3f1df;
 }
-.remote header .ll-theme {
+.remote header :global(.ll-theme) {
   margin-left: auto;
 }
 .remote header > span {
@@ -167,6 +179,8 @@
 .brake,
 .move {
   font-size: clamp(14px, 2.4vw, 30px);
+  height: auto;
+  min-height: 56px;
   touch-action: none;
   user-select: none;
   color: #23261f;
@@ -181,12 +195,10 @@
 .move:active {
   box-shadow: inset 0 0 0 4px #f5f2df;
 }
-.steer,
-.gears {
+.steer {
   width: 100%;
 }
 .steer button,
-.gears button,
 .remote footer button {
   touch-action: none;
   user-select: none;
@@ -203,9 +215,6 @@
   color: #f4f0e5;
   font-size: 18px;
 }
-.gears button[aria-pressed='true'] {
-  background: #f5ea4c;
-}
 .remote footer button {
   flex: none;
 }
@@ -215,6 +224,10 @@
 .remote footer button:first-child {
   background: transparent;
   color: #f4f0e5;
+  border-color: #8c917b;
+}
+.remote button:focus-visible {
+  outline-color: #f4f0e5;
 }
 .remote .error {
   margin: 0;
@@ -226,27 +239,24 @@
   .remote {
     height: 100svh;
     min-height: 300px;
-    gap: 6px;
-    padding: 8px 12px;
+    gap: 4px;
+    padding: 6px 10px;
   }
   .remote header {
-    height: 35px;
+    min-height: 56px;
   }
   .remote header button {
-    min-height: 32px;
-    height: 32px;
+    min-height: 56px;
   }
   .remote footer {
-    min-height: 30px;
-  }
-  .remote footer button {
-    min-height: 32px;
+    min-height: 56px;
   }
   .pedals {
     min-height: 0;
   }
   .wheel {
     gap: 3px;
+    padding: 6px;
   }
   .wheel > b {
     font-size: clamp(30px, 9vh, 53px);
@@ -255,9 +265,7 @@
   .wheel > span {
     font-size: 12px;
   }
-  .steer button,
-  .gears button {
-    min-height: 56px;
+  .steer button {
     padding: 2px;
   }
   .sheet {
@@ -282,7 +290,7 @@
   .sheet {
     margin-top: 13svh;
   }
-  .phone header .ll-brand {
+  .phone header :global(.ll-brand) {
     font-size: 20px;
   }
   .sample b {
@@ -292,38 +300,62 @@
 
 .lever {
   display: grid;
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: repeat(2, minmax(56px, 1fr));
   gap: 6px;
   width: min(100%, 220px);
   flex: 1;
-  min-height: 0;
+  min-height: 130px;
   padding: 6px;
   border-radius: 18px;
   background: #1b1e17;
   box-shadow: inset 0 0 0 2px #8c917b;
 }
-.lever button {
+.gear {
+  display: grid;
+  min-width: 0;
+}
+.gear > * {
+  grid-area: 1 / 1;
+}
+.gear button {
+  width: 100%;
+  height: 100%;
+  min-height: 56px;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+}
+.gear button::after {
+  content: none;
+}
+.gear [data-slot='radio-group-indicator'] {
+  display: none;
+}
+.gear > span {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-height: 52px;
-  border-radius: 13px;
-  background: transparent;
   color: #b9bca9;
   font: 600 clamp(14px, 2.2vw, 20px) var(--mono);
-  touch-action: none;
+  z-index: 1;
+  pointer-events: none;
   user-select: none;
 }
-.lever button b {
+.gear b {
   font-size: clamp(26px, 5vw, 44px);
 }
-.lever button[aria-checked='true'] {
+.gear button[aria-checked='true'] {
   background: linear-gradient(#f2f0e2, #b9b8aa);
-  color: #23261f;
   box-shadow: 0 4px 0 #6d7064;
 }
-.lever button:disabled {
+.gear button[aria-checked='true'] ~ span {
+  color: #23261f;
+}
+.gear button:disabled ~ span {
   opacity: 0.45;
 }
 .brake[aria-pressed='true'] {

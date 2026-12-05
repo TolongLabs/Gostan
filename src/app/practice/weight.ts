@@ -3,7 +3,9 @@
 // or pulling away in reverse); negative pitch lowers the tail.
 const stiffness = 190, // about 2.2 Hz body bounce
   damping = 9.5, // settles in well under a second
-  kick = 0.32, // pitch rate (rad/s) per m/s of speed change
+  // Speed now builds and brakes over fractions of a second, so each frame's change is small:
+  // this kick dips about 1.3 degrees braking at 4 m/s² from full speed.
+  kick = 0.8, // pitch rate (rad/s) per m/s of speed change
   limit = 0.045 // about 2.6 degrees
 
 export type Weight = { pitch: number; rate: number; speed: number }
