@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
@@ -12,7 +12,7 @@ import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
-import { replay, turnError, type Attempt } from '@/lib/street/replay'
+import { demonstration, replay, turnError, type Attempt } from '@/lib/street/replay'
 import { captureSnapshot } from '@/lib/coach/snapshot'
 import { CoachFold } from './coach-fold'
 import { CoachPanel } from './coach-panel'
@@ -24,6 +24,12 @@ import { drivingSound } from './driving-sound'
 import { Debrief } from './debrief'
 import { Portrait } from './portrait'
 import styles from './practice.module.css'
+const touchPointer = () => matchMedia('(pointer: coarse)')
+function subscribePointer(update: () => void) {
+  const query = touchPointer()
+  query.addEventListener('change', update)
+  return () => query.removeEventListener('change', update)
+}
 const controls = [
   ['←', 'arrowleft', 'Steer left'],
   ['↓', 'arrowdown', 'Reverse'],
@@ -72,6 +78,12 @@ export function Practice({
     [paused, setPaused] = useState(false),
     [subtitle, setSubtitle] = useState<CoachCue | null>(null)
   const [connection, setConnection] = useState('Keyboard ready')
+  const touch = useSyncExternalStore(
+    subscribePointer,
+    () => touchPointer().matches,
+    () => false
+  )
+  const pairLabel = touch && connection === 'Keyboard ready' ? 'Pair another phone' : connection
   const mapDialog = useRef<HTMLDialogElement>(null)
   const [mapState, setMapState] = useState<State | null>(null)
   const settings = useRef<HTMLDialogElement>(null),
@@ -341,7 +353,7 @@ export function Practice({
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(drill ?? trigger, step, false, course, vehicle) : runtime.current?.track()
+    const track = example ? demonstration(drill ?? trigger, step, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
@@ -392,7 +404,10 @@ export function Practice({
             tabIndex={0}
             className={styles.viewport}
             aria-label={
-              courses[course].name + '. Drive the ' + vehicles[vehicle].name + ' with WASD or the arrow keys.'
+              courses[course].name +
+              '. Drive the ' +
+              vehicles[vehicle].name +
+              (touch ? ' with the on-screen arrows.' : ' with WASD or the arrow keys.')
             }
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
@@ -420,7 +435,7 @@ export function Practice({
               <ThemeSwitch />
               <Link
                 className={styles.connection}
-                title={connection}
+                title={pairLabel}
                 href="/pair"
                 onNavigate={(event) => {
                   event.preventDefault()
@@ -437,8 +452,8 @@ export function Practice({
                   router.push('/pair?next=' + encodeURIComponent(next))
                 }}
               >
-                <Glyph name={connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
-                {connection}
+                <Glyph name={!touch && connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
+                {pairLabel}
               </Link>
             </div>
           </div>
@@ -483,7 +498,7 @@ export function Practice({
                 <CoachPanel
                   trigger={trigger}
                   note={reading?.cause}
-                  voice={prefs.voice}
+                  voice={prefs.voice && !muted}
                   language={prefs.language}
                   disabled={!!review || paused || mode === 'Loading street'}
                   onTalkStart={() => {
@@ -533,7 +548,9 @@ export function Practice({
                       : rules.cue === 'auto'
                         ? 'Automatic turn cue'
                         : rules.cue === 'request'
-                          ? 'Hold H for the turn cue'
+                          ? touch
+                            ? 'Hold the cue button when you need help turning'
+                            : 'Hold H for the turn cue'
                           : 'No turn cue'}
               </b>
               <span>{mode}</span>
@@ -542,7 +559,7 @@ export function Practice({
           <div className={styles.actions}>
             {controls.map(([symbol, key, label]) => (
               <button
-                className={styles.key}
+                className={symbol.length > 1 ? `${styles.key} ${styles.wordKey}` : styles.key}
                 key={key}
                 aria-label={label}
                 disabled={paused || mode === 'Loading street'}
@@ -550,6 +567,7 @@ export function Practice({
                   if (reviewing.current || held.current) return
                   unlock()
                   e.currentTarget.setPointerCapture(e.pointerId)
+                  if (key === ' ') gear.current = 0
                   keys.current.add(key)
                 }}
                 onLostPointerCapture={() => keys.current.delete(key)}
@@ -570,8 +588,10 @@ export function Practice({
               </button>
             )}
             <p className={styles.help}>
-              WASD or arrows · Space to brake · The car creeps until you brake
-              {camera === "Driver's Seat" && ' · Hold Q or E to look'}
+              {touch
+                ? 'Drive on this phone. Hold ↑ or ↓ to move and ← or → to steer. Tap Brake to stop.'
+                : 'WASD or arrows · Space to brake · The car creeps until you brake'}
+              {!touch && camera === "Driver's Seat" && ' · Hold Q or E to look'}
             </p>
           </div>
           <div className={styles.actions}>
