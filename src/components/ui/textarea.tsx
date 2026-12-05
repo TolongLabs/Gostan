@@ -1,17 +1,27 @@
+import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import * as React from 'react'
 
-function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
-  return (
-    <textarea
-      data-slot="textarea"
-      className={cn(
-        'min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground transition-colors duration-150 outline-none placeholder:text-gray-700 hover:border-gray-500 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:bg-gray-100 aria-invalid:border-red-700 aria-invalid:ring-2 aria-invalid:ring-red-700/30 md:text-sm',
-        className
-      )}
-      {...props}
-    />
-  )
+const textareaVariants = cva(
+  'min-h-20 w-full min-w-0 rounded-[9px] border px-3 py-2 text-base transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-[var(--bad-ink)] md:text-sm',
+  {
+    variants: {
+      variant: {
+        default: 'border-input bg-background text-foreground placeholder:text-muted-foreground',
+        'last-light':
+          'border-[var(--ll-secondary)] bg-[var(--surface)] text-[var(--text)] placeholder:text-[var(--ll-secondary)] hover:border-[var(--text)]'
+      }
+    },
+    defaultVariants: { variant: 'last-light' }
+  }
+)
+
+function Textarea({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<'textarea'> & VariantProps<typeof textareaVariants>) {
+  return <textarea data-slot="textarea" className={cn(textareaVariants({ variant }), className)} {...props} />
 }
 
 export { Textarea }
