@@ -367,7 +367,7 @@ export function Practice({
   return (
     <section className={'ll-product ' + styles.practice}>
       <div hidden={!!review}>
-        <div className={styles.street}>
+        <div className={styles.street} data-seated={camera === "Driver's Seat" || undefined}>
           <div
             ref={host}
             tabIndex={0}
@@ -376,8 +376,7 @@ export function Practice({
               courses[course].name + '. Drive the ' + vehicles[vehicle].name + ' with WASD or the arrow keys.'
             }
           />
-          {camera !== 'Training' && <span className={styles.rearLabel}>Rear view</span>}
-          {camera === "Driver's Seat" && <SteeringWheel read={readSteering} seated />}
+          {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
