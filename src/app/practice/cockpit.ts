@@ -316,8 +316,10 @@ export function buildCockpit(vehicle: VehicleId, paint = 0xb5b0a4) {
   let exterior: T.Group | undefined
 
   function mirror(x: number, y: number, z: number, w: number, h: number, yaw: number, wing: boolean) {
-    // The header mirror sits above the eye. Dip its face so its centre ray clears the rear hatch.
-    const tilt = wing ? 0 : 0.5 * Math.atan2(y, Math.hypot(x, z - eye.z)) + 0.018
+    // Aim each glass like a driver would: tilt it by half the eye's sight angle so the centre ray runs level
+    // behind the car. The header mirror dips a little more to clear the rear hatch; the wings dip a little to
+    // keep the kerb in view.
+    const tilt = 0.5 * Math.atan2(y, Math.hypot(x, z - eye.z)) + (wing ? 0.012 : 0.018)
     const frame = panel(x, y, z, tilt, yaw)
     const r = Math.min(w, h) * 0.3,
       bezel = 0.011

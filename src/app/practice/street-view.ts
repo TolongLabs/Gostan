@@ -144,6 +144,11 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     driver.aspect = w / h
     driver.updateProjectionMatrix()
     renderer.setSize(w, h, false)
+    // A Reflector maps the whole view frustum into its target, and a mirror covers only a small part of it.
+    // Half the canvas resolution keeps the glass sharp at a modest cost.
+    const scale = renderer.getPixelRatio() / 2
+    for (const pane of Object.values(cabin.panes))
+      pane.getRenderTarget().setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)))
     paint()
   })
   resize.observe(canvas)
