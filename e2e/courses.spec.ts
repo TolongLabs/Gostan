@@ -37,6 +37,54 @@ test('the hero fills the window and the coastal fade honours reduced motion', as
 test.describe('course and vehicle selection', () => {
   test.use({ reducedMotion: 'reduce' })
 
+  test('course photos and names stack on a narrow screen in Plan and Practice', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/plan')
+    await page.getByRole('button', { name: 'I lose my turn marker' }).click()
+
+    for (const path of ['/plan', '/practice']) {
+      if (path === '/practice') await page.goto(path)
+      const picker = page.getByRole('radiogroup', { name: 'Parking Course' })
+      const first = picker.getByRole('radio', { name: 'Parallel Parking' })
+      const second = picker.getByRole('radio', { name: 'Reverse Bay Parking' })
+      for (const card of [first, second]) {
+        await expect(card).toBeVisible()
+        await expect(card.locator('.ll-course-still')).toBeVisible()
+        await expect(card.locator('strong')).toBeVisible()
+      }
+      const top = (await first.boundingBox())!
+      const bottom = (await second.boundingBox())!
+      expect(bottom.x).toBeCloseTo(top.x, 1)
+      expect(bottom.width).toBeCloseTo(top.width, 1)
+      expect(bottom.y).toBeGreaterThan(top.y + top.height)
+      expect(top.x + top.width).toBeLessThanOrEqual(390)
+    }
+  })
+
+  for (const width of [768, 1024, 1440]) {
+    test(`keyboard course and vehicle selection at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/plan')
+      await page.getByRole('button', { name: 'I lose my turn marker' }).click()
+      const parallel = page.getByRole('radio', { name: 'Parallel Parking' })
+      const reverseBay = page.getByRole('radio', { name: 'Reverse Bay Parking' })
+      const vehicle = page.getByRole('combobox', { name: 'Practice Vehicle' })
+      await parallel.focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(reverseBay).toBeChecked()
+      await expect(reverseBay).toBeFocused()
+      await vehicle.focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await expect(vehicle).toHaveText('Compact Sedan')
+      await page.getByRole('button', { name: 'Start practice' }).press('Enter')
+      await expect(page.getByLabel(/Reverse Bay Parking\. Drive the Compact Sedan/)).toBeVisible()
+      await expect(reverseBay).toBeChecked()
+      await expect(vehicle).toHaveText('Compact Sedan')
+    })
+  }
+
   test('a learner selects the sedan, reverse parks it and resumes the same course from the journal', async ({
     page
   }) => {
@@ -44,8 +92,9 @@ test.describe('course and vehicle selection', () => {
     await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
     await page.goto('/plan')
     await page.getByRole('button', { name: 'I lose my turn marker' }).click()
-    await page.getByRole('radio', { name: 'Reverse Bay Parking' }).check()
-    await page.getByLabel('Practice Vehicle').selectOption('sedan')
+    await page.getByRole('radio', { name: 'Reverse Bay Parking' }).click()
+    await page.getByRole('combobox', { name: 'Practice Vehicle' }).click()
+    await page.getByRole('option', { name: 'Compact Sedan' }).click()
     await page.getByRole('button', { name: 'Start practice' }).click()
     await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
     await expect(page.getByRole('status')).toContainText('blue sedan')
@@ -70,7 +119,7 @@ test.describe('course and vehicle selection', () => {
     await page.goto('/journal')
     await page.getByRole('link', { name: /Current Practice/ }).click()
     await expect(page.getByRole('radio', { name: 'Reverse Bay Parking' })).toBeChecked()
-    await expect(page.getByLabel('Practice Vehicle')).toHaveValue('sedan')
+    await expect(page.getByRole('combobox', { name: 'Practice Vehicle' })).toHaveText('Compact Sedan')
     await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
     await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
     const street = page.getByLabel(/Reverse Bay Parking\. Drive the Compact Sedan/)
@@ -86,10 +135,11 @@ test.describe('course and vehicle selection', () => {
       await page.keyboard.up('w')
       await page.keyboard.press(' ')
     }
-    await page.getByLabel('Practice Vehicle').selectOption('mpv')
+    await page.getByRole('combobox', { name: 'Practice Vehicle' }).click()
+    await page.getByRole('option', { name: 'Family MPV' }).click()
     await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
     await expect(reviewAttempt).toBeEnabled()
-    await page.getByRole('radio', { name: 'Parallel Parking' }).check()
+    await page.getByRole('radio', { name: 'Parallel Parking' }).click()
     await expect(drive).toHaveAccessibleDescription('Changing setup starts step 1 and ends your current attempt.')
     await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
     await expect(reviewAttempt).toBeEnabled()
@@ -97,7 +147,7 @@ test.describe('course and vehicle selection', () => {
     await expect(page).toHaveURL(currentUrl)
     await keep.click()
     await expect(page.getByRole('radio', { name: 'Reverse Bay Parking' })).toBeChecked()
-    await expect(page.getByLabel('Practice Vehicle')).toHaveValue('sedan')
+    await expect(page.getByRole('combobox', { name: 'Practice Vehicle' })).toHaveText('Compact Sedan')
     await expect(keep).not.toBeVisible()
     await expect(page.getByText('Practice Step 2 of 3')).toBeVisible()
     await expect(reviewAttempt).toBeEnabled()
@@ -110,8 +160,9 @@ test.describe('course and vehicle selection', () => {
     await expect(reviewAttempt).toBeEnabled()
     await expect(page).toHaveURL(currentUrl)
 
-    await page.getByRole('radio', { name: 'Parallel Parking' }).check()
-    await page.getByLabel('Practice Vehicle').selectOption('mpv')
+    await page.getByRole('radio', { name: 'Parallel Parking' }).click()
+    await page.getByRole('combobox', { name: 'Practice Vehicle' }).click()
+    await page.getByRole('option', { name: 'Family MPV' }).click()
     await drive.click()
     await expect(page.getByText('Practice Step 1 of 3')).toBeVisible()
     await expect(reviewAttempt).toBeDisabled()
@@ -123,7 +174,7 @@ test.describe('course and vehicle selection', () => {
     await page.reload()
     await expect(page.getByText('Practice Step 1 of 3')).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Parallel Parking' })).toBeChecked()
-    await expect(page.getByLabel('Practice Vehicle')).toHaveValue('mpv')
+    await expect(page.getByRole('combobox', { name: 'Practice Vehicle' })).toHaveText('Family MPV')
   })
 })
 
