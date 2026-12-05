@@ -263,7 +263,7 @@ test('Retry on the paired phone closes the desktop review and restarts the same 
     await page.keyboard.down('w')
     await page.waitForTimeout(450)
     await page.keyboard.up('w')
-    const review = page.getByRole('button', { name: 'Review my attempt' })
+    const review = page.getByRole('button', { name: 'End and review' })
     await expect(review).toBeEnabled()
     await review.click()
     await expect(page.getByRole('button', { name: 'Retry this step' })).toBeVisible()
