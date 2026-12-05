@@ -34,4 +34,5 @@ test('reversing straight into a crossing person stops the car and counts it', as
   const review = page.getByRole('region', { name: 'Attempt debrief' })
   await expect(review).toBeVisible()
   await expect(review).toContainText('people cross behind the car')
+  await expect(review).toContainText('wait until everyone has crossed before reversing')
 })
