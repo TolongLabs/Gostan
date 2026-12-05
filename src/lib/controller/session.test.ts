@@ -25,7 +25,7 @@ it('requires approval, keeps one controller, expires held inputs and revokes bot
   const input = { action: 'input' as const, ...phone, seq: armed.seq + 1, drive: -1 as const, steer: 0.25 }
   await handle(db, input)
   expect(await handle(db, { action: 'poll', ...desktop })).toMatchObject({ active: true, drive: -1, steer: 0.25 })
-  await expect(handle(db, input)).rejects.toThrow()
+  expect(await handle(db, input)).toMatchObject({ stale: true })
   await db
     .update(controllerSessions)
     .set({ updated: new Date(Date.now() - 2000) })
@@ -33,7 +33,8 @@ it('requires approval, keeps one controller, expires held inputs and revokes bot
   expect(await handle(db, { action: 'poll', ...desktop })).toMatchObject({ active: false, drive: 0 })
   await expect(handle(db, { ...input, seq: input.seq + 1 })).rejects.toThrow()
   await handle(db, { action: 'arm', ...phone })
-  await expect(handle(db, { ...input, seq: input.seq + 2 })).rejects.toThrow()
+  expect(await handle(db, { ...input, seq: input.seq + 2 })).toMatchObject({ stale: true })
+  expect(await handle(db, { action: 'poll', ...desktop })).toMatchObject({ drive: 0, steer: 0 })
   const setPractice = (revision: number, held: boolean, reviewed = false) =>
     handle(db, { action: 'setPractice', ...desktop, revision, held, reviewed })
   await expect(handle(db, { action: 'setPractice', ...phone, revision: 1, held: true })).rejects.toThrow()
@@ -56,4 +57,27 @@ it('requires approval, keeps one controller, expires held inputs and revokes bot
   expect(await handle(db, { action: 'poll', ...desktop })).toMatchObject({ active: true, drive: -1 })
   await handle(db, { action: 'close', ...desktop })
   await expect(handle(db, { action: 'poll', ...phone })).rejects.toThrow()
+})
+
+it('answers a late, out-of-order input as stale without pausing the controls', async () => {
+  const host = await handle(db, { action: 'create' })
+  if (!('token' in host) || !host.token || !host.code) throw Error('No host ticket')
+  const joined = await handle(db, { action: 'join', code: host.code })
+  if (!('token' in joined) || !joined.token) throw Error('No controller')
+  const phone = { code: host.code, token: joined.token },
+    desktop = { code: host.code, token: host.token }
+  await handle(db, { action: 'approve', ...desktop })
+  const armed = await handle(db, { action: 'arm', ...phone })
+  if (!('seq' in armed) || !armed.seq) throw Error('No sequence')
+  const input = { action: 'input' as const, ...phone, drive: 1 as const, steer: 0 }
+  await handle(db, { ...input, seq: armed.seq + 2, steer: 0.5 })
+  expect(await handle(db, { ...input, seq: armed.seq + 1, steer: -1 })).toMatchObject({ stale: true })
+  expect(await handle(db, { action: 'poll', ...desktop })).toMatchObject({ active: true, drive: 1, steer: 0.5 })
+  await db
+    .update(controllerSessions)
+    .set({ updated: new Date(Date.now() - 2000) })
+    .where(eq(controllerSessions.code, host.code))
+  await expect(handle(db, { ...input, seq: armed.seq + 3 })).rejects.toMatchObject({ reason: 'lease' })
+  await handle(db, { action: 'setPractice', ...desktop, revision: 1, held: true })
+  await expect(handle(db, { ...input, seq: armed.seq + 2000 })).rejects.toMatchObject({ reason: 'paused' })
 })

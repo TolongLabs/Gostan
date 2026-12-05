@@ -28,7 +28,14 @@ export const command = z.discriminatedUnion('action', [
     steer: z.number().finite().min(-1).max(1)
   })
 ])
-export class ControllerError extends Error {}
+export class ControllerError extends Error {
+  constructor(
+    message: string,
+    readonly reason?: 'lease' | 'paused'
+  ) {
+    super(message)
+  }
+}
 export class SessionExpired extends ControllerError {
   constructor() {
     super('Pairing expired. Scan a new desktop code.')
@@ -130,8 +137,19 @@ export async function handleController(db: Db, c: z.infer<typeof command>) {
         )
       )
       .returning({ seq: sessions.seq })
-    if (!rows.length) throw new ControllerError('Controls paused. Enable them again.')
-    return { seq: rows[0].seq }
+    if (rows.length) return { seq: rows[0].seq }
+    // The phone sends without waiting for replies, so a slower packet can arrive after a newer one.
+    // Report it as stale; only a lapsed lease or a desktop pause stops the controls.
+    const [row] = await db
+      .select({ seq: sessions.seq, armed: sessions.armed, approved: sessions.approved, updated: sessions.updated })
+      .from(sessions)
+      .where(and(session, phone))
+    if (!row) throw new SessionExpired()
+    if (!row.approved || !row.armed) throw new ControllerError('Controls paused. Enable them again.', 'paused')
+    if (+row.updated <= +now - leaseMs)
+      throw new ControllerError('Connection was slow. Reconnecting controls…', 'lease')
+    if (row.seq >= c.seq) return { seq: row.seq, stale: true }
+    throw new ControllerError('Controls paused. Enable them again.', 'paused')
   }
   const [row] = await db.select().from(sessions).where(session)
   if (!row || (row.hostHash !== hash(c.token) && row.phoneHash !== hash(c.token))) throw new SessionExpired()
