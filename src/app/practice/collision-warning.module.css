@@ -1,9 +1,8 @@
 .notice {
-  position: fixed;
+  position: sticky;
   z-index: 45;
   inset-block-start: max(8px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  margin: 0 auto 8px;
   width: max-content;
   max-width: calc(100vw - 24px);
   padding: 8px 12px 4px;
@@ -14,6 +13,11 @@
   background: var(--bad);
   box-shadow: 0 3px 14px rgb(0 0 0 / 22%);
   text-align: center;
+}
+/* Keep the street below the warning when it appears, including the mirrors and camera controls. */
+.notice,
+.notice + div {
+  overflow-anchor: none;
 }
 .message {
   display: flex;

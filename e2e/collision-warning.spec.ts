@@ -29,6 +29,15 @@ async function expectCollision(page: Page, hits: number) {
   expect(box.y).toBeGreaterThanOrEqual(0)
   expect(box.y).toBeLessThanOrEqual(24)
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThanOrEqual(2)
+  for (const control of [page.locator('a[href*="/pair"]').first(), page.getByTitle('Change the camera view')]) {
+    const bounds = (await control.boundingBox())!
+    const overlaps =
+      box.x < bounds.x + bounds.width &&
+      box.x + box.width > bounds.x &&
+      box.y < bounds.y + bounds.height &&
+      box.y + box.height > bounds.y
+    expect(overlaps).toBe(false)
+  }
 }
 
 async function expectRestarted(page: Page) {
