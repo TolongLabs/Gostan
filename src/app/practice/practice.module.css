@@ -192,7 +192,13 @@
 /* Driver's Seat clears the street: only the view switch and the coach stay on top. The coach docks
    over the passenger side of the windscreen, portrait first, so it never covers the wheel or cluster. */
 .street[data-seated] .hudTop {
+  /* Level with the docked portrait, so the two read as a pair. */
+  top: 2.5%;
   visibility: hidden;
+}
+/* The other tools leave the layout too, so the View button sits flush top right. */
+.street[data-seated] .hudTools > :not(.viewSwitch) {
+  display: none;
 }
 .street[data-seated] .viewSwitch {
   visibility: visible;
