@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 import { vehicles, type VehicleId } from '@/lib/street/courses'
 
 // The seated head position the cabin is laid out from, in car-local metres.
@@ -62,7 +63,35 @@ function dialMarkings() {
   return new T.ShapeGeometry(marks)
 }
 
-export function buildCockpit(vehicle: VehicleId) {
+function dashGrain() {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  const pixels = context.createImageData(size, size)
+  const heights = Float32Array.from({ length: size * size }, () => Math.random())
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x
+      // Wrap the height samples at both seams before encoding the tangent-space normal.
+      const dx = heights[y * size + ((x + size - 1) % size)] - heights[y * size + ((x + 1) % size)]
+      const dy = heights[((y + 1) % size) * size + x] - heights[((y + size - 1) % size) * size + x]
+      const scale = 127.5 / Math.hypot(dx, dy, 1)
+      pixels.data[i * 4] = 127.5 + dx * scale
+      pixels.data[i * 4 + 1] = 127.5 + dy * scale
+      pixels.data[i * 4 + 2] = 127.5 + scale
+      pixels.data[i * 4 + 3] = 255
+    }
+  }
+  context.putImageData(pixels, 0, 0)
+  const texture = new T.CanvasTexture(canvas)
+  texture.wrapS = texture.wrapT = T.RepeatWrapping
+  texture.repeat.set(8, 8)
+  return texture
+}
+
+export function buildCockpit(vehicle: VehicleId, paint = 0xb5b0a4) {
   const { length, width, height } = vehicles[vehicle]
   const eye = anchor(vehicle)
   const group = new T.Group()
@@ -79,24 +108,35 @@ export function buildCockpit(vehicle: VehicleId) {
 
   // A mild self-light keeps the cabin readable in the car's shade without touching the street's lights.
   const plastic = (color: number, roughness = 0.85, metalness = 0) =>
-    new T.MeshStandardMaterial({ color, roughness, metalness, emissive: color, emissiveIntensity: 0.3 })
-  const leather = plastic(0x34362f, 0.45)
-  const fascia = plastic(0x5b5e57, 0.8)
-  const moulding = plastic(0x7a7d74)
-  const liner = plastic(0x7f7b71)
-  const trim = plastic(0xc3c8c8, 0.3, 0.55)
-  const charcoal = plastic(0x2f3230)
-  const lowerDash = plastic(0xb9b3a6)
-  charcoal.side = lowerDash.side = trim.side = T.DoubleSide
-  const upholstery = plastic(0x373b3c, 0.45)
+    new T.MeshStandardMaterial({ color, roughness, metalness, emissive: color, emissiveIntensity: 0.24 })
+  const leather = plastic(0x34383b, 0.55)
+  const fascia = plastic(0x606569, 0.73)
+  const moulding = plastic(0x8f918d)
+  const liner = plastic(0xc9c8c2, 0.96)
+  const trim = plastic(0xbec3c6, 0.38, 0.67)
+  const chrome = plastic(0xd4dadc, 0.25, 0.9)
+  const charcoal = plastic(0x41454a)
+  const upperDash = plastic(0x4a4e53, 0.8)
+  upperDash.normalMap = dashGrain()
+  upperDash.normalScale.set(0.18, 0.18)
+  upperDash.vertexColors = true
+  upperDash.addEventListener('dispose', () => upperDash.normalMap?.dispose())
+  const lowerDash = plastic(0xa9aaa6)
+  upperDash.side = lowerDash.side = trim.side = T.DoubleSide
+  const upholstery = plastic(0x3d4042, 0.58)
+  const fabric = plastic(0x393d41, 0.98)
+  const insert = plastic(0x737772, 0.98)
   const recess = plastic(0x171c1d)
   const carpet = plastic(0x373936, 0.98)
-  // Placeholder glass until the caller gives each pane its own mirror image.
-  const glass = new T.MeshBasicMaterial({ color: 0x5d6f78 })
-  const screen = plastic(0x23343c, 0.16, 0.18)
-  const paper = new T.MeshBasicMaterial({ color: 0xf4f0e5 })
-  const ink = new T.MeshBasicMaterial({ color: 0x23261f })
-  const needleTint = new T.MeshBasicMaterial({ color: 0xd2552c })
+  const enamel = plastic(paint, 0.26, 0.35)
+  const rubber = plastic(0x121517, 0.91)
+  const piano = plastic(0x212529, 0.1, 0.18)
+  const screen = plastic(0x101b22, 0.13, 0.14)
+  const readout = plastic(0x678b95, 0.55)
+  readout.emissiveIntensity = 0.6
+  const paper = plastic(0xdee1dc, 0.82)
+  const ink = plastic(0x262b2e)
+  const needleTint = plastic(0xd2552c)
   const cube = new T.BoxGeometry()
   const rounded = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
 
@@ -162,11 +202,24 @@ export function buildCockpit(vehicle: VehicleId) {
   function dashSurface(material: T.Material, profile: (z: number) => T.Path) {
     const vertices: number[] = []
     const indices: number[] = []
+    const uvs: number[] = []
+    const colors: number[] = []
     for (let i = 0; i <= 96; i++) {
       const z = span * (i / 48 - 1)
       const row = profile(z).getPoints(8)
+      let distance = 0
       for (let j = 0; j < row.length; j++) {
-        vertices.push(row[j].x + sweep(z), row[j].y, z)
+        const { x, y } = row[j]
+        vertices.push(x + sweep(z), y, z)
+        if (material === upperDash) {
+          if (j > 0) distance += row[j].distanceTo(row[j - 1])
+          uvs.push(z, distance)
+          const hood = 1 - T.MathUtils.smootherstep(Math.abs(z - eye.z), 0.076, 0.226)
+          const lip = -0.287 + 0.185 * hood
+          const underLip = 1 - T.MathUtils.smoothstep(y, lip - 0.045, lip)
+          const occlusion = 1 - 0.29 * hood * underLip - 0.22 * T.MathUtils.smoothstep(x, 0.98, 1.09)
+          colors.push(occlusion, occlusion, occlusion)
+        }
         if (i === 0 || j === 0) continue
         const d = i * row.length + j
         const a = d - row.length - 1
@@ -175,11 +228,15 @@ export function buildCockpit(vehicle: VehicleId) {
     }
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    if (colors.length) {
+      geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
+    }
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
     mesh(cabin, geometry, material, 0, 0, 0)
   }
-  dashSurface(charcoal, (z) => {
+  dashSurface(upperDash, (z) => {
     const brow = 1 - T.MathUtils.smootherstep(Math.abs(z - eye.z), 0.076, 0.226)
     const lip = -0.287 + 0.185 * brow
     const path = new T.Path()
@@ -252,35 +309,65 @@ export function buildCockpit(vehicle: VehicleId) {
     shape.holes.push(roundedRect(w - 2 * inset, h - 2 * inset, Math.max(0.004, r - inset), new T.Path()))
     return shape
   }
-  const shade = new T.MeshBasicMaterial({ color: 0x0b1012, transparent: true, opacity: 0.38, depthWrite: false })
-  const sheen = new T.MeshStandardMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.07,
-    roughness: 0.15,
-    metalness: 0.9,
-    depthWrite: false
-  })
+  const shade = plastic(0x191e20)
+  shade.transparent = true
+  shade.opacity = 0.32
+  shade.depthWrite = false
+  let exterior: T.Group | undefined
 
-  // The caller renders each mirror camera into its pane's map at pane.userData.aspect. The glass follows
-  // the housing outline inside a thin dark lip, 4 mm back, and its u is flipped as a mirror swaps sides.
-  function mirror(x: number, y: number, z: number, w: number, h: number, depth: number, yaw: number) {
-    const frame = panel(x, y, z, 0, yaw)
+  function mirror(x: number, y: number, z: number, w: number, h: number, yaw: number, wing: boolean) {
+    // The header mirror sits above the eye. Dip its face so its centre ray clears the rear hatch.
+    const tilt = wing ? 0 : 0.5 * Math.atan2(y, Math.hypot(x, z - eye.z)) + 0.018
+    const frame = panel(x, y, z, tilt, yaw)
     const r = Math.min(w, h) * 0.3,
       bezel = 0.011
-    mesh(frame, extrude(roundedRect(w, h, r) as T.Shape, depth), leather, 0, 0, -depth - 0.002)
-    mesh(frame, extrude(ring(w, h, r, bezel), 0.006), leather, 0, 0, -0.002)
+    const depth = wing ? 0.08 : 0.037
+    const bevel = wing ? 0.01 : 0.004
+    const shell = roundedRect(w - 2 * bevel, h - 2 * bevel, r - bevel) as T.Shape
+    mesh(frame, mould(shell, depth - 0.013 - 2 * bevel, bevel), wing ? enamel : recess, 0, 0, -depth + bevel)
+    mesh(frame, extrude(ring(w - 0.006, h - 0.006, r - 0.003, bezel - 0.003), 0.026), rubber, 0, 0, -0.016)
     const gw = w - 2 * bezel,
       gh = h - 2 * bezel
-    const surface = new T.ShapeGeometry(roundedRect(gw, gh, r - bezel) as T.Shape, 6)
-    const position = surface.getAttribute('position'),
-      uv = surface.getAttribute('uv')
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - position.getX(i) / gw, 0.5 + position.getY(i) / gh)
-    const pane = mesh(frame, surface, glass, 0, 0, 0)
-    pane.userData.aspect = gw / gh
-    // A darker edge band and a faint sheen read as glass rather than a flat picture.
-    mesh(frame, new T.ShapeGeometry(ring(gw, gh, r - bezel, 0.012), 6), shade, 0, 0, 0.001)
-    mesh(frame, surface, sheen, 0, 0, 0.0015)
+    const surface = new T.ShapeGeometry(roundedRect(gw, gh, r - bezel) as T.Shape, 12)
+    const pane = new Reflector(surface, {
+      color: 0xd8e2e8,
+      textureWidth: 512,
+      textureHeight: Math.round((512 * gh) / gw),
+      clipBias: 0.003,
+      multisample: 0
+    })
+    // Match the screen's shader programs and store display-ready pixels. RGBA8 requires unsigned bytes.
+    const rt = pane.getRenderTarget()
+    rt.texture.type = T.UnsignedByteType
+    rt.texture.colorSpace = T.SRGBColorSpace
+    rt.texture.internalFormat = 'RGBA8'
+    Object.assign(rt, { isXRRenderTarget: true })
+    const glass = pane.material as T.ShaderMaterial
+    glass.toneMapped = false
+    glass.fragmentShader = glass.fragmentShader
+      .replace('#include <colorspace_fragment>', '')
+      .replace('blendOverlay( base.rgb, color )', 'mix( base.rgb * color, blendOverlay( base.rgb, color ), 0.2 )')
+    glass.needsUpdate = true
+
+    const reflect = pane.onBeforeRender
+    pane.onBeforeRender = function (renderer, scene, camera, geometry, material, drawGroup) {
+      const cabinVisible = group.visible
+      const bodyVisible = exterior?.visible ?? false
+      group.visible = false
+      if (exterior) exterior.visible = true
+      try {
+        reflect.call(this, renderer, scene, camera, geometry, material, drawGroup)
+      } finally {
+        if (exterior) exterior.visible = bodyVisible
+        group.visible = cabinVisible
+      }
+    }
+    // The far glass pivots within its fixed shell. Its inboard edge picks up the flank from the RHD seat.
+    const carrier = new T.Group()
+    if (wing && z < 0) carrier.rotation.y = 0.06
+    frame.add(carrier)
+    carrier.add(pane)
+    mesh(carrier, new T.ShapeGeometry(ring(gw, gh, r - bezel, 0.004), 12), shade, 0, 0, 0.0005)
     return { position: frame.getWorldPosition(new T.Vector3()), pane }
   }
 
@@ -298,7 +385,7 @@ export function buildCockpit(vehicle: VehicleId) {
     belt.bezierCurveTo(-0.03, -0.352, -0.13, -0.442, -0.43, -0.448)
     belt.lineTo(back, -0.448)
     belt.closePath()
-    mesh(cabin, mould(belt, 0.054, 0.009), charcoal, 0, 0, sill - 0.027)
+    mesh(cabin, mould(belt, 0.054, 0.009), moulding, 0, 0, sill - 0.027)
     const armrest = new T.Shape()
     armrest.moveTo(-0.49, -0.433)
     armrest.bezierCurveTo(-0.44, -0.414, -0.12, -0.435, 0.14, -0.424)
@@ -326,20 +413,21 @@ export function buildCockpit(vehicle: VehicleId) {
     strut(cabin, liner, [1.035, -0.282, sign * (side - 0.028)], [header - 0.008, roof + 0.032, rail], 0.049, 0.037)
     strut(cabin, moulding, [-0.48, -0.23, sill], [-0.43, roof + 0.021, rail], 0.062, 0.05)
     box(cabin, liner, (back + header) / 2, roof + 0.009, rail, header - back, 0.056, 0.092)
+    box(cabin, liner, header - 0.17, roof - 0.009, rail * 0.57, 0.17, 0.025, 0.34).rotation.z = 0.045
     // Sail-mounted at the A-pillar base, slightly larger than life so the glass reads on a small screen.
     // The nearside one sits a little further back, clear of the left A-pillar from the leaning-in eye.
     const reach = sign < 0 ? 0.9 : 1.05
     // The stalk meets the housing ahead of the glass, so it never crosses the driver's view of it.
     strut(cabin, leather, [reach + 0.08, -0.25, skin], [reach + 0.06, -0.2, sign * (side + 0.12)], 0.037, 0.021)
     // Each glass is angled toward the driver; the far nearside one turns the most.
-    return mirror(reach, -0.14, sign * (width / 2 + 0.17), 0.3, 0.19, 0.1, sign < 0 ? 0.45 : -0.3)
+    return mirror(reach, -0.14, sign * (width / 2 + 0.17), 0.3, 0.19, sign < 0 ? 0.45 : -0.3, true)
   }
 
   const left = door(-1)
   const right = door(1)
   // Top centre, slightly toward the driver and clear of the docked coach, on a stalk from the header.
   strut(cabin, leather, [header - 0.01, roof + 0.03, 0.2], [0.63, roof - 0.085, 0.2], 0.017, 0.012)
-  const rear = mirror(0.62, roof - 0.12, 0.2, 0.26, 0.085, 0.037, 0.15)
+  const rear = mirror(0.62, roof - 0.12, 0.2, 0.26, 0.085, 0.15, false)
 
   // A shallow bezel follows the swept dash face. The blades share one piece of geometry.
   function vent(z: number, w: number) {
@@ -361,14 +449,43 @@ export function buildCockpit(vehicle: VehicleId) {
   }
   vent(-0.074, 0.142)
   vent(0.074, 0.142)
-  vent(-side + 0.098, 0.132)
-  vent(side - 0.098, 0.132)
+  const endVent = new T.CircleGeometry(0.043, 40)
+  const ventRim = new T.TorusGeometry(0.042, 0.0028, 8, 48)
+  for (const sign of [-1, 1]) {
+    const z = sign * (side - 0.098)
+    const frame = panel(0.713 + sweep(z), -0.316, z, -0.06, Math.atan((-0.076 * z) / (span * span)))
+    mesh(frame, endVent, recess, 0, 0, 0)
+    mesh(frame, ventRim, chrome, 0, 0, 0.003)
+    for (const y of [-0.022, -0.011, 0, 0.011, 0.022]) {
+      const chord = 2 * Math.sqrt(0.039 ** 2 - y ** 2)
+      box(frame, fascia, 0, y, 0.0015, chord, 0.003, 0.0035)
+    }
+    box(frame, trim, 0.004, 0, 0.004, 0.019, 0.0055, 0.004)
+  }
 
   // A slim bonded-glass display stands on a short plinth just above the dash.
   const display = panel(0.805, -0.203, 0, -0.12, 0.12)
   box(display, charcoal, 0, -0.067, -0.014, 0.121, 0.048, 0.033)
   mesh(display, mould(roundedRect(0.238, 0.116, 0.012) as T.Shape, 0.012, 0.0035), recess, 0, 0, -0.012)
   mesh(display, new T.ShapeGeometry(roundedRect(0.225, 0.102, 0.008) as T.Shape), screen, 0, 0.001, 0.004)
+  for (const [x, y, w] of [
+    [-0.048, 0.021, 0.082],
+    [-0.061, 0.01, 0.056],
+    [-0.07, -0.026, 0.038],
+    [0.071, 0.021, 0.032]
+  ]) {
+    box(display, readout, x, y, 0.0048, w, 0.003, 0.0009)
+  }
+
+  const climate = panel(0.741, -0.421, 0, -0.16)
+  mesh(climate, mould(roundedRect(0.241, 0.093, 0.015) as T.Shape, 0.039, 0.003), piano, 0, 0, -0.039)
+  const thumbwheel = new T.CylinderGeometry(0.023, 0.025, 0.014, 32).rotateX(Math.PI / 2)
+  const knobRim = new T.TorusGeometry(0.0235, 0.0018, 8, 32)
+  for (const x of [-0.076, 0.076]) {
+    mesh(climate, thumbwheel, charcoal, x, 0, 0.011)
+    mesh(climate, knobRim, trim, x, 0, 0.016)
+    box(climate, paper, x, 0.016, 0.0187, 0.0026, 0.007, 0.0016)
+  }
 
   // The tunnel climbs into the centre stack. The lever sits in an oval, tapered gaiter.
   const deck = floor + 0.235
@@ -380,7 +497,7 @@ export function buildCockpit(vehicle: VehicleId) {
   tunnel.lineTo(0.855, -0.459)
   tunnel.lineTo(0.855, floor)
   tunnel.closePath()
-  mesh(cabin, mould(tunnel, 0.196, 0.016), charcoal, 0, 0, -0.098)
+  mesh(cabin, mould(tunnel, 0.196, 0.016), moulding, 0, 0, -0.098)
   box(cabin, trim, 0.275, deck + 0.016, 0, 0.164, 0.01, 0.122)
   box(cabin, recess, 0.275, deck + 0.021, 0, 0.152, 0.011, 0.11)
   const folds = [
@@ -400,6 +517,22 @@ export function buildCockpit(vehicle: VehicleId) {
   strut(cabin, charcoal, [-0.169, deck + 0.019, 0.05], [-0.073, deck + 0.069, 0.05], 0.026, 0.017)
   strut(cabin, upholstery, [-0.076, deck + 0.067, 0.05], [0.046, deck + 0.098, 0.05], 0.019, 0.016)
   strut(cabin, trim, [0.044, deck + 0.098, 0.05], [0.053, deck + 0.1, 0.05], 0.01, 0.009)
+
+  for (const z of [-eye.z, eye.z]) {
+    const cushion = floor + 0.245
+    box(cabin, fabric, 0.017, cushion, z, 0.51, 0.112, 0.462)
+    box(cabin, insert, 0.032, cushion + 0.051, z, 0.43, 0.034, 0.305)
+    for (const bolster of [-0.19, 0.19]) {
+      box(cabin, fabric, 0.012, cushion + 0.059, z + bolster, 0.45, 0.069, 0.075)
+    }
+    const backrest = new T.Group()
+    backrest.position.set(-0.227, cushion + 0.303, z)
+    backrest.rotation.z = 0.16
+    cabin.add(backrest)
+    box(backrest, fabric, 0, 0, 0, 0.123, 0.528, 0.441)
+    box(backrest, insert, 0.059, 0.004, 0, 0.035, 0.447, 0.292)
+    box(backrest, fabric, -0.012, 0.347, 0, 0.127, 0.174, 0.246)
+  }
 
   // The dial carrier beds into the recess under the brow. Its face and both needles look along panel +z.
   const cluster = panel(0.8, -0.185, eye.z, T.MathUtils.degToRad(-15))
@@ -429,12 +562,26 @@ export function buildCockpit(vehicle: VehicleId) {
   const speed = dial(0.073)
   const revs = dial(-0.073)
   box(cluster, screen, 0, 0.003, 0, 0.033, 0.046, 0.008)
-  // The middle and lower-left segments are shared by r, n and d.
-  box(cluster, paper, 0, 0.003, 0.005, 0.015, 0.0026, 0.002)
-  box(cluster, paper, -0.008, -0.004, 0.005, 0.0026, 0.012, 0.002)
-  const lowerRight = box(cluster, paper, 0.008, -0.004, 0.005, 0.0026, 0.012, 0.002)
-  const upperRight = box(cluster, paper, 0.008, 0.011, 0.005, 0.0026, 0.012, 0.002)
-  const bottom = box(cluster, paper, 0, -0.011, 0.005, 0.015, 0.0026, 0.002)
+  // The centre display shows the selected gear as one large uppercase letter lit amber, as on an automatic.
+  const gears = { R: letter('R'), N: letter('N'), D: letter('D') }
+  const gearGlyph = new T.MeshBasicMaterial({ map: gears.N, transparent: true, toneMapped: false })
+  mesh(cluster, new T.PlaneGeometry(0.026, 0.034), gearGlyph, 0, 0.003, 0.0045)
+  function letter(text: string) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 84
+    const context = canvas.getContext('2d')
+    if (context) {
+      context.fillStyle = '#ffb347'
+      context.font = 'bold 72px system-ui, sans-serif'
+      context.textAlign = 'center'
+      context.textBaseline = 'middle'
+      context.fillText(text, 32, 46)
+    }
+    const texture = new T.CanvasTexture(canvas)
+    texture.colorSpace = T.SRGBColorSpace
+    return texture
+  }
 
   // Hub 0.6 m ahead of and 0.37 m below the eye. The column rakes forward and down into the dash, so the
   // wheel face leans back 23 degrees from vertical and points at the driver's chest.
@@ -480,7 +627,9 @@ export function buildCockpit(vehicle: VehicleId) {
     mesh(steeringWheel, wingPad, charcoal, 0, 0, -0.012).scale.x = sign
     mesh(steeringWheel, silverWing, trim, 0, 0, 0.006).scale.x = sign
     box(steeringWheel, recess, sign * 0.108, 0.006, 0.007, 0.046, 0.023, 0.006)
-    box(steeringWheel, fascia, sign * 0.109, 0.007, 0.012, 0.022, 0.009, 0.005)
+    for (const x of [0.097, 0.118]) {
+      box(steeringWheel, fascia, sign * x, 0.007, 0.012, 0.016, 0.012, 0.005)
+    }
   }
 
   // An open lower spoke leaves daylight between its two cast arms above the lower rim.
@@ -514,14 +663,16 @@ export function buildCockpit(vehicle: VehicleId) {
     const magnitude = Math.min(Math.abs(speedKmh), 60) / 60
     speed.rotation.z = dialLimit * (1 - 2 * magnitude)
     revs.rotation.z = dialLimit * (0.76 - 1.12 * magnitude)
-    lowerRight.visible = speedKmh >= 0
-    upperRight.visible = bottom.visible = speedKmh > 0
+    gearGlyph.map = speedKmh < 0 ? gears.R : speedKmh > 0 ? gears.D : gears.N
   }
   update(0, 0)
   return {
     group,
     mirrors: { left: left.position, rear: rear.position, right: right.position },
     panes: { left: left.pane, rear: rear.pane, right: right.pane },
+    setMirrorScene(body: T.Group) {
+      exterior = body
+    },
     update
   }
 }
