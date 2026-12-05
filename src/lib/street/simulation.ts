@@ -16,23 +16,32 @@ export type Stage = { lengths: number; cue: Cue; walkers: Walker[] }
 export type Mix = { stages: Stage[]; names?: string[] }
 /** Bounds on every stage value: up to 3 people, starting within 6 s, walking 0.8 to 1.5 m/s. */
 export const stageBounds = { people: 3, lastTick: 360, slowest: 0.8, fastest: 1.5 }
-export function validStage(s: Stage) {
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+export function validStage(s: unknown): s is Stage {
   return (
+    object(s) &&
+    typeof s.lengths === 'number' &&
     [1, 2, 3].includes(s.lengths) &&
-    cues.includes(s.cue) &&
+    (s.cue === 'auto' || s.cue === 'request' || s.cue === 'off') &&
+    Array.isArray(s.walkers) &&
     s.walkers.length <= stageBounds.people &&
-    s.walkers.every(
+    Array.from(s.walkers).every(
       (w) =>
+        object(w) &&
+        typeof w.startTick === 'number' &&
         Number.isInteger(w.startTick) &&
         w.startTick >= 0 &&
         w.startTick <= stageBounds.lastTick &&
+        typeof w.speed === 'number' &&
         w.speed >= stageBounds.slowest &&
         w.speed <= stageBounds.fastest
     )
   )
 }
-export function validMix(m: Mix) {
-  return m.stages.length === 3 && m.stages.every(validStage)
+export function validMix(m: unknown): m is Pick<Mix, 'stages'> {
+  return object(m) && Array.isArray(m.stages) && m.stages.length === 3 && Array.from(m.stages).every(validStage)
 }
 const fullLock = 0.58
 function turnMarkerX(course: CourseId, vehicle: VehicleId) {

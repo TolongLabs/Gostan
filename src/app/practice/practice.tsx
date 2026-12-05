@@ -5,7 +5,8 @@ import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/c
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
 import { CourseMap } from './course-map'
 import { condition, type Mix, type Trigger, type State } from '@/lib/street/simulation'
-import { drillStepNames, summary } from '@/lib/street/compose'
+import { summary } from '@/lib/street/compose'
+import { customStepName } from '@/lib/street/journal-drill'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
@@ -61,7 +62,7 @@ export function Practice({
   onPlan
 }: {
   livePortrait: boolean
-  /** A composed drill replaces the single-worry ladder; `initialTrigger` still names it for the journal. */
+  /** A composed drill replaces the single-worry ladder; `initialTrigger` still guides the coach. */
   drill?: Mix
   onPlan?: () => void
   initialCourse?: CourseId
@@ -120,17 +121,17 @@ export function Practice({
     mute = useRef(false),
     reviewing = useRef(false)
   function keep(track: Attempt) {
-    // The journal names single-worry ladders; a composed drill has no such name, so it is not kept.
-    if (composed.current) return
     if (!attemptId.current) attemptId.current = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
+    const exercise = composed.current ?? config.current.trigger
     saveAttempt(
       attemptId.current,
       config.current.trigger,
       config.current.step,
       track,
-      turnError(track, replay(config.current.trigger, config.current.step, false, track.course, track.vehicle)),
+      turnError(track, replay(exercise, config.current.step, false, track.course, track.vehicle)),
       track.course,
-      track.vehicle
+      track.vehicle,
+      composed.current
     )
   }
   function say(cue: CoachCue) {
@@ -339,7 +340,7 @@ export function Practice({
       const link = new URL(window.location.href)
       link.searchParams.set('course', nextSetup.course)
       link.searchParams.set('vehicle', nextSetup.vehicle)
-      link.searchParams.set('ladder', trigger)
+      if (!drill) link.searchParams.set('ladder', trigger)
       link.searchParams.set('step', '1')
       window.history.replaceState(window.history.state, '', link)
     }
@@ -435,7 +436,7 @@ export function Practice({
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
-              <h1>{drill ? (drill.names?.[step] ?? drillStepNames[step]) : stepNames[trigger][step]}</h1>
+              <h1>{drill ? (drill.names?.[step] ?? customStepName(step)) : stepNames[trigger][step]}</h1>
               <a className={styles.setupLink} href="#practice-setup">
                 {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
               </a>
@@ -682,6 +683,8 @@ export function Practice({
             <p>
               {reading.source} · “{reading.cause}”
             </p>
+          ) : drill ? (
+            <p>Custom drill</p>
           ) : (
             <label className={styles.drill}>
               Saved example{' '}
