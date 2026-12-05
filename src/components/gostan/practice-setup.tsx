@@ -1,5 +1,5 @@
 'use client'
-import { useId } from 'react'
+import { useId, useRef, useState } from 'react'
 import { courses, vehicles, isVehicleId, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { Glyph } from './brand'
 
@@ -17,6 +17,14 @@ export function PracticeSetupPicker({
   onChange: (next: PracticeSetup) => void
 }) {
   const group = useId()
+  const [draft, setDraft] = useState<PracticeSetup | null>(null)
+  const selection = draft ?? setup
+  const changed = selection.course !== setup.course || selection.vehicle !== setup.vehicle
+  const drive = useRef<HTMLButtonElement>(null)
+  function choose(next: PracticeSetup) {
+    if (onDrive) setDraft(next)
+    else onChange(next)
+  }
   return (
     <section className="ll-course-picker" id="practice-setup" aria-label="Practice setup">
       <fieldset>
@@ -27,9 +35,9 @@ export function PracticeSetupPicker({
               <input
                 type="radio"
                 name={group}
-                checked={setup.course === id}
+                checked={selection.course === id}
                 aria-label={courses[id].name}
-                onChange={() => onChange({ ...setup, course: id })}
+                onChange={() => choose({ ...selection, course: id })}
               />
               <span aria-hidden="true" className={'ll-course-still ll-course-' + id} />
               <span className="ll-course-title">
@@ -47,9 +55,9 @@ export function PracticeSetupPicker({
         <label className="ll-vehicle-choice">
           <span>Practice Vehicle</span>
           <select
-            value={setup.vehicle}
+            value={selection.vehicle}
             onChange={(e) => {
-              if (isVehicleId(e.target.value)) onChange({ ...setup, vehicle: e.target.value })
+              if (isVehicleId(e.target.value)) choose({ ...selection, vehicle: e.target.value })
             }}
           >
             {Object.entries(vehicles).map(([id, model]) => (
@@ -60,9 +68,36 @@ export function PracticeSetupPicker({
           </select>
         </label>
         {onDrive && (
-          <button className="ll-action" onClick={onDrive}>
-            Drive this setup
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {changed && (
+              <p id={`${group}-effect`} className="basis-full text-sm">
+                Changing setup starts step 1 and ends your current attempt.
+              </p>
+            )}
+            <button
+              ref={drive}
+              className="ll-action"
+              aria-describedby={changed ? `${group}-effect` : undefined}
+              onClick={() => {
+                if (changed) onChange(selection)
+                setDraft(null)
+                onDrive()
+              }}
+            >
+              Drive this setup
+            </button>
+            {changed && (
+              <button
+                className="ll-soft"
+                onClick={() => {
+                  setDraft(null)
+                  drive.current?.focus()
+                }}
+              >
+                Keep current setup
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>
