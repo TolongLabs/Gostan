@@ -28,6 +28,16 @@ function extrude(shape: T.Shape, depth: number) {
   return new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 5 })
 }
 
+function mould(shape: T.Shape, depth: number, radius: number) {
+  return new T.ExtrudeGeometry(shape, {
+    depth,
+    bevelSize: radius,
+    bevelThickness: radius,
+    bevelSegments: 3,
+    curveSegments: 12
+  })
+}
+
 const dialLimit = T.MathUtils.degToRad(125)
 
 function dialMarkings() {
@@ -73,12 +83,17 @@ export function buildCockpit(vehicle: VehicleId) {
   const leather = plastic(0x34362f, 0.45)
   const fascia = plastic(0x5b5e57, 0.8)
   const moulding = plastic(0x7a7d74)
-  const beige = plastic(0xc9c0ad)
   const liner = plastic(0x7f7b71)
   const trim = plastic(0xc3c8c8, 0.3, 0.55)
+  const charcoal = plastic(0x2f3230)
+  const lowerDash = plastic(0xb9b3a6)
+  charcoal.side = lowerDash.side = trim.side = T.DoubleSide
+  const upholstery = plastic(0x373b3c, 0.45)
+  const recess = plastic(0x171c1d)
+  const carpet = plastic(0x373936, 0.98)
   // Placeholder glass until the caller gives each pane its own mirror image.
   const glass = new T.MeshBasicMaterial({ color: 0x5d6f78 })
-  const screen = new T.MeshStandardMaterial({ color: 0x232b2b, emissive: 0x10191c, roughness: 0.22 })
+  const screen = plastic(0x23343c, 0.16, 0.18)
   const paper = new T.MeshBasicMaterial({ color: 0xf4f0e5 })
   const ink = new T.MeshBasicMaterial({ color: 0x23261f })
   const needleTint = new T.MeshBasicMaterial({ color: 0xd2552c })
@@ -140,24 +155,56 @@ export function buildCockpit(vehicle: VehicleId) {
     return mesh(cabin, extrude(outline(points), span), material, 0, 0, z)
   }
 
-  // The cowl, toe board and floor overlap the door skins at both ends.
-  crossSection(
-    [
-      [0.71, -0.355],
-      [0.715, -0.319],
-      [0.748, -0.291],
-      [0.8, -0.272],
-      [0.89, -0.271],
-      [1.065, -0.295],
-      [1.075, -0.325],
-      [1.075, -0.57],
-      [0.8, -0.57],
-      [0.734, -0.465]
-    ],
-    -side - 0.025,
-    2 * side + 0.05,
-    fascia
-  )
+  // Sweep the dash between the door skins. Each transverse row shares vertices with its
+  // neighbours so the brow blends into the passenger shelf and catches a continuous highlight.
+  const span = side + 0.035
+  const sweep = (z: number) => 0.038 * (1 - (z / span) ** 2)
+  function dashSurface(material: T.Material, profile: (z: number) => T.Path) {
+    const vertices: number[] = []
+    const indices: number[] = []
+    for (let i = 0; i <= 96; i++) {
+      const z = span * (i / 48 - 1)
+      const row = profile(z).getPoints(8)
+      for (let j = 0; j < row.length; j++) {
+        vertices.push(row[j].x + sweep(z), row[j].y, z)
+        if (i === 0 || j === 0) continue
+        const d = i * row.length + j
+        const a = d - row.length - 1
+        indices.push(a, d - 1, d, a, d, a + 1)
+      }
+    }
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    mesh(cabin, geometry, material, 0, 0, 0)
+  }
+  dashSurface(charcoal, (z) => {
+    const brow = 1 - T.MathUtils.smootherstep(Math.abs(z - eye.z), 0.076, 0.226)
+    const lip = -0.287 + 0.185 * brow
+    const path = new T.Path()
+    path.moveTo(0.722, -0.354)
+    path.bezierCurveTo(0.723, -0.331, 0.727 + 0.122 * brow, -0.321, 0.731 + 0.126 * brow, -0.301)
+    path.bezierCurveTo(0.733 + 0.126 * brow, lip - 0.02, 0.718 + 0.025 * brow, lip - 0.024, 0.718 + 0.025 * brow, lip)
+    path.bezierCurveTo(0.718 + 0.025 * brow, lip + 0.019, 0.778, lip + 0.024, 0.825, lip + 0.022)
+    path.bezierCurveTo(0.925, lip + 0.018, 0.998, -0.272, 1.09, -0.283)
+    path.lineTo(1.09, -0.355)
+    return path
+  })
+  dashSurface(trim, () => {
+    const path = new T.Path()
+    path.moveTo(0.725, -0.362)
+    path.bezierCurveTo(0.715, -0.362, 0.715, -0.353, 0.723, -0.353)
+    return path
+  })
+  dashSurface(lowerDash, () => {
+    const path = new T.Path()
+    path.moveTo(1.09, -0.555)
+    path.lineTo(0.855, -0.555)
+    path.bezierCurveTo(0.797, -0.555, 0.752, -0.51, 0.735, -0.461)
+    path.bezierCurveTo(0.721, -0.422, 0.718, -0.384, 0.724, -0.36)
+    return path
+  })
   crossSection(
     [
       [0.81, -0.54],
@@ -167,9 +214,9 @@ export function buildCockpit(vehicle: VehicleId) {
     ],
     -side - 0.025,
     2 * side + 0.05,
-    leather
+    carpet
   )
-  box(cabin, leather, (back + 1.075) / 2, floor, 0, 1.075 - back, 0.055, 2 * side + 0.08, cube)
+  box(cabin, carpet, (back + 1.075) / 2, floor, 0, 1.075 - back, 0.055, 2 * side + 0.08, cube)
   box(cabin, fascia, back, (floor - 0.22) / 2, 0, 0.065, -0.22 - floor, 2 * side + 0.08, cube)
 
   crossSection(
@@ -241,12 +288,41 @@ export function buildCockpit(vehicle: VehicleId) {
     const sill = sign * side
     const rail = sign * roofSide
     const skin = sign * (side + 0.015)
-    box(cabin, beige, (back + 1.045) / 2, (floor - 0.225) / 2, skin, 1.045 - back, -0.225 - floor, 0.075, cube)
-    box(cabin, moulding, (back + 1.045) / 2, -0.239, sill, 1.045 - back, 0.039, 0.08)
-    box(cabin, beige, 0.09, -0.458, sign * (side - 0.019), 1.12, 0.31, 0.06)
-    box(cabin, fascia, -0.015, -0.432, sign * (side - 0.056), 0.57, 0.064, 0.105)
-    box(cabin, leather, 0.341, -0.337, sign * (side - 0.048), 0.162, 0.065, 0.025)
-    box(cabin, trim, 0.345, -0.329, sign * (side - 0.062), 0.109, 0.016, 0.014).rotation.z = 0.09
+    box(cabin, lowerDash, (back + 1.045) / 2, (floor - 0.24) / 2, skin, 1.045 - back, -0.24 - floor, 0.075, cube)
+    // The belt rolls over the sill and drops into a padded elbow rest towards the back.
+    const belt = new T.Shape()
+    belt.moveTo(back, -0.23)
+    belt.lineTo(1.04, -0.23)
+    belt.lineTo(1.04, -0.353)
+    belt.bezierCurveTo(0.7, -0.369, 0.44, -0.299, 0.28, -0.324)
+    belt.bezierCurveTo(-0.03, -0.352, -0.13, -0.442, -0.43, -0.448)
+    belt.lineTo(back, -0.448)
+    belt.closePath()
+    mesh(cabin, mould(belt, 0.054, 0.009), charcoal, 0, 0, sill - 0.027)
+    const armrest = new T.Shape()
+    armrest.moveTo(-0.49, -0.433)
+    armrest.bezierCurveTo(-0.44, -0.414, -0.12, -0.435, 0.14, -0.424)
+    armrest.quadraticCurveTo(0.32, -0.418, 0.405, -0.367)
+    armrest.quadraticCurveTo(0.453, -0.364, 0.423, -0.406)
+    armrest.bezierCurveTo(0.29, -0.49, 0.05, -0.507, -0.43, -0.492)
+    armrest.quadraticCurveTo(-0.51, -0.482, -0.49, -0.433)
+    mesh(cabin, mould(armrest, 0.093, 0.013), upholstery, 0, 0, sign * (side - 0.056) - 0.0465)
+    box(cabin, recess, 0.353, -0.342, sign * (side - 0.035), 0.168, 0.05, 0.016)
+    const pull = new T.CatmullRomCurve3([
+      new T.Vector3(0.278, -0.337, sign * (side - 0.037)),
+      new T.Vector3(0.293, -0.349, sign * (side - 0.07)),
+      new T.Vector3(0.391, -0.335, sign * (side - 0.073)),
+      new T.Vector3(0.418, -0.329, sign * (side - 0.037))
+    ])
+    mesh(cabin, new T.TubeGeometry(pull, 20, 0.0065, 10), trim, 0, 0, 0)
+    if (sign > 0) {
+      box(cabin, recess, 0.108, -0.414, side - 0.061, 0.131, 0.009, 0.053).rotation.z = 0.04
+      for (const x of [0.082, 0.136]) {
+        for (const z of [side - 0.074, side - 0.05]) {
+          box(cabin, fascia, x, -0.407 + 0.04 * (x - 0.108), z, 0.038, 0.011, 0.017).rotation.z = -0.12
+        }
+      }
+    }
     strut(cabin, liner, [1.035, -0.282, sign * (side - 0.028)], [header - 0.008, roof + 0.032, rail], 0.049, 0.037)
     strut(cabin, moulding, [-0.48, -0.23, sill], [-0.43, roof + 0.021, rail], 0.062, 0.05)
     box(cabin, liner, (back + header) / 2, roof + 0.009, rail, header - back, 0.056, 0.092)
@@ -265,55 +341,69 @@ export function buildCockpit(vehicle: VehicleId) {
   strut(cabin, leather, [header - 0.01, roof + 0.03, 0.2], [0.63, roof - 0.085, 0.2], 0.017, 0.012)
   const rear = mirror(0.62, roof - 0.12, 0.2, 0.26, 0.085, 0.037, 0.15)
 
-  function vent(frame: T.Group, x: number, y: number, w: number, h: number) {
-    box(frame, leather, x, y, 0, w, h, 0.016)
-    for (const offset of [-0.22, 0.22]) box(frame, trim, x, y + offset * h, 0.009, w * 0.88, 0.004, 0.006)
+  // A shallow bezel follows the swept dash face. The blades share one piece of geometry.
+  function vent(z: number, w: number) {
+    const yaw = Math.atan((-0.076 * z) / (span * span))
+    const frame = panel(0.715 + sweep(z), -0.325, z, -0.045, yaw)
+    mesh(frame, mould(roundedRect(w, 0.036, 0.016) as T.Shape, 0.012, 0.0015), fascia, 0, 0, -0.012)
+    mesh(frame, new T.ShapeGeometry(roundedRect(w - 0.006, 0.03, 0.013) as T.Shape), recess, 0, 0, 0.001)
+    const blades = [-0.0075, 0, 0.0075].map((y) => {
+      const half = w / 2 - 0.009 - Math.abs(y) * 0.34
+      return outline([
+        [-half, y - 0.0012],
+        [half, y - 0.0012],
+        [half, y + 0.0012],
+        [-half, y + 0.0012]
+      ])
+    })
+    mesh(frame, new T.ShapeGeometry(blades), trim, 0, 0, 0.0024)
+    box(frame, fascia, w * 0.14, 0, 0.004, 0.022, 0.007, 0.005)
   }
+  vent(-0.074, 0.142)
+  vent(0.074, 0.142)
+  vent(-side + 0.098, 0.132)
+  vent(side - 0.098, 0.132)
 
-  const stack = panel(0.694, -0.375, 0, -0.2)
-  box(stack, moulding, 0, 0, -0.037, 0.27, 0.188, 0.082)
-  box(stack, trim, 0, -0.02, 0.009, 0.209, 0.116, 0.012)
-  box(stack, screen, 0, -0.02, 0.016, 0.2, 0.106, 0.01)
-  vent(stack, -0.057, 0.061, 0.102, 0.029)
-  vent(stack, 0.057, 0.061, 0.102, 0.029)
-  const passenger = panel(0.71, -0.35, -side / 2)
-  vent(passenger, -side / 2 + 0.132, 0.012, 0.128, 0.045)
-  box(passenger, trim, 0.066, 0.015, 0, side - 0.35, 0.007, 0.008)
-  box(cabin, leather, 0.72, -0.401, -side / 2, 0.02, 0.007, side - 0.2)
-  box(cabin, beige, 0.07, floor + 0.095, 0, 1.07, 0.2, 0.237)
-  const consoleTop = floor + 0.195
-  box(cabin, trim, 0.288, consoleTop, 0, 0.181, 0.015, 0.13)
-  box(cabin, leather, 0.288, consoleTop + 0.01, 0, 0.154, 0.014, 0.102)
-  strut(cabin, trim, [0.31, consoleTop, 0], [0.28, consoleTop + 0.12, 0], 0.018, 0.012)
-  box(cabin, leather, 0.28, consoleTop + 0.127, 0, 0.067, 0.054, 0.051)
-  strut(cabin, leather, [-0.12, consoleTop, 0.057], [0.048, consoleTop + 0.063, 0.057], 0.026, 0.021)
+  // A slim bonded-glass display stands on a short plinth just above the dash.
+  const display = panel(0.805, -0.203, 0, -0.12, 0.12)
+  box(display, charcoal, 0, -0.067, -0.014, 0.121, 0.048, 0.033)
+  mesh(display, mould(roundedRect(0.238, 0.116, 0.012) as T.Shape, 0.012, 0.0035), recess, 0, 0, -0.012)
+  mesh(display, new T.ShapeGeometry(roundedRect(0.225, 0.102, 0.008) as T.Shape), screen, 0, 0.001, 0.004)
 
-  // The cluster's lower edge sits just above the top of the rim, as seen from the eye.
+  // The tunnel climbs into the centre stack. The lever sits in an oval, tapered gaiter.
+  const deck = floor + 0.235
+  const tunnel = new T.Shape()
+  tunnel.moveTo(-0.48, floor)
+  tunnel.quadraticCurveTo(-0.499, deck - 0.01, -0.399, deck)
+  tunnel.bezierCurveTo(-0.16, deck + 0.007, 0.155, deck, 0.36, deck)
+  tunnel.bezierCurveTo(0.558, deck, 0.654, -0.474, 0.775, -0.442)
+  tunnel.lineTo(0.855, -0.459)
+  tunnel.lineTo(0.855, floor)
+  tunnel.closePath()
+  mesh(cabin, mould(tunnel, 0.196, 0.016), charcoal, 0, 0, -0.098)
+  box(cabin, trim, 0.275, deck + 0.016, 0, 0.164, 0.01, 0.122)
+  box(cabin, recess, 0.275, deck + 0.021, 0, 0.152, 0.011, 0.11)
+  const folds = [
+    new T.Vector2(0.069, 0),
+    new T.Vector2(0.066, 0.009),
+    new T.Vector2(0.047, 0.023),
+    new T.Vector2(0.041, 0.04),
+    new T.Vector2(0.021, 0.055),
+    new T.Vector2(0.014, 0.076)
+  ]
+  const boot = mesh(cabin, new T.LatheGeometry(folds, 32), upholstery, 0.276, deck + 0.024, 0)
+  boot.scale.z = 0.73
+  boot.rotation.z = 0.17
+  strut(cabin, trim, [0.264, deck + 0.093, 0], [0.255, deck + 0.151, 0], 0.013, 0.011)
+  box(cabin, upholstery, 0.253, deck + 0.153, 0, 0.065, 0.047, 0.051).rotation.z = 0.16
+  box(cabin, recess, -0.073, deck + 0.02, 0.05, 0.226, 0.013, 0.058)
+  strut(cabin, charcoal, [-0.169, deck + 0.019, 0.05], [-0.073, deck + 0.069, 0.05], 0.026, 0.017)
+  strut(cabin, upholstery, [-0.076, deck + 0.067, 0.05], [0.046, deck + 0.098, 0.05], 0.019, 0.016)
+  strut(cabin, trim, [0.044, deck + 0.098, 0.05], [0.053, deck + 0.1, 0.05], 0.01, 0.009)
+
+  // The dial carrier beds into the recess under the brow. Its face and both needles look along panel +z.
   const cluster = panel(0.8, -0.185, eye.z, T.MathUtils.degToRad(-15))
-  function arch(shape: T.Shape, w: number, h: number) {
-    shape.lineTo(-w, 0.013)
-    shape.quadraticCurveTo(-w, h, -0.081, h)
-    shape.quadraticCurveTo(0, h + 0.01, 0.081, h)
-    shape.quadraticCurveTo(w, h, w, 0.013)
-  }
-  const pod = new T.Shape()
-  pod.moveTo(-0.157, -0.085)
-  arch(pod, 0.157, 0.066)
-  pod.lineTo(0.157, -0.085)
-  pod.closePath()
-  mesh(cluster, extrude(pod, 0.113), leather, 0, 0, -0.127)
-  const hood = new T.Shape()
-  hood.moveTo(-0.162, -0.081)
-  arch(hood, 0.162, 0.074)
-  hood.lineTo(0.162, -0.081)
-  hood.lineTo(0.152, -0.081)
-  hood.lineTo(0.152, 0.013)
-  hood.quadraticCurveTo(0.152, 0.064, 0.081, 0.064)
-  hood.quadraticCurveTo(0, 0.074, -0.081, 0.064)
-  hood.quadraticCurveTo(-0.152, 0.064, -0.152, 0.013)
-  hood.lineTo(-0.152, -0.081)
-  hood.closePath()
-  mesh(cluster, extrude(hood, 0.135), fascia, 0, 0, -0.116)
+  mesh(cluster, mould(roundedRect(0.281, 0.139, 0.064) as T.Shape, 0.081, 0.003), recess, 0, -0.003, -0.087)
 
   const dialFace = new T.CircleGeometry(0.049, 40)
   const dialRing = new T.RingGeometry(0.0485, 0.052, 40)
@@ -349,60 +439,75 @@ export function buildCockpit(vehicle: VehicleId) {
   // Hub 0.6 m ahead of and 0.37 m below the eye. The column rakes forward and down into the dash, so the
   // wheel face leans back 23 degrees from vertical and points at the driver's chest.
   const column = panel(0.6, -0.37, eye.z, T.MathUtils.degToRad(-23))
-  strut(column, leather, [0, 0, -0.076], [0, 0, -0.014], 0.041, 0.033)
-  strut(column, fascia, [0, 0, -0.06], [0, 0, -0.3], 0.042, 0.05)
-  strut(column, leather, [0.026, 0, -0.069], [0.155, 0.035, -0.079], 0.009, 0.014)
+  strut(column, recess, [0, 0, -0.075], [0, 0, -0.012], 0.044, 0.036)
+  box(column, charcoal, 0, -0.004, -0.173, 0.117, 0.092, 0.234)
+  for (const sign of [-1, 1]) {
+    strut(column, charcoal, [sign * 0.046, 0.005, -0.084], [sign * 0.119, 0.022, -0.09], 0.008, 0.01)
+    strut(column, upholstery, [sign * 0.117, 0.022, -0.09], [sign * 0.176, 0.034, -0.076], 0.013, 0.015)
+  }
   const steeringWheel = new T.Group()
   column.add(steeringWheel)
-  // A 0.37 m rim on a 0.03 m tube.
-  mesh(steeringWheel, new T.TorusGeometry(0.17, 0.015, 12, 56), leather, 0, 0, 0)
-  const spoke = outline([
-    [0.042, 0.023],
-    [0.161, 0.022],
-    [0.166, 0.005],
-    [0.142, -0.015],
-    [0.063, -0.04],
-    [0.04, -0.026]
-  ])
-  const spokeGeometry = extrude(spoke, 0.018)
-  for (const sign of [-1, 1]) {
-    mesh(steeringWheel, spokeGeometry, trim, 0, 0, -0.009).scale.x = sign
-    box(steeringWheel, trim, sign * 0.111, -0.007, 0.01, 0.078, 0.005, 0.004).rotation.z = sign * 0.19
+  // Thicken only the inside of the rim for the two thumb rests, preserving its 370 mm outer diameter.
+  const rim = new T.TorusGeometry(0.17, 0.015, 20, 96)
+  const rimPoints = rim.getAttribute('position')
+  for (let i = 0; i < rimPoints.count; i++) {
+    const x = rimPoints.getX(i)
+    const y = rimPoints.getY(i)
+    const radius = Math.hypot(x, y)
+    const grip = Math.exp(-(((Math.atan2(y, Math.abs(x)) - 0.36) / 0.19) ** 2))
+    const taper = 1 - (0.009 * grip * Math.max(0, (0.17 - radius) / 0.015)) / radius
+    rimPoints.setXY(i, x * taper, y * taper)
   }
-  mesh(
-    steeringWheel,
-    extrude(
-      outline([
-        [-0.038, -0.034],
-        [0.038, -0.034],
-        [0.017, -0.168],
-        [-0.017, -0.168]
-      ]),
-      0.018
-    ),
-    trim,
-    0,
-    0,
-    -0.01
-  )
-  const hub = new T.Shape()
-  hub.moveTo(-0.048, 0.043)
-  hub.quadraticCurveTo(-0.076, 0.043, -0.071, 0.014)
-  hub.quadraticCurveTo(-0.064, -0.054, -0.028, -0.057)
-  hub.quadraticCurveTo(0, -0.063, 0.028, -0.057)
-  hub.quadraticCurveTo(0.064, -0.054, 0.071, 0.014)
-  hub.quadraticCurveTo(0.076, 0.043, 0.048, 0.043)
-  hub.closePath()
-  const cushion = new T.ExtrudeGeometry(hub, {
-    depth: 0.026,
-    bevelSize: 0.005,
-    bevelThickness: 0.006,
-    bevelSegments: 2,
-    curveSegments: 5
-  })
-  mesh(steeringWheel, cushion, fascia, 0, 0, -0.006)
-  mesh(steeringWheel, cushion, leather, 0, 0.001, 0.017).scale.set(0.92, 0.9, 0.65)
-  mesh(steeringWheel, new T.TorusGeometry(0.168, 0.018, 10, 4, 0.058), trim, 0, 0, 0).rotation.z = Math.PI / 2 - 0.029
+  rim.computeVertexNormals()
+  mesh(steeringWheel, rim, upholstery, 0, 0, 0)
+
+  // The padded side spokes carry thumb switches. A narrow satin return follows their lower edge.
+  const wing = new T.Shape()
+  wing.moveTo(0.041, 0.021)
+  wing.bezierCurveTo(0.074, 0.033, 0.124, 0.015, 0.159, 0.036)
+  wing.quadraticCurveTo(0.168, 0.028, 0.166, -0.005)
+  wing.bezierCurveTo(0.147, -0.015, 0.093, -0.021, 0.054, -0.045)
+  wing.closePath()
+  const wingPad = mould(wing, 0.014, 0.004)
+  const inlay = new T.Shape()
+  inlay.moveTo(0.053, -0.035)
+  inlay.quadraticCurveTo(0.105, -0.01, 0.155, -0.006)
+  inlay.quadraticCurveTo(0.147, -0.015, 0.119, -0.019)
+  inlay.quadraticCurveTo(0.084, -0.025, 0.052, -0.043)
+  inlay.closePath()
+  const silverWing = mould(inlay, 0.002, 0.0008)
+  for (const sign of [-1, 1]) {
+    mesh(steeringWheel, wingPad, charcoal, 0, 0, -0.012).scale.x = sign
+    mesh(steeringWheel, silverWing, trim, 0, 0, 0.006).scale.x = sign
+    box(steeringWheel, recess, sign * 0.108, 0.006, 0.007, 0.046, 0.023, 0.006)
+    box(steeringWheel, fascia, sign * 0.109, 0.007, 0.012, 0.022, 0.009, 0.005)
+  }
+
+  // An open lower spoke leaves daylight between its two cast arms above the lower rim.
+  const fork = new T.Shape()
+  fork.moveTo(-0.048, -0.033)
+  fork.quadraticCurveTo(-0.036, -0.082, -0.019, -0.16)
+  fork.quadraticCurveTo(0, -0.171, 0.019, -0.16)
+  fork.quadraticCurveTo(0.036, -0.082, 0.048, -0.033)
+  fork.closePath()
+  const opening = new T.Path()
+  opening.moveTo(-0.027, -0.052)
+  opening.quadraticCurveTo(-0.017, -0.101, 0, -0.138)
+  opening.quadraticCurveTo(0.017, -0.101, 0.027, -0.052)
+  opening.closePath()
+  fork.holes.push(opening)
+  mesh(steeringWheel, mould(fork, 0.01, 0.0025), trim, 0, 0, -0.009)
+
+  // Taper the lower half of the domed airbag cover into a rounded shield.
+  const pad = new T.SphereGeometry(1, 48, 28)
+  const padPoints = pad.getAttribute('position')
+  for (let i = 0; i < padPoints.count; i++) {
+    const y = padPoints.getY(i)
+    padPoints.setX(i, padPoints.getX(i) * (1 + 0.29 * y))
+  }
+  pad.computeVertexNormals()
+  mesh(steeringWheel, pad, recess, 0, -0.004, 0.002).scale.set(0.084, 0.068, 0.024)
+  mesh(steeringWheel, pad, upholstery, 0, -0.003, 0.011).scale.set(0.081, 0.065, 0.028)
 
   function update(wheel: number, speedKmh: number) {
     steeringWheel.rotation.z = -wheel
