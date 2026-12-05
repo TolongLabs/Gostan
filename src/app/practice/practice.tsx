@@ -702,6 +702,7 @@ export function Practice({
           step={step}
           prior={prior}
           cue={subtitle ? transcript[subtitle][prefs.language] : null}
+          voice={prefs.voice && !muted}
           onSettings={openSettings}
           onRetry={() => restart()}
           onAdvance={done && step < 2 && !review.example ? () => restart(trigger, step + 1) : undefined}

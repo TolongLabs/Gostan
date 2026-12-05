@@ -53,9 +53,12 @@ export function Debrief({
   onAdvance,
   onSettings,
   onRetry,
-  cue
+  cue,
+  voice = false
 }: {
   cue?: string | null
+  /** The saved coach voice setting and the session mute together: true only when the review may speak. */
+  voice?: boolean
   actual: Attempt
   prior: Attempt | null
   trigger: Trigger | Mix
@@ -187,7 +190,7 @@ export function Debrief({
           <ThemeSwitch />
         </div>
       </header>
-      {!example && <AttemptReview actual={actual} reference={reference} trigger={trigger} step={step} />}
+      {!example && <AttemptReview actual={actual} reference={reference} trigger={trigger} step={step} voice={voice} />}
       <small>
         {example ? 'Illustrated example' : 'Personal replay'} · {courses[actual.course].name} ·{' '}
         {vehicles[actual.vehicle].name} · Step {step + 1} of 3

@@ -87,14 +87,17 @@ export function AttemptReview({
   actual,
   reference,
   trigger,
-  step
+  step,
+  voice
 }: {
   actual: Attempt
   reference: Attempt
   trigger: Trigger | Mix
   step: number
+  /** True only when the coach voice is on and the session is not muted. */
+  voice: boolean
 }) {
-  const { language, voice } = usePreferences()
+  const { language } = usePreferences()
   const summary = useMemo(() => summarise(actual, reference, trigger, step), [actual, reference, trigger, step])
   const fallback = useMemo(() => offlineReview(summary, language), [summary, language])
   const key = JSON.stringify([summary, language])
@@ -122,18 +125,20 @@ export function AttemptReview({
   }, [key, language, summary])
   const current = ai?.key === key ? ai : null
   const lines = current?.lines ?? fallback
-  // Read the settled lines aloud once, only when the learner keeps the coach voice on.
+  // Read the settled lines aloud once, only with the coach voice on and the session unmuted.
+  // Muting or closing the review runs the cleanup, which cancels speech in flight.
   const spoken = current ? [lines.well, lines.wrong, lines.next].join(' ') : null
   useEffect(() => {
     if (!spoken || !voice || typeof speechSynthesis === 'undefined') return
+    const synth = speechSynthesis
     const say = new SpeechSynthesisUtterance(spoken)
     say.lang = language === 'ms' ? 'ms-MY' : 'en-MY'
-    speechSynthesis.cancel()
-    speechSynthesis.speak(say)
+    synth.cancel()
+    synth.speak(say)
     const id = setTimeout(() => setTalk((n) => n + 1))
     return () => {
       clearTimeout(id)
-      speechSynthesis.cancel()
+      synth.cancel()
     }
   }, [spoken, voice, language])
   const t = labels[language]
