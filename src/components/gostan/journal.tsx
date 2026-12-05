@@ -104,7 +104,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
           <Chart records={records} mini />
           <p className="ll-caption">{latest ? 'Kerb touches across your latest attempts' : 'No sessions yet'}</p>
         </Link>
-        <Link href="/practice#pair" className="ll-card">
+        <Link href="/pair" className="ll-card">
           <CardLabel icon="device-mobile">Controller</CardLabel>
           <h2>Phone Steering</h2>
           <small>Pair a Phone</small>
