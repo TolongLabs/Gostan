@@ -11,6 +11,13 @@ inspects the attempt, and carries one request into the next lesson.
 - **Note Reading:** A guest note returns Fine and Trigger excerpts or a named
   out-of-scope state. Saved examples play offline. A configured key enables live
   readings. See `src/app/api/reading/route.ts` and `src/lib/street/reading.ts`.
+- **Drill Composer:** A note that names more than one worry becomes one drill.
+  AI composes it from tested building blocks: a waiting car (1 to 3 car lengths
+  back), the turn cue (automatic, on request or off) and people walking behind
+  the car (1 or 2). Each block sits next to the exact words it came from. Code
+  checks every value before play and refuses out-of-range answers in plain
+  words. A ready-made drill plays while the AI works and after a failed call.
+  See `src/app/api/compose/route.ts` and `src/lib/street/compose.ts`.
 - **Two Courses and Three Cars:** A parallel shophouse street and a market
   reverse-bay court. A default Myvi, a compact sedan, and a family MPV. Keyboard
   driving with Training, Follow, and Driver’s Seat views. See

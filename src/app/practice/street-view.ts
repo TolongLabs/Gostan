@@ -5,6 +5,7 @@ import { surfacesReady } from './scenery/surfaces'
 import { buildDistrict } from './district'
 import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
+import { level, settle } from './weight'
 import { buildCockpit } from './cockpit'
 import type { State } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
@@ -52,6 +53,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     focus = new T.Vector3()
   let following = false,
     seated = false,
+    weight = level(),
+    weighed = performance.now(),
     lastPaint = 0
   const camera = new T.OrthographicCamera(-14, 14, 7, -7, 0.1, 100)
   const centreZ = (layout.bounds.minZ + layout.bounds.maxZ) / 2
@@ -61,6 +64,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   // The street's photo textures arrive after the first frame, and an idle street does not redraw.
   if (look === 'real') void surfacesReady().then(() => context.isContextLost() || paint())
   const { player, waiting } = addVehicles(scene, course, vehicle)
+  const chassis = player.userData.chassis as T.Group
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   // The cabin follows the car rigidly (no exterior y scale); only the seated main view shows it.
   const cabin = buildCockpit(vehicle)
   cabin.group.visible = false
@@ -203,6 +208,13 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       speed = 0
     ) {
       speedKmh = speed
+      // Visual weight transfer only: the body dips on braking and squats on take-off.
+      const at = performance.now()
+      weight = still ? level() : settle(weight, speed / 3.6, (at - weighed) / 1000)
+      weighed = at
+      chassis.rotation.z = weight.pitch
+      cabin.group.rotation.z = weight.pitch
+      canvas.dataset.pitch = weight.pitch.toFixed(3)
       walkers.forEach((figure, i) => {
         const p = people[i]
         figure.visible = !!p
@@ -237,7 +249,11 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         const turn = look + seatYaw
         const lx = dx * Math.cos(turn) - dz * Math.sin(turn),
           lz = dz * Math.cos(turn) + dx * Math.sin(turn)
-        driver.lookAt(driver.position.x + 10 * lx, body.height * 0.8 - 0.9, driver.position.z + 10 * lz)
+        driver.lookAt(
+          driver.position.x + 10 * lx,
+          body.height * 0.8 - 0.9 - 10 * Math.tan(weight.pitch),
+          driver.position.z + 10 * lz
+        )
         cabin.group.position.copy(player.position)
         cabin.group.rotation.y = player.rotation.y
         const wheel = s.steering * wheelTurns
@@ -250,6 +266,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       if (!seated) mirrorFrame = 0
       seated = perspective === "Driver's Seat"
       paint()
+      return weight.pitch !== 0 || weight.rate !== 0
     },
     dispose() {
       resize.disconnect()

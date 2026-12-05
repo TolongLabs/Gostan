@@ -6,6 +6,16 @@ export const kerb = courses.parallel.bounds.maxZ
 export const parked = courses.parallel.parked
 export const tick = 1 / 60
 export type Trigger = 'traffic' | 'marker' | 'pedestrian'
+export type Cue = 'auto' | 'request' | 'off'
+const cues: Cue[] = ['auto', 'request', 'off']
+/**
+ * A drill composed from building blocks: the hardest value each block reaches on step 3.
+ * Steps 1 and 2 ease toward a far waiting car, an automatic turn cue and one person crossing.
+ */
+export type Mix = { lengths: number; cue: Cue; people: number }
+export function validMix(m: Mix) {
+  return [1, 2, 3].includes(m.lengths) && cues.includes(m.cue) && [0, 1, 2].includes(m.people)
+}
 const fullLock = 0.58
 function turnMarkerX(course: CourseId, vehicle: VehicleId) {
   if (course === 'parallel') return courses[course].cueX
@@ -13,14 +23,22 @@ function turnMarkerX(course: CourseId, vehicle: VehicleId) {
   const wheelbaseDifference = vehicles[vehicle].wheelbase - car.wheelbase
   return courses[course].cueX + wheelbaseDifference * (0.5 + 1 / Math.tan(fullLock))
 }
-export function condition(trigger: Trigger, step: number, course?: CourseId, vehicle: VehicleId = 'myvi') {
+export function condition(trigger: Trigger | Mix, step: number, course?: CourseId, vehicle: VehicleId = 'myvi') {
   if (!Number.isInteger(step) || step < 0 || step > 2) throw Error('Invalid practice step')
-  return {
-    lengths: trigger === 'traffic' ? 3 - step : 3,
-    cue: trigger === 'marker' ? ['auto', 'request', 'off'][step] : trigger === 'pedestrian' ? 'auto' : 'off',
-    walkers: trigger === 'pedestrian' ? walkerLadder[step] : [],
-    ...(course && { cueX: turnMarkerX(course, vehicle) })
-  }
+  if (typeof trigger === 'object' && !validMix(trigger)) throw Error('Invalid drill')
+  const rules =
+    typeof trigger === 'object'
+      ? {
+          lengths: 3 - Math.round(((3 - trigger.lengths) * step) / 2),
+          cue: cues[Math.min(step, cues.indexOf(trigger.cue))],
+          walkers: trigger.people === 2 ? walkerLadder[step] : trigger.people === 1 ? walkerLadder[0] : []
+        }
+      : {
+          lengths: trigger === 'traffic' ? 3 - step : 3,
+          cue: trigger === 'marker' ? cues[step] : trigger === 'pedestrian' ? 'auto' : 'off',
+          walkers: trigger === 'pedestrian' ? walkerLadder[step] : []
+        }
+  return { ...rules, ...(course && { cueX: turnMarkerX(course, vehicle) }) }
 }
 // People cross the road just behind the car's starting position, on the simulation clock.
 // Step 1: one person. Step 2: a second follows. Step 3: the second starts later and walks slower.
