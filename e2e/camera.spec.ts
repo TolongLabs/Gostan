@@ -119,7 +119,7 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   const view = await page.getByRole('button', { name: "View: Driver's Seat", exact: true }).boundingBox()
   expect(page.viewportSize()!.width - (view!.x + view!.width)).toBeLessThanOrEqual(24)
   await expect(page.getByRole('button', { name: 'GostanAI coach controls' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
+  await expect(page.getByText('WASD or arrows · Space to brake', { exact: false })).toBeVisible()
   const canvas = page.locator('div[tabindex="0"] canvas')
   await page.clock.runFor(64)
   await expect(canvas).toHaveAttribute('data-wheel', '0')
