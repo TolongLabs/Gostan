@@ -10,14 +10,21 @@ import type { Trigger } from '@/lib/street/simulation'
 import { ladderName, stepNames } from '@/lib/gostan/device'
 import { checkComposition, mix, primary, quotes } from '@/lib/street/compose'
 import { DrillReview, SavedDrillOffer, readyDrill, type Composed } from './drill-review'
+import { restoredDrill, returnToPlan, startDrive, useActiveDrive } from './plan-navigation'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import styles from './plan.module.css'
 
 const unfinished = 'The AI could not build your drill in time. Drive the saved drill below or try again.'
-type Draft = { note: string; reading: Reading | null; source: string }
-const empty: Draft = { note: examples.traffic.note, reading: null, source: '' }
+type Draft = {
+  note: string
+  reading: Reading | null
+  source: string
+  supplied: boolean
+  personalNote: string | null
+}
+const empty: Draft = { note: examples.traffic.note, reading: null, source: '', supplied: true, personalNote: null }
 const draftKey = 'gostan.plan.v1'
 const subscribe = () => () => {}
 function restoreSetup(): PracticeSetup {
@@ -34,10 +41,22 @@ function restore(): Draft {
   try {
     const data = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null')
     if (typeof data?.note !== 'string' || data.note.length > 1200) return empty
+    const source = typeof data.source === 'string' ? data.source : ''
+    let reading: Reading | null = null
+    try {
+      if (data.reading) reading = validatedReading(data.note, data.reading)
+    } catch {
+      /* Keep the note even if its stored reading is invalid. */
+    }
     return {
       note: data.note,
-      source: typeof data.source === 'string' ? data.source : '',
-      reading: data.reading ? validatedReading(data.note, data.reading) : null
+      source: reading ? source : '',
+      reading,
+      supplied:
+        typeof data.supplied === 'boolean'
+          ? data.supplied
+          : Object.values(examples).some((example) => example.note === data.note) && source !== 'Live reading',
+      personalNote: typeof data.personalNote === 'string' && data.personalNote.length <= 1200 ? data.personalNote : null
     }
   } catch {
     return empty
@@ -62,20 +81,28 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       /* Keep this tab usable. */
     }
   }
-  const { note, reading, source } = draft
+  const { note, reading, source, supplied, personalNote } = draft
   const [correct, setCorrect] = useState(false),
     [changed, setChanged] = useState(''),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
-    [start, setStart] = useState<Trigger | null>(null)
+    [busy, setBusy] = useState(false)
+  const start = useActiveDrive()
   const request = useRef<AbortController | null>(null)
-  useEffect(() => () => request.current?.abort(), [])
+  useEffect(
+    () => () => {
+      const controller = request.current
+      request.current = null
+      controller?.abort()
+    },
+    []
+  )
   // The drill composer runs beside the note reader; driving a ready-made drill never cancels it.
-  const [composed, setComposed] = useState<Composed | null>(null),
+  const [composed, setComposed] = useState<Composed | null>(() =>
+      remember ? restoredDrill('gostanReviewedDrill') : null
+    ),
     [composing, setComposing] = useState(false),
     [refusal, setRefusal] = useState(''),
     [composeError, setComposeError] = useState(''),
-    [driving, setDriving] = useState<Composed | null>(null),
     [waited, setWaited] = useState(false)
   const composer = useRef<AbortController | null>(null)
   useEffect(() => () => composer.current?.abort(), [])
@@ -122,7 +149,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
   function drive(next: Composed, whileWaiting = false) {
     if (next === readyDrill) chooseSetup({ course: next.drill.course, vehicle: next.drill.vehicle })
     setWaited(whileWaiting)
-    setDriving(next)
+    startDrive('custom', next, composed)
   }
   useEffect(() => {
     if (remember)
@@ -143,11 +170,21 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
   }
   function edit() {
     cancel()
-    setDraft({ note, reading: null, source: '' })
+    setDraft({ ...draft, reading: null, source: '' })
+  }
+  function returnToNote() {
+    if (personalNote === null) return
+    cancel()
+    setDraft({ note: personalNote, reading: null, source: '', supplied: false, personalNote: null })
   }
   function saved(trigger: Trigger) {
     cancel()
-    setDraft({ ...examples[trigger], source: 'Saved example' })
+    setDraft({
+      ...examples[trigger],
+      source: 'Saved example',
+      supplied: true,
+      personalNote: personalNote ?? (supplied ? null : note)
+    })
   }
   async function read() {
     cancel()
@@ -165,16 +202,20 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       const result = await res.json()
       if (request.current !== controller) return
       if (!res.ok) throw Error(result.error)
-      setDraft({ note, reading: validatedReading(note, result.reading), source: result.source })
+      setDraft({ ...draft, reading: validatedReading(note, result.reading), source: result.source })
     } catch (e) {
       if (request.current === controller)
         setError(e instanceof Error && e.name === 'Error' ? e.message : 'Reader offline. Choose a saved example below.')
     } finally {
       clearTimeout(timer)
-      if (request.current === controller) setBusy(false)
+      if (request.current === controller) {
+        request.current = null
+        setBusy(false)
+      }
     }
   }
   // One object per drive, so a toast re-render never restarts the replay.
+  const driving = useMemo(() => (start === 'custom' ? restoredDrill('gostanDrill') : null), [start])
   const ladder = useMemo(() => (driving ? mix(driving.drill) : undefined), [driving])
   if (driving)
     return (
@@ -189,7 +230,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                   ? 'Your note could not become a drill.'
                   : 'The AI did not finish your drill.'}{' '}
             {!composing && (
-              <button className="ll-action" onClick={() => setDriving(null)}>
+              <button className="ll-action" onClick={returnToPlan}>
                 {composed ? 'See my drill' : 'See why'}
               </button>
             )}
@@ -204,11 +245,11 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           initialVehicle={setup.vehicle}
           onSetupChange={chooseSetup}
           reading={{ source: driving.source, cause: quotes(driving.drill).join('” · “') }}
-          onPlan={() => setDriving(null)}
+          onPlan={returnToPlan}
         />
       </>
     )
-  if (start)
+  if (start && start !== 'custom')
     return (
       <Practice
         livePortrait={livePortrait}
@@ -217,7 +258,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
         initialVehicle={setup.vehicle}
         onSetupChange={chooseSetup}
         reading={reading ? { source, cause: reading.cause } : undefined}
-        onPlan={() => setStart(null)}
+        onPlan={returnToPlan}
       />
     )
   const supported = reading && reading.trigger !== 'unsupported' ? reading.trigger : null
@@ -226,6 +267,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       {composed ? (
         <DrillReview
           composed={composed}
+          exampleNote={supplied}
           setup={setup}
           onSetup={chooseSetup}
           onEdit={resetCompose}
@@ -245,7 +287,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           >
             <div className={'ll-card ll-subtle ' + styles.note}>
               <Label htmlFor="parking-note">
-                <small>Your Words</small>
+                <small>{supplied ? 'Example Note' : 'Your Words'}</small>
               </Label>
               <Textarea
                 id="parking-note"
@@ -256,7 +298,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 value={note}
                 onChange={(e) => {
                   cancel()
-                  setDraft({ note: e.target.value, reading: null, source: '' })
+                  setDraft({ ...draft, note: e.target.value, reading: null, source: '', supplied: false })
                 }}
               />
             </div>
@@ -298,6 +340,11 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
               turn cue, and people walking behind the car.
             </p>
           </form>
+          {personalNote !== null && (
+            <button className="ll-text-button" onClick={returnToNote}>
+              Return to my note
+            </button>
+          )}
           {composing && (
             <div className={'ll-card ' + styles.offer} role="status">
               <p>Building your drill from your words. This can take a few seconds.</p>
@@ -335,12 +382,17 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           <h1>Your Practice Plan</h1>
           <div className={'ll-card ll-subtle ' + styles.quote}>
             <div>
-              <small>Your Starting Note</small>
+              <small>{supplied ? 'Example Note' : 'Your Starting Note'}</small>
               <button className="ll-text-button" onClick={edit}>
-                Edit note
+                {supplied ? 'Edit example' : 'Edit note'}
               </button>
             </div>
             <blockquote className={styles.words}>“{note}”</blockquote>
+            {personalNote !== null && (
+              <button className="ll-text-button" onClick={returnToNote}>
+                Return to my note
+              </button>
+            )}
           </div>
           {supported ? (
             <>
@@ -376,7 +428,11 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                         key={t}
                         className="ll-soft"
                         onClick={() => {
-                          setDraft({ note, reading: { ...reading, trigger: t }, source: 'Driver-corrected reading' })
+                          setDraft({
+                            ...draft,
+                            reading: { ...reading, trigger: t },
+                            source: 'Driver-corrected reading'
+                          })
                           setCorrect(false)
                           setChanged('Steps updated: ' + ladderName(t) + '. This is your choice, not the quote.')
                         }}
@@ -393,7 +449,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                       disabled={!reading.fine}
                       onClick={() => {
                         setDraft({
-                          note,
+                          ...draft,
                           reading: { ...reading, cause: reading.fine, fine: reading.cause },
                           source: 'Driver-corrected reading'
                         })
@@ -440,7 +496,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 ))}
               </ol>
               <PracticeSetupPicker setup={setup} onChange={chooseSetup} />
-              <button className="ll-action" onClick={() => setStart(supported)}>
+              <button className="ll-action" onClick={() => startDrive(supported)}>
                 Start practice
               </button>
             </>

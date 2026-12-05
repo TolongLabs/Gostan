@@ -306,6 +306,15 @@
   touch-action: none;
   user-select: none;
 }
+/* A worded key such as Brake sizes to its label in the button type, not the arrow glyph square. */
+.actions .wordKey {
+  width: auto;
+  min-width: 46px;
+  padding-inline: 16px;
+  font: inherit;
+  font-weight: 550;
+  font-size: 14px;
+}
 .help,
 .details,
 .drill {

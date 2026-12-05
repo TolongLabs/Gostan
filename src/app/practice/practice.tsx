@@ -12,7 +12,7 @@ import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
-import { replay, turnError, type Attempt } from '@/lib/street/replay'
+import { demonstration, replay, turnError, type Attempt } from '@/lib/street/replay'
 import { captureSnapshot } from '@/lib/coach/snapshot'
 import { CoachDialogue, CoachHub } from './coach-hud'
 import { CoachPanel } from './coach-panel'
@@ -371,7 +371,7 @@ export function Practice({
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(drill ?? trigger, step, false, course, vehicle) : runtime.current?.track()
+    const track = example ? demonstration(drill ?? trigger, step, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
@@ -602,7 +602,7 @@ export function Practice({
           <div className={styles.actions}>
             {controls.map(([symbol, key, label]) => (
               <button
-                className={styles.key}
+                className={symbol.length > 1 ? `${styles.key} ${styles.wordKey}` : styles.key}
                 key={key}
                 aria-label={label}
                 disabled={paused || mode === 'Loading street'}
