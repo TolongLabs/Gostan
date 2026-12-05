@@ -24,8 +24,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.toneMapping = T.ACESFilmicToneMapping
   // The real look (analytic sky, photo textures, detailed shophouses) needs a GPU; software
-  // rendering keeps the classic street. ?look=classic|real overrides.
-  const look = sceneryLook(!!software)
+  // rendering (or an unknown renderer) keeps the classic street. ?look=classic|real overrides.
+  const look = sceneryLook(software !== false)
   const sunAt = new T.Vector3(-9, 15, -6)
   const scene = new T.Scene()
   const skies = { day: look === 'real' ? analyticSky(renderer, sunAt) : districtSky(false), night: districtSky(true) }
@@ -51,7 +51,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   camera.lookAt(0, 0, centreZ)
   const signs = buildDistrict(scene, course, look, renderer.capabilities.getMaxAnisotropy())
   // The street's photo textures arrive after the first frame, and an idle street does not redraw.
-  void surfacesReady().then(() => context.isContextLost() || paint())
+  if (look === 'real') void surfacesReady().then(() => context.isContextLost() || paint())
   const { player, waiting } = addVehicles(scene, course, vehicle)
   // Two simple walkers, reused: body, head and a bright shirt so they read from every camera.
   const walkers = [0xbc4f2f, 0x2f6fbc].map((shirt) => {
