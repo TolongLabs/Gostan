@@ -322,7 +322,7 @@ export function Practice({
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(trigger, step, true, course, vehicle) : runtime.current?.track()
+    const track = example ? replay(trigger, step, false, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
