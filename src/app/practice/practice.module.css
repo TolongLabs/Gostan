@@ -77,6 +77,12 @@
   justify-content: flex-end;
   gap: 6px;
 }
+.hudExtras,
+.hudPrimary {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
 .viewSwitch {
   display: inline-flex;
   align-items: center;
@@ -196,11 +202,11 @@
   top: 2.5%;
   visibility: hidden;
 }
-/* The other tools leave the layout too, so the View button sits flush top right. */
-.street[data-seated] .hudTools > :not(.viewSwitch) {
+/* The other tools leave the layout too, so pairing and the View button sit flush top right. */
+.street[data-seated] .hudExtras {
   display: none;
 }
-.street[data-seated] .viewSwitch {
+.street[data-seated] .hudPrimary {
   visibility: visible;
 }
 .street[data-seated] .gauges {
@@ -483,7 +489,8 @@
   .hudTools {
     flex-shrink: 0;
     max-width: 50%;
-    flex-wrap: wrap;
+    /* When the bar wraps, pairing and View stay on the top line, flush right. */
+    flex-wrap: wrap-reverse;
     gap: 3px;
   }
   .connection {
