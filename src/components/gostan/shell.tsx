@@ -90,6 +90,11 @@ export function Workspace({ title, children }: { title: string; children: React.
           Menu
         </button>
         <b>{title}</b>
+        {path !== '/settings' && (
+          <Link className="ll-mobile-settings" href="/settings">
+            Settings
+          </Link>
+        )}
         <ThemeSwitch />
       </div>
       <dialog
