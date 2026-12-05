@@ -18,7 +18,9 @@ async function cleanPark(page: Page, checkHorn = false) {
   await page.keyboard.up('s')
 }
 
-test('a kerb touch opens the personal replay and a clean retry unlocks the next step', async ({ page }) => {
+test('ending after a kerb touch opens the personal replay and a clean retry unlocks the next step', async ({
+  page
+}) => {
   test.setTimeout(60000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.goto('/practice')
@@ -30,6 +32,8 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
   await page.keyboard.up('a')
   await page.keyboard.up('s')
   await page.clock.runFor(48)
+  // A kerb touch no longer ends the attempt; the learner ends it here.
+  await page.getByRole('button', { name: 'End and review' }).first().click()
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
   const viewport = page.getByRole('region', { name: /Drive the .* with WASD or the arrow keys/ })
   await expect(debrief).toContainText('1 kerb touch')

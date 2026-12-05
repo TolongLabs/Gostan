@@ -249,6 +249,35 @@
   font-weight: 650;
   text-align: center;
 }
+.kerbPrompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(3% + var(--hud, 64px) + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 94%;
+  padding: 8px 12px;
+  background: #23261f;
+  color: #f4f0e5;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.kerbPrompt button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #f4f0e5;
+  background: #f4f0e5;
+  color: #23261f;
+  font-weight: 650;
+}
+.kerbPrompt button + button {
+  background: transparent;
+  color: #f4f0e5;
+}
 .pauseNotice small {
   display: block;
   font-weight: 500;
