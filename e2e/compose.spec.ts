@@ -65,7 +65,7 @@ test('a stalled AI call stops waiting and offers the saved drill', async ({ page
   await page.getByRole('textbox').fill(twoWorries)
   await page.getByRole('button', { name: 'Build a drill from my words' }).click()
   await expect(page.getByRole('main').getByRole('alert')).toContainText('could not build your drill in time', {
-    timeout: 15_000
+    timeout: 20_000
   })
   await expect(page.getByRole('region', { name: 'Saved drill' })).toBeVisible()
 })

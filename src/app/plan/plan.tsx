@@ -90,7 +90,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     const controller = new AbortController()
     composer.current = controller
     setComposing(true)
-    const timer = setTimeout(() => controller.abort(), 10000)
+    const timer = setTimeout(() => controller.abort(), 15000)
     try {
       const res = await fetch('/api/compose', {
         method: 'POST',
