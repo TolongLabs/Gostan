@@ -205,7 +205,6 @@
   pointer-events: none;
 }
 .deck,
-.pairWrap,
 .foot {
   width: min(100%, 1190px);
   margin: auto;
@@ -231,8 +230,7 @@
   display: grid;
   font: 13px/1.6 var(--mono);
 }
-.condition h2,
-.pair h2 {
+.condition h2 {
   font-size: clamp(24px, 2.4vw, 36px);
   margin: 4px 0 8px;
 }
@@ -241,7 +239,6 @@
 }
 .actions button,
 .actions a,
-.pair button:not(:global(.ll-action)),
 .foot button,
 .foot a {
   background: var(--panel);
@@ -257,8 +254,7 @@
   font-size: 14px;
   touch-action: manipulation;
 }
-.actions button:active,
-.pair button:active {
+.actions button:active {
   background: var(--select);
 }
 .actions .key {
@@ -278,66 +274,6 @@
 .drill select {
   max-width: 100%;
   width: min(440px, 100%);
-}
-.pairWrap {
-  padding-top: 0;
-  scroll-margin-top: 10px;
-}
-.pair {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 10px 20px;
-  padding: 25px;
-  border: 1px solid var(--edge);
-  border-radius: 16px;
-  background: var(--panel);
-}
-.pair > h2,
-.pair > p,
-.pair > label,
-.pairCode {
-  width: 100%;
-}
-.pair label {
-  display: grid;
-  gap: 5px;
-  font-size: 14px;
-}
-.pair input {
-  padding: 9px;
-  border: 1px solid var(--secondary);
-  border-radius: 6px;
-  color: var(--text);
-  background: var(--surface);
-  max-width: 100%;
-}
-.pair a {
-  text-decoration: underline;
-}
-.pairCode {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #373d33;
-  color: #f4f0e5;
-  border-radius: 12px;
-  padding: 18px 22px;
-  gap: 10px;
-}
-.pairCode > div {
-  display: grid;
-  gap: 12px;
-}
-.pairCode b {
-  font: 400 clamp(30px, 5vw, 67px)/1.25 var(--mono);
-  color: var(--signal);
-}
-.pairCode canvas {
-  border-radius: 8px;
-  width: clamp(108px, 19vw, 160px);
-  height: auto;
 }
 .foot {
   padding-top: 8px;
@@ -491,9 +427,6 @@
   .deck {
     padding-top: 16px;
   }
-  .pair {
-    padding: 16px;
-  }
   .reviewMetrics {
     padding: 18px;
     min-height: 100px;
@@ -512,8 +445,7 @@
   }
 }
 
-.review h2:focus,
-.pair h2:focus {
+.review h2:focus {
   outline: none;
 }
 

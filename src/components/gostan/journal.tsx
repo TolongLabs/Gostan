@@ -97,7 +97,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
         </Link>
       </div>
       <div className="ll-overview-bottom">
-        <Link href="/practice#pair" className="ll-card">
+        <Link href="/pair" className="ll-card">
           <CardLabel icon="device-mobile">Controller</CardLabel>
           <h2>Phone Steering</h2>
           <small>Pair a Phone</small>

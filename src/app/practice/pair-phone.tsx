@@ -1,10 +1,10 @@
 'use client'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import QRCode from 'qrcode'
 import { neutral, relay, RelayRejected, type Packet, type Ticket } from '@/lib/controller/client'
-import styles from './practice.module.css'
+
+export const ticketKey = 'gostan.phone-ticket'
 export type PracticeControl = { revision: number; held: boolean; reviewed?: boolean }
-type Status = {
+export type PairStatus = {
   revision: number
   challenge: string | null
   approved: boolean
@@ -13,71 +13,29 @@ type Status = {
   drive: number
   steer: number
 }
-export function PairPhone({
-  inputRef,
-  practice,
-  onConnection
-}: {
+
+function readTicket(): Ticket | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(ticketKey) ?? 'null')
+    return typeof value?.code === 'string' && /^\d{6}$/.test(value.code) && typeof value.token === 'string'
+      ? value
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function usePhoneRelay(
+  inputRef: RefObject<Packet>,
+  practice: RefObject<PracticeControl>,
   onConnection: (label: string) => void
-  inputRef: RefObject<Packet>
-  practice: RefObject<PracticeControl>
-}) {
-  const [ticket, setTicket] = useState<Ticket | null>(null),
-    [state, setState] = useState<Status | null>(null),
-    [error, setError] = useState(''),
-    [pending, setPending] = useState(false)
-  const [base, setBase] = useState('')
-  const qr = useRef<HTMLCanvasElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const joinButton = useRef<HTMLButtonElement>(null)
+) {
+  const disconnectRef = useRef<(() => void) | null>(null)
+  const [phoneError, setPhoneError] = useState('')
   useEffect(() => {
-    if (location.hash === '#pair') joinButton.current?.focus()
-  }, [])
-  useEffect(() => {
-    onConnection(
-      !ticket
-        ? 'Keyboard ready'
-        : state?.active
-          ? 'Phone connected'
-          : state?.approved
-            ? 'Phone paired'
-            : 'Pairing phone'
-    )
-  }, [ticket, state?.active, state?.approved, onConnection])
-  useEffect(() => {
-    if (ticket && !state?.approved) heading.current?.focus()
-  }, [ticket, state?.approved])
-  async function create() {
-    setPending(true)
-    setError('')
-    try {
-      const t = await relay<Ticket>('create')
-      setBase(location.origin)
-      setTicket(t)
-      setState(null)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setPending(false)
-    }
-  }
-  let url = ''
-  if (ticket) {
-    try {
-      const u = new URL('/controller', base)
-      if (['http:', 'https:'].includes(u.protocol)) {
-        u.hash = ticket.code
-        url = u.href
-      }
-    } catch {
-      /* Incomplete LAN address while typing. */
-    }
-  }
-  useEffect(() => {
-    if (url && qr.current) void QRCode.toCanvas(qr.current, url, { width: 160, margin: 2 }).catch(() => {})
-  }, [url])
-  useEffect(() => {
-    if (!ticket) return
+    const stored = readTicket()
+    if (!stored) return
+    const ticket = stored
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     let armed = false
@@ -87,7 +45,7 @@ export function PairPhone({
     let inFlight = 0,
       newest = 0,
       syncing = false,
-      approved = false
+      approved = true
     function schedule() {
       if (!controller.signal.aborted) timer = setTimeout(tick, approved ? 120 : 700)
     }
@@ -99,7 +57,7 @@ export function PairPhone({
       const sent = performance.now()
       inFlight++
       try {
-        const s = await relay<Status>('poll', ticket!, controller.signal)
+        const s = await relay<PairStatus>('poll', ticket, controller.signal)
         if (controller.signal.aborted || sent < newest) return
         newest = sent
         const cycle = practice.current
@@ -116,9 +74,7 @@ export function PairPhone({
         }
         retries = 0
         approved = s.approved
-        setState((old) =>
-          old?.challenge === s.challenge && old.approved === s.approved && old.active === s.active ? old : s
-        )
+        onConnection(s.active ? 'Phone connected' : s.approved ? 'Phone paired' : 'Pairing phone')
       } catch (e) {
         if (!controller.signal.aborted) {
           inputRef.current = neutral()
@@ -126,117 +82,63 @@ export function PairPhone({
             retries++
             return
           }
-          setError(
+          setPhoneError(
             e instanceof RelayRejected
               ? e.message
               : 'The phone connection stopped. Desktop keys are ready. Pair again to reconnect.'
           )
-          setTicket(null)
+          disconnect()
         }
       } finally {
         inFlight--
       }
     }
+    onConnection('Phone paired')
+    disconnectRef.current = disconnect
     void poll()
     schedule()
     function hide() {
       if (document.hidden && armed) {
         inputRef.current = neutral()
-        setTicket(null)
+        disconnect()
       }
     }
     function blur() {
       if (!armed) return
       inputRef.current = neutral()
-      setTicket(null)
+      disconnect()
     }
-    window.addEventListener('blur', blur)
-    document.addEventListener('visibilitychange', hide)
-    return () => {
+    let closed = false
+    function stop() {
       controller.abort()
       clearTimeout(timer)
       inputRef.current = neutral()
       window.removeEventListener('blur', blur)
+      window.removeEventListener('pagehide', disconnect)
       document.removeEventListener('visibilitychange', hide)
+      disconnectRef.current = null
+    }
+    function close() {
+      if (closed) return
+      closed = true
+      if (readTicket()?.token === ticket.token) sessionStorage.removeItem(ticketKey)
       void relay('close', ticket).catch(() => {})
     }
-  }, [ticket, inputRef, practice])
-  return (
-    <section className={styles.pair} aria-label="Phone controller">
-      {!ticket ? (
-        <>
-          <div>
-            <small>Controller</small>
-            <h2>Drive With Your Phone</h2>
-            <p>Scan a code to use your phone for steering and pedals.</p>
-          </div>
-          <button className="ll-action" ref={joinButton} disabled={pending} onClick={create}>
-            {pending ? 'Preparing…' : 'Pair phone'}
-          </button>
-        </>
-      ) : (
-        <>
-          <h2 tabIndex={-1} ref={heading}>
-            {state?.active
-              ? 'Phone controls active'
-              : state?.approved
-                ? 'Paired · enable controls on phone'
-                : 'Pair Your Phone'}
-          </h2>
-          {!state?.approved && (
-            <>
-              <div className={styles.pairCode}>
-                <div>
-                  <small>Session Code</small>
-                  <b>
-                    {ticket.code.slice(0, 3)} {ticket.code.slice(3)}
-                  </b>
-                  <span>Valid for this practice session.</span>
-                </div>
-                {url && <canvas ref={qr} aria-label="Controller QR code" />}
-              </div>
-              <p>Scan the QR or enter the six-digit code. Match the confirmation on both devices.</p>
-              {url && (
-                <a href={url} target="_blank" rel="noreferrer">
-                  Open phone controller
-                </a>
-              )}
-              {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && (
-                <label>
-                  Phone-reachable desktop address
-                  <input value={base} onChange={(e) => setBase(e.target.value)} />
-                  <small>On Wi-Fi use the desktop’s LAN address and port. Localhost only works on this computer.</small>
-                </label>
-              )}
-              {state?.challenge && (
-                <p>
-                  Match {state.challenge} on your phone.{' '}
-                  <button
-                    onClick={async () => {
-                      try {
-                        await relay('approve', ticket)
-                      } catch (e) {
-                        setError((e as Error).message)
-                      }
-                    }}
-                  >
-                    Approve phone
-                  </button>
-                </p>
-              )}
-            </>
-          )}
-          <button
-            onClick={() => {
-              inputRef.current = neutral()
-              setTicket(null)
-            }}
-          >
-            Disconnect phone
-          </button>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
-  )
+    function disconnect() {
+      stop()
+      close()
+      onConnection('Keyboard ready')
+    }
+    window.addEventListener('blur', blur)
+    window.addEventListener('pagehide', disconnect)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      stop()
+      // A development Strict Mode effect replay is not a departure from practice.
+      queueMicrotask(() => {
+        if (!disconnectRef.current) close()
+      })
+    }
+  }, [inputRef, practice, onConnection])
+  return { disconnectPhone: () => disconnectRef.current?.(), phoneError }
 }
