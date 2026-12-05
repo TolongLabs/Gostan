@@ -637,8 +637,8 @@ body:has([data-slot='select-content'][data-state='open'])::before {
   min-width: 0;
 }
 .ll-reading h1 {
-  font-size: clamp(32px, 3.1vw, 52px);
-  margin: 4px 54px 32px 0;
+  font-size: clamp(30px, 2.7vw, 39px);
+  margin: 4px 54px 24px 0;
 }
 .ll-shell-theme {
   position: absolute;
