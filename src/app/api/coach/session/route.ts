@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { createRealtimeSecret } from '@/lib/ai'
 
-const inputSchema = z.object({ trigger: z.enum(['traffic', 'marker']), note: z.string().max(500).optional() })
+const inputSchema = z.object({
+  trigger: z.enum(['traffic', 'marker', 'pedestrian']),
+  note: z.string().max(500).optional()
+})
 const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i
 const clients = new Map<string, Set<Date>>()
 const windowMs = 10 * 60_000

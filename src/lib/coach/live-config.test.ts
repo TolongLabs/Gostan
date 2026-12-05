@@ -20,6 +20,7 @@ describe('live coach instructions', () => {
     }
     expect(instructions).not.toContain('turn-in marker')
     expect(coachInstructions({ trigger: 'marker' })).toContain('they lose the turn-in marker')
+    expect(coachInstructions({ trigger: 'pedestrian' })).toContain('people walking behind the car')
   })
 
   it('includes only the trimmed first 300 characters of a non-empty note', () => {

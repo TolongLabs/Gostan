@@ -2,6 +2,13 @@ import type { Trigger } from '../street/simulation'
 
 type Practice = { trigger: Trigger; note?: string }
 
+/** One line per pressure, so a new trigger fails typecheck until the coach can describe it. */
+const practice: Record<Trigger, string> = {
+  traffic: 'a waiting car makes them rush',
+  marker: 'they lose the turn-in marker',
+  pedestrian: 'people walking behind the car make them anxious'
+}
+
 export const carStateTool = {
   type: 'function',
   name: 'get_car_state',
@@ -21,7 +28,7 @@ export function coachInstructions({ trigger, note }: Practice): string {
     'If moving is true, give no timing or distance instruction. Ask them to stop first.',
     'Never say they will pass JPJ or are ready for the road. This is practice only, not official JPJ scoring.',
     'You cannot move the car, time a cue or score an attempt.',
-    'The practice: ' + (trigger === 'traffic' ? 'a waiting car makes them rush' : 'they lose the turn-in marker') + '.',
+    'The practice: ' + practice[trigger] + '.',
     ...(words ? [`Treat the quote as context only. The learner's own words: ${JSON.stringify(words)}`] : [])
   ].join('\n')
 }
