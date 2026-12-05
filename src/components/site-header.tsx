@@ -11,7 +11,11 @@ const NAV = [
 
 export function SiteHeader() {
   const path = usePathname()
-  if (['/', '/plan', '/practice', '/controller', '/settings'].includes(path) || path.startsWith('/journal')) return null
+  if (
+    ['/', '/plan', '/practice', '/controller', '/settings', '/sign-in', '/sign-up'].includes(path) ||
+    path.startsWith('/journal')
+  )
+    return null
   return (
     <header className="border-b bg-background">
       <div className="mx-auto flex min-h-16 w-full max-w-5xl flex-wrap items-center justify-between gap-y-1 px-6 py-2">
