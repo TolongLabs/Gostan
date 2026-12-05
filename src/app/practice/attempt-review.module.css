@@ -1,0 +1,74 @@
+.review {
+  display: flex;
+  gap: clamp(12px, 2vw, 22px);
+  align-items: flex-start;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: clamp(12px, 1.6vw, 20px);
+  margin: 0 0 clamp(16px, 2.4vw, 28px);
+}
+.avatar {
+  flex: none;
+  width: clamp(64px, 7vw, 96px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #f9f8ed;
+  box-shadow: 0 2px 14px #1114;
+  /* Same face crop as the live coach portrait. */
+  background-color: #383e48;
+  background-size: 340%;
+  background-position: 50% 8%;
+}
+.body {
+  flex: 1;
+  min-width: 0;
+}
+.source {
+  display: block;
+  font: 12px/1.4 var(--mono);
+  opacity: 0.8;
+  margin-bottom: 8px;
+}
+.pending {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pending {
+    animation: none;
+  }
+}
+.lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.lines > div {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+.lines dt {
+  font: 600 12px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+.lines dd {
+  margin: 0;
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.4;
+}
+@media (max-width: 520px) {
+  .lines > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

@@ -8,6 +8,7 @@ import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import Link from 'next/link'
 import { Brand, ThemeSwitch } from '@/components/gostan/brand'
 import styles from './practice.module.css'
+import { AttemptReview } from './attempt-review'
 function personalResult(actual: Attempt, step: number) {
   const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
   if (actual.contacts.includes('pedestrian')) {
@@ -176,6 +177,7 @@ export function Debrief({
           <ThemeSwitch />
         </div>
       </header>
+      {!example && <AttemptReview actual={actual} reference={reference} trigger={trigger} step={step} />}
       <small>
         {example ? 'Illustrated example' : 'Personal replay'} · {courses[actual.course].name} ·{' '}
         {vehicles[actual.vehicle].name} · Step {step + 1} of 3
