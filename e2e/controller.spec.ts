@@ -112,3 +112,80 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await mobile.close()
   }
 })
+
+test('a paired landscape phone steers through full turns and re-centres the desktop wheel', async ({
+  browser,
+  page
+}) => {
+  test.setTimeout(90000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/practice')
+  await page.getByRole('button', { name: 'Pair phone', exact: true }).click()
+  const address = (await page.getByRole('link', { name: 'Open phone controller' }).getAttribute('href'))!
+  const mobile = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    permissions: ['accelerometer', 'gyroscope']
+  })
+  try {
+    const phone = await mobile.newPage()
+    await phone.goto(address)
+    await phone.getByRole('button', { name: 'Join desktop' }).click()
+    await page.getByRole('button', { name: 'Approve phone' }).click()
+    await phone.getByRole('button', { name: 'Use tilt steering' }).click()
+    await expect(phone.getByRole('button', { name: 'Centre tilt' })).toBeVisible()
+    // Rotate a screen held 65° above horizontal. The coupled Euler angles stay in
+    // the real DeviceOrientation ranges even when the wheel passes 90° or 180°.
+    const tilt = (roll: number) =>
+      phone.evaluate((roll) => {
+        const radians = (roll * Math.PI) / 180
+        const lean = (65 * Math.PI) / 180
+        const beta = (Math.asin(Math.sin(lean) * Math.cos(radians)) * 180) / Math.PI
+        const gamma = (Math.atan2(Math.sin(lean) * Math.sin(radians), Math.cos(lean)) * 180) / Math.PI
+        window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta, gamma }))
+      }, roll)
+    const wheel = page.getByTestId('steering-wheel')
+    await tilt(100)
+    await tilt(110)
+    await expect(phone.getByText('10°', { exact: true })).toBeVisible()
+    // Tilt can be calibrated before arming but must not control the desktop yet.
+    await expect(wheel).toHaveAttribute('data-angle', '0')
+    await phone.getByRole('button', { name: 'Centre tilt' }).click()
+    await phone.getByRole('button', { name: 'Enable controls' }).click()
+    await expect(page.getByText('Phone controls active')).toBeVisible()
+
+    let centre = 110
+    async function steer(roll: number, command: number) {
+      await tilt(roll)
+      await expect(phone.getByText(`Tilt to steer · ${roll - centre}°`, { exact: true })).toBeVisible()
+      // Check an actual post-event input packet too: the desktop wheel might
+      // already be at lock before an incorrect new command reaches it.
+      const input = await phone.waitForRequest(
+        (request) => request.url().endsWith('/api/controller') && request.postDataJSON()?.action === 'input'
+      )
+      expect(input.postDataJSON().steer).toBeCloseTo(command)
+      await expect(wheel).toHaveAttribute('data-angle', String(Math.round(command * 450)))
+    }
+    await steer(120, 0.5)
+    await steer(145, 1)
+    await steer(200, 1)
+    await steer(250, 1)
+    await steer(145, 1)
+    await steer(110, 0)
+    await steer(100, -0.5)
+    await steer(75, -1)
+    await steer(15, -1)
+    await steer(-40, -1)
+    await steer(75, -1)
+    await steer(110, 0)
+
+    await steer(145, 1)
+    await phone.getByRole('button', { name: 'Centre tilt' }).click()
+    await expect(wheel).toHaveAttribute('data-angle', '0')
+    centre = 145
+    await steer(135, -0.5)
+    await steer(145, 0)
+  } finally {
+    await mobile.close()
+  }
+})

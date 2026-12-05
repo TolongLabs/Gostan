@@ -16,6 +16,7 @@ export function Debrief({
   example,
   onClose,
   onAdvance,
+  onSettings,
   onRetry,
   cue
 }: {
@@ -26,6 +27,7 @@ export function Debrief({
   step: number
   example: boolean
   onAdvance?: () => void
+  onSettings: () => void
   onClose: () => void
   onRetry: () => void
 }) {
@@ -137,7 +139,12 @@ export function Debrief({
     <section className={styles.review} aria-label="Attempt debrief">
       <header className={styles.reviewHead}>
         <Brand />
-        <ThemeSwitch />
+        <div className={styles.reviewTools}>
+          <button className="ll-text-button" onClick={onSettings}>
+            Settings
+          </button>
+          <ThemeSwitch />
+        </div>
       </header>
       <small>
         {example ? 'Illustrated example' : 'Personal replay'} · {courses[actual.course].name} ·{' '}

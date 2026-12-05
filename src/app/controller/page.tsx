@@ -2,6 +2,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { relay, RelayRejected, type Ticket } from '@/lib/controller/client'
+import { TiltSteering } from '@/lib/controller/steering'
 import Link from 'next/link'
 import { Brand, Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import styles from './phone.module.css'
@@ -51,6 +52,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const [tilt, setTilt] = useState(false),
+    [tiltReady, setTiltReady] = useState(false),
     [direction, setDirection] = useState(-1),
     [braking, setBraking] = useState(false),
     [accelerating, setAccelerating] = useState(false)
@@ -59,9 +61,9 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     gear = useRef(-1)
   const motion = useRef({ drive: 0, steer: 0 }),
     seq = useRef(0),
-    angle = useRef(0),
-    centre = useRef<number | null>(null),
+    steering = useRef(new TiltSteering()),
     steerButton = useRef(0)
+  const wakeSender = useRef<() => void>(() => {})
   const [degrees, setDegrees] = useState(0)
   const activeNow = useRef(false)
   const code = manualCode ?? sharedCode
@@ -121,14 +123,12 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
   useEffect(() => {
     if (!tilt) return
     const update = (e: DeviceOrientationEvent) => {
-      const rotation = screen.orientation?.angle ?? 0
-      const sample = rotation === 90 || rotation === 270 ? e.beta : e.gamma
-      if (sample === null) return
-      const v = rotation === 90 || rotation === 180 ? -sample : sample
-      if (centre.current === null) centre.current = v
-      angle.current = v
-      setDegrees(Math.round(v - centre.current))
-      motion.current.steer = Math.max(-1, Math.min(1, (v - centre.current) / 28))
+      const sample = steering.current.update(e.beta, e.gamma)
+      if (!sample) return
+      setTiltReady(true)
+      setDegrees(Math.round(sample.degrees))
+      motion.current.steer = sample.steer
+      wakeSender.current()
     }
     window.addEventListener('deviceorientation', update)
     return () => window.removeEventListener('deviceorientation', update)
@@ -141,7 +141,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       }
       if (api.requestPermission && (await api.requestPermission()) !== 'granted')
         throw Error('Use steering buttons or allow motion access.')
-      centre.current = null
+      steering.current = new TiltSteering()
       setError('')
       setTilt(true)
     } catch (e) {
@@ -188,11 +188,31 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
   useEffect(() => {
     if (!phone || !active) return
     const abort = new AbortController()
-    // Send on a fixed 100 ms beat without waiting for replies. A hosted round trip can exceed the
-    // 650 ms lease, so waiting for each reply let the lease lapse and paused a connected phone.
+    // Keep the 100 ms heartbeat without waiting for replies. A hosted round trip can exceed the
+    // 650 ms lease. Meaningful steering changes can wake this same sender between beats.
     let inFlight = 0,
       lastOk = performance.now(),
-      rearming = false
+      rearming = false,
+      lastSent = -Infinity,
+      lastSteer = 0
+    const minSpacing = 40
+    let wakeTimer: ReturnType<typeof setTimeout> | undefined
+    function steeringChanged() {
+      const steer = steerButton.current || motion.current.steer
+      // Compare against the last transmitted command, not the last sensor sample.
+      return steer !== lastSteer && (Math.abs(steer - lastSteer) >= 0.05 || steer === 0 || Math.abs(steer) === 1)
+    }
+    function wake() {
+      if (abort.signal.aborted || !activeNow.current || rearming || inFlight >= 3 || wakeTimer !== undefined) return
+      if (!steeringChanged()) return
+      wakeTimer = setTimeout(
+        () => {
+          wakeTimer = undefined
+          if (steeringChanged()) void send()
+        },
+        Math.max(0, Math.ceil(minSpacing - (performance.now() - lastSent)))
+      )
+    }
     function fail(e: unknown) {
       stop()
       setError((e as Error).message)
@@ -212,16 +232,21 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
         if (!abort.signal.aborted) fail(e)
       } finally {
         rearming = false
+        wake()
       }
     }
     async function send() {
-      if (!activeNow.current || rearming || inFlight >= 3) return
+      if (abort.signal.aborted || !activeNow.current || rearming || inFlight >= 3) return
       if (performance.now() - lastOk > 2500) return fail(Error('Phone connection lost. Enable controls again.'))
+      if (performance.now() - lastSent < minSpacing) return wake()
+      clearTimeout(wakeTimer)
+      wakeTimer = undefined
+      lastSent = performance.now()
+      lastSteer = steerButton.current || motion.current.steer
       inFlight++
       try {
-        const { steer } = motion.current
         const drive = brake.current || !accelerator.current ? 0 : gear.current
-        await relay('input', { ...phone, seq: ++seq.current, drive, steer: steerButton.current || steer }, abort.signal)
+        await relay('input', { ...phone, seq: ++seq.current, drive, steer: lastSteer }, abort.signal)
         lastOk = performance.now()
       } catch (e) {
         if (abort.signal.aborted || !(e instanceof RelayRejected)) return
@@ -231,8 +256,10 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
         } else fail(e)
       } finally {
         inFlight--
+        wake()
       }
     }
+    wakeSender.current = wake
     const beat = setInterval(() => void send(), 100)
     const pause = () => {
       stop()
@@ -246,6 +273,8 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     return () => {
       abort.abort()
       clearInterval(beat)
+      clearTimeout(wakeTimer)
+      wakeSender.current = () => {}
       window.removeEventListener('blur', pause)
       document.removeEventListener('visibilitychange', hidden)
       clear()
@@ -253,9 +282,10 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
     }
   }, [active, phone, stop, clear])
   function centreTilt() {
-    centre.current = angle.current
+    steering.current.recentre()
     motion.current.steer = 0
     setDegrees(0)
+    wakeSender.current()
   }
   const tiltButton = tilt ? (
     <button className="ll-soft" onClick={centreTilt}>
@@ -297,7 +327,7 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
             <strong>Brake</strong>
           </HoldButton>
           <div className={styles.wheel}>
-            <small>{tilt ? 'Tilt to steer · ' + degrees + '°' : 'Steering buttons'}</small>
+            <small>{tiltReady ? 'Tilt to steer · ' + degrees + '°' : 'Steering buttons'}</small>
             <div className={styles.lever} role="radiogroup" aria-label="Direction">
               {([1, -1] as const).map((dir) => (
                 <button
@@ -316,16 +346,18 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
                 </button>
               ))}
             </div>
-            <div className={styles.steer} hidden={tilt}>
+            <div className={styles.steer} hidden={tiltReady}>
               {([-1, 1] as const).map((dir) => (
                 <HoldButton
                   key={dir}
                   aria-label={dir < 0 ? 'Steer left' : 'Steer right'}
                   press={() => {
                     steerButton.current = dir
+                    wakeSender.current()
                   }}
                   release={() => {
                     steerButton.current = 0
+                    wakeSender.current()
                   }}
                 >
                   {dir < 0 ? '←' : '→'}
@@ -422,8 +454,8 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
               : 'Turn the phone sideways. Hold it level in both hands, set the centre, or use the steering buttons.'}
           </p>
           <div hidden={reviewed} className={styles.sample}>
-            <small>{tilt ? 'Steering Angle' : 'Steering Buttons Ready'}</small>
-            <b>{tilt ? degrees + '°' : '← →'}</b>
+            <small>{tiltReady ? 'Steering Angle' : 'Steering Buttons Ready'}</small>
+            <b>{tiltReady ? degrees + '°' : '← →'}</b>
           </div>
           <div hidden={reviewed} className={styles.prepare}>
             {tiltButton}
