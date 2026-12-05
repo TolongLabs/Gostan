@@ -500,3 +500,22 @@
     min-height: 44px;
   }
 }
+.retry {
+  min-height: 56px;
+  min-width: 120px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--photo-ink);
+  background: #e9e7da;
+  color: #23261f;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.sheet .retry {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+.retry:is(:hover, :focus-visible) {
+  background: var(--signal);
+}

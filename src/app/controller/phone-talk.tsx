@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { askCoach, RelayRejected, type Ticket } from '@/lib/controller/client'
+import { askCoach, RelayRejected, sendPhoneCommand, type Ticket } from '@/lib/controller/client'
 import styles from './phone.module.css'
 
 export const quickQuestions = ['Did I turn too early?', 'How far is the kerb?', 'When should I turn?']
@@ -144,5 +144,30 @@ export function PhoneTalk({ ticket }: { ticket: Ticket }) {
         {caption && <q>{caption}</q>} <small>{status}</small>
       </p>
     </div>
+  )
+}
+
+/** Restarts the same step on the desktop, the same as its Retry or Reset attempt. */
+export function RetryButton({ ticket }: { ticket: Ticket }) {
+  const [label, setLabel] = useState('Retry')
+  const busy = useRef(false)
+  async function retry() {
+    if (busy.current) return
+    busy.current = true
+    setLabel('Sending…')
+    try {
+      await sendPhoneCommand(ticket, 'retry')
+      setLabel('Retry sent')
+    } catch (e) {
+      setLabel(e instanceof RelayRejected && e.status === 429 ? 'Wait a moment' : 'Retry unavailable')
+    } finally {
+      busy.current = false
+      setTimeout(() => setLabel('Retry'), 2500)
+    }
+  }
+  return (
+    <button type="button" className={styles.retry} aria-live="polite" onClick={() => void retry()}>
+      {label}
+    </button>
   )
 }

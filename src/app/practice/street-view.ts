@@ -133,7 +133,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   const resize = new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
-    const half = Math.max(course === 'reverse-bay' ? 11.0 : 8, (14 * h) / w)
+    const half = Math.max(layout.kind === 'bay' ? 11.0 : 8, (14 * h) / w)
     camera.left = (-half * w) / h
     camera.right = -camera.left
     camera.top = half

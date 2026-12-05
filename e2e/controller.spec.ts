@@ -244,3 +244,38 @@ test('a paired phone asks GostanAI with a quick question and the desktop coach a
     await mobile.close()
   }
 })
+
+test('Retry on the paired phone closes the desktop review and restarts the same step', async ({ browser, page }) => {
+  test.setTimeout(90000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/pair?next=%2Fpractice')
+  await page.getByRole('button', { name: 'Pair phone', exact: true }).click()
+  const address = (await page.getByRole('link', { name: 'Open phone controller' }).getAttribute('href'))!
+  const mobile = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true })
+  try {
+    const phone = await mobile.newPage()
+    await phone.goto(address)
+    await phone.getByRole('button', { name: 'Join desktop' }).click()
+    await page.getByRole('button', { name: 'Approve phone' }).click()
+    await expect(page).toHaveURL(/\/practice$/)
+    await expect(page.getByRole('button', { name: 'Forward' })).toBeEnabled({ timeout: 15000 })
+    await expect(page.getByRole('link', { name: 'Phone paired' })).toBeVisible()
+    await page.keyboard.down('w')
+    await page.waitForTimeout(450)
+    await page.keyboard.up('w')
+    const review = page.getByRole('button', { name: 'Review my attempt' })
+    await expect(review).toBeEnabled()
+    await review.click()
+    await expect(page.getByRole('button', { name: 'Retry this step' })).toBeVisible()
+    await expect(phone.getByRole('heading', { name: 'Attempt Saved' })).toBeVisible()
+
+    await phone.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(phone.getByRole('button', { name: 'Retry sent' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retry this step' })).toHaveCount(0, { timeout: 5000 })
+    await expect(page.getByText('Retry from phone', { exact: true })).toBeVisible()
+    await expect(review).toBeDisabled()
+    await expect(phone.getByRole('button', { name: 'Enable controls' })).toBeVisible()
+  } finally {
+    await mobile.close()
+  }
+})

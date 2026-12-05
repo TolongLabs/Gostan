@@ -336,7 +336,8 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId, look
     scene.add(group)
     return group
   }
-  for (const [i, p] of courses[id].parked.entries()) {
+  // The training range marks its obstacles with painted outlines and poles instead of cars.
+  for (const [i, p] of id === 'training-range' ? [] : courses[id].parked.entries()) {
     const car = buildVehicle(i ? 0x5f8881 : 0xb5b0a4)
     car.position.set(-p.x, 0, p.z)
     car.rotation.y = Math.PI + p.heading
