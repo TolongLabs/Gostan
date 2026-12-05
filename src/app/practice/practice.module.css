@@ -74,6 +74,7 @@
 .hudTools :global(.ll-theme) {
   display: grid;
   place-items: center;
+  flex: none;
   width: 44px;
   height: 44px;
   border: 1px solid rgb(238 241 210/0.45);
@@ -82,7 +83,8 @@
   background: rgb(30 35 27/0.83);
 }
 .connection {
-  min-height: 43px;
+  min-height: 44px;
+  min-width: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -248,7 +250,7 @@
 .actions {
   margin-top: 12px;
 }
-.actions button,
+.actions button:not([data-slot='button']),
 .actions a,
 .foot button,
 .foot a {
@@ -265,7 +267,7 @@
   font-size: 14px;
   touch-action: manipulation;
 }
-.actions button:active {
+.actions button:not([data-slot='button']):active {
   background: var(--select);
 }
 .actions .key {
@@ -396,20 +398,14 @@
     font-size: 19px;
   }
   .hudTools {
+    flex-shrink: 0;
+    max-width: 50%;
     flex-wrap: wrap;
     gap: 3px;
   }
-  .hudTools :global(.ll-theme) {
-    display: none;
-  }
   .connection {
     font-size: 12px;
-    min-height: 36px;
     padding: 5px 7px;
-  }
-  .hudTools .gear {
-    height: 36px;
-    width: 36px;
   }
   .hudBottom {
     align-items: flex-end;
@@ -426,11 +422,9 @@
     padding: 7px 9px;
   }
   .pause {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 7px);
+    flex-shrink: 0;
+    margin-left: auto;
     padding: 5px 9px;
-    min-height: 35px;
     font-size: 12px;
   }
   .portrait {
@@ -461,6 +455,12 @@
   }
 }
 
+@media (orientation: landscape) and (max-height: 430px) {
+  .viewport {
+    height: 100svh;
+  }
+}
+
 .review h2:focus {
   outline: none;
 }
@@ -469,7 +469,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
+  min-height: 44px;
   pointer-events: auto;
   font-size: 13px;
   color: #eeeeda;
@@ -507,6 +507,8 @@
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 720 / 260;
+  min-height: 190px;
   border-radius: 10px;
   background: var(--panel);
 }
@@ -540,16 +542,6 @@
 }
 
 @media (max-width: 389px) {
-  .hudTools {
-    flex-wrap: nowrap;
-  }
-  .connection {
-    width: 36px;
-    height: 36px;
-    gap: 0;
-    justify-content: center;
-    font-size: 0;
-  }
   .coach p {
     font-size: 12px;
     line-height: 1.3;

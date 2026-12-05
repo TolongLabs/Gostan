@@ -7,6 +7,7 @@ import { drawPavement, drawPlanCar } from './plan-view'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import Link from 'next/link'
 import { Brand, ThemeSwitch } from '@/components/gostan/brand'
+import { Button } from '@/components/ui/button'
 import styles from './practice.module.css'
 function personalResult(actual: Attempt, step: number) {
   const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
@@ -203,6 +204,9 @@ export function Debrief({
           </div>
         </div>
       )}
+      {!example && !prior && (
+        <p>For now, compare with a clean park. Retry this step to compare your next attempt with this one.</p>
+      )}
       {cue && <p className={styles.reviewCue}>GostanAI · {cue}</p>}
       <canvas
         width={700}
@@ -254,10 +258,20 @@ export function Debrief({
         </small>
       </p>
       <div className={styles.actions}>
-        <button onClick={() => setPlay((x) => x + 1)}>Replay path</button>
-        {onAdvance && <button onClick={onAdvance}>Advance to step {step + 2}</button>}
-        <button onClick={onRetry}>Retry this step</button>
-        <button onClick={onClose}>Back to street</button>
+        <Button variant="outline" onClick={() => setPlay((x) => x + 1)}>
+          Replay path
+        </Button>
+        {onAdvance && (
+          <Button variant="outline" onClick={onAdvance}>
+            Advance to step {step + 2}
+          </Button>
+        )}
+        <Button variant="outline" onClick={onRetry}>
+          Retry this step
+        </Button>
+        <Button variant="outline" onClick={onClose}>
+          Back to street
+        </Button>
         <Link href="/journal/history">View Session History ↗</Link>
       </div>
     </section>

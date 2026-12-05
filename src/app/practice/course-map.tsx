@@ -16,106 +16,118 @@ export function CourseMap({ state }: { state: State }) {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const scale = 8.5
-    const xAt = (x: number) => 360 - x * scale
-    const zAt = (z: number) => 130 + z * scale
-    const { bounds, bay } = layout
-    const dark = document.documentElement.classList.contains('dark')
-    const paper = dark ? '#344340' : '#e7e5d6',
-      block = dark ? '#62716c' : '#c5c8bb'
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = paper
-    ctx.fillRect(0, 0, 720, 260)
-    ctx.save()
-    ctx.translate(xAt(0), zAt(0))
-    ctx.scale(-scale, scale)
-    ctx.fillStyle = block
-    for (let x = -36; x < 36; x += 4) {
-      if (state.course === 'parallel' && (Math.abs(x - 15.4) < 2 || Math.abs(x + 26.95) < 2)) continue
-      if (state.course === 'parallel' || Math.abs(x) > 16) ctx.fillRect(x, bounds.minZ - 7, 3.7, 5.4)
-      if (Math.abs(x) > 17) ctx.fillRect(x, bounds.maxZ + 2, 3.7, 4)
-    }
-    if (state.course === 'reverse-bay') ctx.fillRect(-17, bounds.minZ - 6.1, 34, 4.4)
-    if (state.course === 'reverse-bay') {
-      // The coloured awnings face the aisle from the market frontage.
-      for (const [i, x] of [12, 7, -4, -10].entries()) {
-        ctx.fillStyle = ['#ae795d', '#72978a', '#bc8d62', '#8b936a'][i]
-        ctx.fillRect(x - 1.77, bounds.minZ - 2.55, 3.55, 1.52)
+    const draw = () => {
+      const { clientWidth: width, clientHeight: height } = canvas
+      if (!width || !height) return
+      const pixelRatio = window.devicePixelRatio || 1
+      canvas.width = Math.round(width * pixelRatio)
+      canvas.height = Math.round(height * pixelRatio)
+      const scale = (8.5 * width) / 720
+      const xAt = (x: number) => width / 2 - x * scale
+      const zAt = (z: number) => height / 2 + z * scale
+      const { bounds, bay } = layout
+      const dark = document.documentElement.classList.contains('dark')
+      const paper = dark ? '#344340' : '#e7e5d6',
+        block = dark ? '#62716c' : '#c5c8bb'
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+      ctx.fillStyle = paper
+      ctx.fillRect(0, 0, width, height)
+      ctx.save()
+      ctx.translate(xAt(0), zAt(0))
+      ctx.scale(-scale, scale)
+      ctx.fillStyle = block
+      for (let x = -36; x < 36; x += 4) {
+        if (state.course === 'parallel' && (Math.abs(x - 15.4) < 2 || Math.abs(x + 26.95) < 2)) continue
+        if (state.course === 'parallel' || Math.abs(x) > 16) ctx.fillRect(x, bounds.minZ - 7, 3.7, 5.4)
+        if (Math.abs(x) > 17) ctx.fillRect(x, bounds.maxZ + 2, 3.7, 4)
       }
-    }
-    ctx.fillStyle = dark ? '#647f68' : '#92a88b'
-    for (const x of [20.4, -23.6]) {
+      if (state.course === 'reverse-bay') ctx.fillRect(-17, bounds.minZ - 6.1, 34, 4.4)
+      if (state.course === 'reverse-bay') {
+        // The coloured awnings face the aisle from the market frontage.
+        for (const [i, x] of [12, 7, -4, -10].entries()) {
+          ctx.fillStyle = ['#ae795d', '#72978a', '#bc8d62', '#8b936a'][i]
+          ctx.fillRect(x - 1.77, bounds.minZ - 2.55, 3.55, 1.52)
+        }
+      }
+      ctx.fillStyle = dark ? '#647f68' : '#92a88b'
+      for (const x of [20.4, -23.6]) {
+        ctx.beginPath()
+        ctx.arc(x, bounds.maxZ + 2.4, 1.45, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+      drawPavement(ctx, state.course, roadMarkings(state.course), dark)
+      ctx.save()
+      ctx.translate(bay.x, bay.z)
+      ctx.rotate(bay.heading)
+      ctx.fillStyle = '#e6cc6e69'
+      ctx.fillRect(-bay.length / 2, -bay.width / 2, bay.length, bay.width)
+      ctx.restore()
+      layout.parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', '#abb2a7'))
+      drawPlanCar(ctx, { x: state.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#b8977d')
+      drawPlanCar(ctx, state, state.vehicle, finishes[state.vehicle].map)
+      ctx.restore()
+      // A white ring stays visible over every body colour at this district scale.
       ctx.beginPath()
-      ctx.arc(x, bounds.maxZ + 2.4, 1.45, 0, 2 * Math.PI)
+      ctx.ellipse(
+        xAt(state.x),
+        zAt(state.z),
+        vehicles[state.vehicle].length * scale * 0.65,
+        vehicles[state.vehicle].width * scale * 0.84,
+        -state.heading,
+        0,
+        Math.PI * 2
+      )
+      ctx.strokeStyle = '#fffdf0'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      // The nose arrow indicates the car's heading, including when it is reversing.
+      ctx.save()
+      ctx.translate(xAt(state.x), zAt(state.z))
+      ctx.rotate(Math.PI - state.heading)
+      const nose = vehicles[state.vehicle].length * scale * 0.65
+      ctx.beginPath()
+      ctx.moveTo(nose + 8, 0)
+      ctx.lineTo(nose - 1, -4)
+      ctx.lineTo(nose - 1, 4)
+      ctx.closePath()
+      ctx.fillStyle = '#fffdf0'
       ctx.fill()
+      ctx.restore()
+      const bayEdge = zAt(bay.z + (state.course === 'parallel' ? bay.width : bay.length) / 2)
+      ctx.strokeStyle = dark ? '#f3d675' : '#826710'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(xAt(bay.x), bayEdge + 1)
+      ctx.lineTo(xAt(bay.x), bayEdge + 13)
+      ctx.stroke()
+      ctx.textAlign = 'center'
+      ctx.fillStyle = dark ? '#f3d675' : '#67510d'
+      ctx.font = 'bold 14px sans-serif'
+      ctx.fillText('Target bay', xAt(bay.x), bayEdge + 28)
+      ctx.textAlign = 'center'
+      ctx.fillStyle = dark ? '#eff1e1' : '#3c5049'
+      ctx.font = '600 14px sans-serif'
+      ctx.fillText(state.course === 'parallel' ? 'Five-foot way' : 'Pasar Pagi', width / 2, width < 560 ? 20 : 30)
+      if (state.course === 'parallel') {
+        ctx.font = '14px sans-serif'
+        const laneLabelY = width < 560 ? 40 : 32
+        ctx.fillText('Lorong Kopi', xAt(15.4), laneLabelY)
+        ctx.fillText('Lorong Kedai', xAt(-26.95), laneLabelY)
+      }
+      ctx.textAlign = 'left'
+      ctx.font = '14px monospace'
+      ctx.fillText('10 m', 22, height - 19)
+      ctx.strokeStyle = dark ? '#e3e5d9' : '#455650'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(22, height - 10)
+      ctx.lineTo(22 + 10 * scale, height - 10)
+      ctx.stroke()
     }
-    drawPavement(ctx, state.course, roadMarkings(state.course), dark)
-    ctx.save()
-    ctx.translate(bay.x, bay.z)
-    ctx.rotate(bay.heading)
-    ctx.fillStyle = '#e6cc6e69'
-    ctx.fillRect(-bay.length / 2, -bay.width / 2, bay.length, bay.width)
-    ctx.restore()
-    layout.parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', '#abb2a7'))
-    drawPlanCar(ctx, { x: state.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#b8977d')
-    drawPlanCar(ctx, state, state.vehicle, finishes[state.vehicle].map)
-    ctx.restore()
-    // A white ring stays visible over every body colour at this district scale.
-    ctx.beginPath()
-    ctx.ellipse(
-      xAt(state.x),
-      zAt(state.z),
-      vehicles[state.vehicle].length * scale * 0.65,
-      vehicles[state.vehicle].width * scale * 0.84,
-      -state.heading,
-      0,
-      Math.PI * 2
-    )
-    ctx.strokeStyle = '#fffdf0'
-    ctx.lineWidth = 2
-    ctx.stroke()
-    // The nose arrow indicates the car's heading, including when it is reversing.
-    ctx.save()
-    ctx.translate(xAt(state.x), zAt(state.z))
-    ctx.rotate(Math.PI - state.heading)
-    const nose = vehicles[state.vehicle].length * scale * 0.65
-    ctx.beginPath()
-    ctx.moveTo(nose + 8, 0)
-    ctx.lineTo(nose - 1, -4)
-    ctx.lineTo(nose - 1, 4)
-    ctx.closePath()
-    ctx.fillStyle = '#fffdf0'
-    ctx.fill()
-    ctx.restore()
-    const bayEdge = zAt(bay.z + (state.course === 'parallel' ? bay.width : bay.length) / 2)
-    ctx.strokeStyle = dark ? '#f3d675' : '#826710'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(xAt(bay.x), bayEdge + 1)
-    ctx.lineTo(xAt(bay.x), bayEdge + 13)
-    ctx.stroke()
-    ctx.textAlign = 'center'
-    ctx.fillStyle = dark ? '#f3d675' : '#67510d'
-    ctx.font = 'bold 14px sans-serif'
-    ctx.fillText('Target bay', xAt(bay.x), bayEdge + 28)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = dark ? '#eff1e1' : '#3c5049'
-    ctx.font = '600 13px sans-serif'
-    ctx.fillText(state.course === 'parallel' ? 'Five-foot way' : 'Pasar Pagi', 360, 30)
-    if (state.course === 'parallel') {
-      ctx.font = '12px sans-serif'
-      ctx.fillText('Lorong Kopi', xAt(15.4), 32)
-      ctx.fillText('Lorong Kedai', xAt(-26.95), 32)
-    }
-    ctx.textAlign = 'left'
-    ctx.font = '12px monospace'
-    ctx.fillText('10 m', 22, 241)
-    ctx.strokeStyle = dark ? '#e3e5d9' : '#455650'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(22, 250)
-    ctx.lineTo(22 + 10 * scale, 250)
-    ctx.stroke()
+    draw()
+    const observer = new ResizeObserver(draw)
+    observer.observe(canvas)
+    return () => observer.disconnect()
   }, [state, layout])
   return (
     <>
