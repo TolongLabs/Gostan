@@ -1,5 +1,6 @@
 import { advance, condition, start, walkersClear, type Mix, type State, type Trigger, type Pose } from './simulation'
 import type { CourseId, VehicleId } from './courses'
+import { threePointSegments, type TurnTicks } from './three-point'
 // clock: simulation ticks since reset, so a replay can place people crossing at the same moment.
 export type Frame = Pose & { frame: number; drive: number; steer: number; waitingX: number; clock?: number }
 export type Attempt = {
@@ -56,9 +57,19 @@ const referenceTicks = {
   { parallel: [number, number, number]; 'reverse-bay': [number, number]; 'training-range': [number, number, number] }
 >
 
+// Three-point turn: forward on right lock, reverse on left lock, forward on right lock, straighten.
+// Found by solveThreePoint() in three-point.ts; three-point.test.ts checks the solver still finds them.
+export const turnTicks = {
+  myvi: [180, 100, 235, 20],
+  sedan: [195, 102, 243, 20],
+  mpv: [202, 108, 250, 20]
+} satisfies Record<VehicleId, TurnTicks>
+
 type Segment = [ticks: number, steer: number, drive?: number]
 
 function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean): Segment[] {
+  // The example fault holds right lock forward until the far kerb.
+  if (course === 'range-three-point') return exampleFault ? [[400, 1, 1]] : threePointSegments(turnTicks[vehicle])
   if (course === 'reverse-bay') {
     if (exampleFault)
       return [
@@ -98,6 +109,7 @@ const demonstrationTicks = {
 >
 
 function teachingManoeuvre(course: CourseId, vehicle: VehicleId): Segment[] {
+  if (course === 'range-three-point') return threePointSegments(turnTicks[vehicle])
   if (course === 'reverse-bay') {
     const [align, turn, straighten] = demonstrationTicks[vehicle][course]
     return [

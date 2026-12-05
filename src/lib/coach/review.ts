@@ -17,7 +17,9 @@ export const summarySchema = z.object({
   walkers: z.boolean(),
   waited: z.boolean().nullable(),
   cue: z.enum(['auto', 'request', 'off']),
-  step: z.number().int().min(1).max(3)
+  step: z.number().int().min(1).max(3),
+  // A three-point turn has no bay to park in and no turn-in point to compare.
+  turn: z.boolean().optional()
 })
 export type AttemptSummary = z.infer<typeof summarySchema>
 export type ReviewLanguage = 'en' | 'ms' | 'mix'
@@ -36,8 +38,11 @@ export function summarise(actual: Attempt, reference: Attempt, trigger: Trigger 
   const setting = condition(trigger, step)
   const bay = courses[actual.course].bay
   const sameCar = actual.course === reference.course && actual.vehicle === reference.vehicle
+  const turn = courses[actual.course].kind === 'turn'
   const turnOffset =
-    sameCar && actual.turnX !== null && reference.turnX !== null ? round2(reference.turnX - actual.turnX) : null
+    !turn && sameCar && actual.turnX !== null && reference.turnX !== null
+      ? round2(reference.turnX - actual.turnX)
+      : null
   // The car's long axis against the bay, so 0° is straight in the bay either way round.
   let off = Math.abs(last.heading - bay.heading) % Math.PI
   off = Math.min(off, Math.PI - off)
@@ -61,7 +66,8 @@ export function summarise(actual: Attempt, reference: Attempt, trigger: Trigger 
     walkers,
     waited,
     cue: setting.cue,
-    step: step + 1
+    step: step + 1,
+    ...(turn && { turn })
   }
 }
 
@@ -120,9 +126,13 @@ export function offlineReview(s: AttemptSummary, language: ReviewLanguage): Revi
 
   const well =
     s.outcome === 'clean'
-      ? ms
-        ? 'Kereta masuk petak tanpa sebarang sentuhan.'
-        : 'You parked in the bay with no contact.'
+      ? s.turn
+        ? ms
+          ? 'Awak pusing balik dalam tiga gerakan tanpa sentuhan.'
+          : 'You turned around in three moves with no contact.'
+        : ms
+          ? 'Kereta masuk petak tanpa sebarang sentuhan.'
+          : 'You parked in the bay with no contact.'
       : s.waited
         ? ms
           ? 'Awak tunggu orang habis melintas sebelum undur.'
@@ -156,13 +166,17 @@ export function offlineReview(s: AttemptSummary, language: ReviewLanguage): Revi
             ? `Awak mula pusing ${d.turn} lebih ${turnWord} daripada rujukan.`
             : `You started the turn ${d.turn} ${turnWord} than the reference.`
           : s.outcome === 'unfinished'
-            ? ms
-              ? 'Cubaan tamat sebelum kereta masuk petak.'
-              : 'The attempt ended before the car was in the bay.'
+            ? s.turn
+              ? ms
+                ? 'Cubaan tamat sebelum kereta menghadap arah bertentangan.'
+                : 'The attempt ended before the car faced back the other way.'
+              : ms
+                ? 'Cubaan tamat sebelum kereta masuk petak.'
+                : 'The attempt ended before the car was in the bay.'
             : s.angle
               ? ms
-                ? `Kereta berhenti ${d.angle} senget dari petak.`
-                : `The car finished ${d.angle} off straight in the bay.`
+                ? `Kereta berhenti ${d.angle} senget${s.turn ? '' : ' dari petak'}.`
+                : `The car finished ${d.angle} off straight${s.turn ? '' : ' in the bay'}.`
               : ms
                 ? 'Tiada masalah yang diukur kali ini.'
                 : 'Nothing measured went wrong this time.'
@@ -177,13 +191,21 @@ export function offlineReview(s: AttemptSummary, language: ReviewLanguage): Revi
           ? `Cuba mula pusing lebih ${fixWord} lebih kurang ${d.turn}.`
           : `On the retry, start the turn about ${d.turn} ${fixWord}.`
         : s.touches
-          ? ms
-            ? 'Undur lebih perlahan dan lihat cermin kiri untuk bebendul.'
-            : 'Reverse slower and watch the left mirror for the kerb.'
-          : s.outcome === 'unfinished'
+          ? s.turn
             ? ms
-              ? 'Terus undur perlahan sampai kereta dalam petak bertanda.'
-              : 'Keep reversing slowly until the car is inside the marked bay.'
+              ? 'Berhenti lebih awal sebelum setiap bebendul, kemudian tukar gear.'
+              : 'Stop earlier before each kerb, then change direction.'
+            : ms
+              ? 'Undur lebih perlahan dan lihat cermin kiri untuk bebendul.'
+              : 'Reverse slower and watch the left mirror for the kerb.'
+          : s.outcome === 'unfinished'
+            ? s.turn
+              ? ms
+                ? 'Teruskan pusing dengan stereng penuh sampai kereta menghadap belakang, kemudian berhenti.'
+                : 'Keep turning on full lock until the car faces back, then stop.'
+              : ms
+                ? 'Terus undur perlahan sampai kereta dalam petak bertanda.'
+                : 'Keep reversing slowly until the car is inside the marked bay.'
             : s.step < 3
               ? ms
                 ? `Cuba langkah ${d.step} sekali lagi, kemudian teruskan.`
@@ -207,6 +229,7 @@ export function reviewPrompt(s: AttemptSummary, language: ReviewLanguage) {
       'Turn: "later" means the learner started turning after the reference point, "earlier" before it. ' +
       'Never mention JPJ, tests, exams, licences, passing, or being ready for the road. This is practice only.',
     prompt: JSON.stringify({
+      ...(s.turn && { manoeuvre: 'three-point turn between two kerbs (no bay)' }),
       outcome: s.outcome,
       kerbTouches: d.touches,
       contacts: s.contacts,

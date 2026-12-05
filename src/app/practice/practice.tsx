@@ -45,6 +45,12 @@ const controls = [
 const creep = 0.5 / 1.6
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
+  if (courses[course].kind === 'turn')
+    return (
+      'Turn the ' +
+      car +
+      ' around in three moves: forward on full right lock, reverse on full left lock, then forward to straighten. Brake to finish. Practice only, not official JPJ scoring.'
+    )
   if (course === 'training-range')
     return (
       'Reverse the ' +
@@ -602,13 +608,21 @@ export function Practice({
         <section className={styles.deck} aria-label="Practice controls">
           <div className={styles.condition}>
             <div>
-              <small>{course === 'training-range' ? 'Driving school circuit' : 'George Town, Penang'}</small>
+              <small>
+                {course === 'training-range'
+                  ? 'Driving school circuit'
+                  : course === 'range-three-point'
+                    ? 'JPJ-style training range'
+                    : 'George Town, Penang'}
+              </small>
               <h2>
                 {course === 'training-range'
                   ? 'JPJ-Style Training Range'
-                  : course === 'parallel'
-                    ? 'Shophouse Street'
-                    : 'Market Court'}
+                  : course === 'range-three-point'
+                    ? 'Three-Point Turn'
+                    : course === 'parallel'
+                      ? 'Shophouse Street'
+                      : 'Market Court'}
               </h2>
             </div>
             <div>

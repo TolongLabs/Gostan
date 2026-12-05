@@ -45,7 +45,7 @@ export function validMix(m: unknown): m is Pick<Mix, 'stages'> {
 }
 const fullLock = 0.58
 function turnMarkerX(course: CourseId, vehicle: VehicleId) {
-  if (courses[course].kind === 'parallel') return courses[course].cueX
+  if (courses[course].kind !== 'bay') return courses[course].cueX
   // A quarter turn shifts x by the rear axle offset plus its turning radius.
   const wheelbaseDifference = vehicles[vehicle].wheelbase - car.wheelbase
   return courses[course].cueX + wheelbaseDifference * (0.5 + 1 / Math.tan(fullLock))
@@ -53,14 +53,17 @@ function turnMarkerX(course: CourseId, vehicle: VehicleId) {
 export function condition(trigger: Trigger | Mix, step: number, course?: CourseId, vehicle: VehicleId = 'myvi') {
   if (!Number.isInteger(step) || step < 0 || step > 2) throw Error('Invalid practice step')
   if (typeof trigger === 'object' && !validMix(trigger)) throw Error('Invalid drill')
+  // The three-point turn has no turn-in marker, no people crossing and no waiting car to hurry it.
   const rules: Stage =
-    typeof trigger === 'object'
-      ? trigger.stages[step]
-      : {
-          lengths: trigger === 'traffic' ? 3 - step : 3,
-          cue: trigger === 'marker' ? cues[step] : trigger === 'pedestrian' ? 'auto' : 'off',
-          walkers: trigger === 'pedestrian' ? walkerLadder[step] : []
-        }
+    course && courses[course].kind === 'turn'
+      ? { lengths: 3, cue: 'off', walkers: [] }
+      : typeof trigger === 'object'
+        ? trigger.stages[step]
+        : {
+            lengths: trigger === 'traffic' ? 3 - step : 3,
+            cue: trigger === 'marker' ? cues[step] : trigger === 'pedestrian' ? 'auto' : 'off',
+            walkers: trigger === 'pedestrian' ? walkerLadder[step] : []
+          }
   return {
     lengths: rules.lengths,
     cue: rules.cue,
@@ -204,8 +207,14 @@ export function obstacle(
   if (overlaps(p, body, { x: waitingX, z: waitingZ, heading: 0 }, margin)) return 'waiting car'
   return ''
 }
+// A three-point turn ends facing back (within 12 degrees of the reverse heading) between the kerbs.
+export const turnTolerance = (12 * Math.PI) / 180
 function inGoal(pose: Pose, course: CourseId, vehicle: VehicleId) {
-  const bay = courses[course].bay
+  const { bay, bounds, kind } = courses[course]
+  if (kind === 'turn') {
+    const dz = extent(pose.heading, [0, 1], vehicles[vehicle])
+    return Math.cos(pose.heading) <= -Math.cos(turnTolerance) && pose.z + dz < bounds.maxZ && pose.z - dz > bounds.minZ
+  }
   const angle = pose.heading - bay.heading
   if (Math.abs(Math.sin(angle)) >= 0.09 || Math.cos(angle) <= 0) return false
   // The original Myvi lesson uses the centre marker for its measured stopping frame.
@@ -254,7 +263,12 @@ export function advance(
       ? touchesPerson(pose, body, people, 0.03)
       : !!s.contact && obstacle(pose, waitingX, 0.03, s.course, s.vehicle) === s.contact
   const contact = hit || (still ? s.contact : '')
-  const complete = !contact && (courses[s.course].kind === 'parallel' || drive < 0) && inGoal(pose, s.course, s.vehicle)
+  // Parallel parks complete on any tick, bays while reversing, and a turn only once the car has stopped.
+  const kind = courses[s.course].kind
+  const complete =
+    !contact &&
+    (kind === 'parallel' || (kind === 'turn' ? drive === 0 : drive < 0)) &&
+    inGoal(pose, s.course, s.vehicle)
   const cueX = setting.cueX ?? turnMarkerX(s.course, s.vehicle)
   return {
     ...pose,

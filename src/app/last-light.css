@@ -1064,6 +1064,14 @@ body:has([data-slot='select-content'][data-state='open'])::before {
     linear-gradient(#f2c230, #f2c230) 50% 74% / 34% 2px no-repeat,
     linear-gradient(170deg, #5b6063, #3d4144);
 }
+/* A straight yard road between two striped kerbs, with a dashed centre line. */
+.ll-course-range-three-point {
+  background-image:
+    repeating-linear-gradient(90deg, #f2c230 0 10px, #1d1f20 10px 20px) 0 22% / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, #f2c230 0 10px, #1d1f20 10px 20px) 0 78% / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, #f4f2ec 0 14px, transparent 14px 28px) 0 50% / 100% 2px no-repeat,
+    linear-gradient(170deg, #5b6063, #3d4144);
+}
 .ll-course-title {
   padding: 10px 0 11px 12px;
 }

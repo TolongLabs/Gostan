@@ -10,7 +10,7 @@ import {
   type State,
   type WalkerPose
 } from '@/lib/street/simulation'
-import type { CourseId, VehicleId } from '@/lib/street/courses'
+import { courses, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { rampDrive } from '@/lib/street/drive-ramp'
 import { planView } from './plan-view'
@@ -129,7 +129,8 @@ export async function runStreet(
         cb.status('Horn · A car is waiting behind you.')
       }
       if (next.complete && !state.complete) {
-        cb.status(track.contact ? 'Parked. Retry for a contact-free park.' : 'Parked. Practice drill complete.')
+        const done = courses[course].kind === 'turn' ? 'Turned around.' : 'Parked.'
+        cb.status(done + (track.contact ? ' Retry for a contact-free run.' : ' Practice drill complete.'))
         paused = true
         cb.finish(track)
       }

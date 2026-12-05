@@ -9,6 +9,7 @@ import { buildRange } from './scenery/range'
 export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classic', anisotropy = 1) {
   // The driving-school yard has its own scenery around the parallel street's geometry.
   if (id === 'training-range') return buildRange(scene, look, anisotropy)
+  if (id === 'range-three-point') return buildRange(scene, look, anisotropy, true)
   const real = look === 'real'
   const { bounds } = courses[id]
   const market = id === 'reverse-bay'
