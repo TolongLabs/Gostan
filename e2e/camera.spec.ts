@@ -5,6 +5,18 @@ test.use({
   viewport: { width: 740, height: 660 }
 })
 
+test.describe('a first visit with no saved settings', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test("starts in the driver's seat", async ({ page }) => {
+    test.setTimeout(90000)
+    await page.goto('/practice')
+    await expect(page.getByText('Street view', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
+    await expect(page.getByText('Hold Q or E to look', { exact: false })).toBeVisible()
+  })
+})
+
 test("switching to Follow or the driver's seat preserves the same turn and keeps it drivable", async ({ page }) => {
   test.setTimeout(90000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
