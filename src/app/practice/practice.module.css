@@ -188,28 +188,6 @@
 .street[data-seated] .pause {
   visibility: hidden;
 }
-/* Matches mirrorInsets in street-view.ts: left wing, rear-view and right wing mirror. */
-.mirrors i {
-  position: absolute;
-  top: 3%;
-  left: 1.4%;
-  width: 17%;
-  height: 17%;
-  border: 3px solid #1f231e;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px rgb(244 240 229 / 0.45),
-    0 4px 14px rgb(0 0 0 / 0.35);
-  pointer-events: none;
-}
-.mirrors i:nth-child(2) {
-  left: 37%;
-  width: 26%;
-  height: 12%;
-}
-.mirrors i:nth-child(3) {
-  left: 81.6%;
-}
 .pauseNotice {
   position: absolute;
   inset: 44% auto auto 50%;

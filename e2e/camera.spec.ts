@@ -42,7 +42,7 @@ test("switching to Follow or the driver's seat preserves the same turn and keeps
   await page.keyboard.up('s')
   expect(await snapshot()).toBe(training)
   await press('View: Follow')
-  await expect(page.getByTestId('mirrors').locator('i')).toHaveCount(3)
+  await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
   expect(await snapshot()).toBe(training)
   await page.keyboard.down('s')
   await page.clock.runFor(320)
@@ -85,6 +85,7 @@ test('the full-course map locates the driven MPV in the 3D market court', async 
 })
 
 test("the driver's seat view turns the cockpit wheel with the steering keys", async ({ page }) => {
+  test.setTimeout(90000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
   await page.goto('/practice')
@@ -94,9 +95,8 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   await press('View: Training')
   await press('View: Follow')
   await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
-  // The seat clears the street: the coach, the brake and the way out stay; mirrors replace the overview.
+  // The seat clears the street: the coach, the brake and the way out stay; the cockpit mirrors replace the overview.
   await expect(page.getByText('Rear view', { exact: true })).toBeHidden()
-  await expect(page.getByTestId('mirrors').locator('i')).toHaveCount(3)
   await expect(page.getByTestId('steering-wheel')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pause session' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open course map' })).toBeHidden()
@@ -117,6 +117,8 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
 })
 
 test("holding E in the driver's seat turns the view without moving the car", async ({ page }) => {
+  // The seated view also draws the cockpit and its mirrors, which is slow on CI's software renderer.
+  test.setTimeout(90000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
   await page.goto('/practice')

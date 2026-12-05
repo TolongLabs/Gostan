@@ -68,10 +68,8 @@ export function buildCockpit(vehicle: VehicleId) {
   const moulding = plastic(0x343a33)
   const liner = plastic(0x3a3c36)
   const trim = plastic(0x6b7576, 0.38, 0.5)
-  const glass = plastic(0x5d6f78, 0.08, 0.9)
-  // The street's software renderer omits the environment map.
-  glass.emissive.copy(glass.color)
-  glass.emissiveIntensity = 0.18
+  // Placeholder glass until the caller gives each pane its own mirror image.
+  const glass = new T.MeshBasicMaterial({ color: 0x5d6f78 })
   const screen = new T.MeshStandardMaterial({ color: 0x232b2b, emissive: 0x10191c, roughness: 0.22 })
   const paper = new T.MeshBasicMaterial({ color: 0xf4f0e5 })
   const yellow = new T.MeshBasicMaterial({ color: 0xf5ea4c })
@@ -179,11 +177,16 @@ export function buildCockpit(vehicle: VehicleId) {
     liner
   )
 
+  // The caller renders each mirror camera into its pane's map. A mirror swaps left and right, so the
+  // pane's u coordinate is flipped.
   function mirror(x: number, y: number, z: number, w: number, h: number, depth: number, yaw: number) {
     const frame = panel(x, y, z, 0, yaw)
     box(frame, fascia, 0, 0, -depth / 2 - 0.003, w, h, depth)
-    box(frame, glass, 0, 0, -0.003, w - 0.015, h - 0.013, 0.006)
-    return frame.getWorldPosition(new T.Vector3())
+    const surface = new T.PlaneGeometry(w - 0.02, h - 0.016)
+    const uv = surface.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i))
+    const pane = mesh(frame, surface, glass, 0, 0, 0.002)
+    return { position: frame.getWorldPosition(new T.Vector3()), pane }
   }
 
   function door(sign: number) {
@@ -199,14 +202,16 @@ export function buildCockpit(vehicle: VehicleId) {
     strut(cabin, liner, [1.035, -0.282, sign * (side - 0.028)], [header - 0.008, roof + 0.032, rail], 0.049, 0.037)
     strut(cabin, moulding, [-0.48, -0.23, sill], [-0.43, roof + 0.021, rail], 0.062, 0.05)
     box(cabin, liner, (back + header) / 2, roof + 0.009, rail, header - back, 0.056, 0.092)
-    strut(cabin, fascia, [0.86, -0.245, skin], [0.835, -0.147, sign * (side + 0.16)], 0.037, 0.021)
-    return mirror(0.78, -0.13, sign * (width / 2 + 0.13), 0.21, 0.13, 0.1, -sign * 0.2)
+    // Sail-mounted at the A-pillar base, slightly larger than life so the glass reads on a small screen.
+    strut(cabin, fascia, [0.95, -0.245, skin], [0.93, -0.16, sign * (side + 0.17)], 0.037, 0.021)
+    // Each glass is angled toward the driver; the far nearside one turns the most.
+    return mirror(0.92, -0.14, sign * (width / 2 + 0.16), 0.26, 0.16, 0.1, sign < 0 ? 0.45 : -0.3)
   }
 
   const left = door(-1)
   const right = door(1)
-  strut(cabin, fascia, [header - 0.007, roof + 0.032, 0.06], [0.575, roof - 0.112, 0.06], 0.017, 0.012)
-  const rear = mirror(0.55, roof - 0.12, 0.06, 0.25, 0.07, 0.037, 0.15)
+  strut(cabin, fascia, [header - 0.007, roof + 0.032, 0.06], [0.575, roof - 0.117, 0.06], 0.017, 0.012)
+  const rear = mirror(0.55, roof - 0.125, 0.06, 0.28, 0.085, 0.037, 0.15)
 
   function vent(frame: T.Group, x: number, y: number, w: number, h: number) {
     box(frame, leather, x, y, 0, w, h, 0.016)
@@ -352,5 +357,10 @@ export function buildCockpit(vehicle: VehicleId) {
     upperRight.visible = bottom.visible = speedKmh > 0
   }
   update(0, 0)
-  return { group, mirrors: { left, rear, right }, update }
+  return {
+    group,
+    mirrors: { left: left.position, rear: rear.position, right: right.position },
+    panes: { left: left.pane, rear: rear.pane, right: right.pane },
+    update
+  }
 }
