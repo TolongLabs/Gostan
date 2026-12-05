@@ -498,7 +498,7 @@ export function Practice({
                 <CoachPanel
                   trigger={trigger}
                   note={reading?.cause}
-                  voice={prefs.voice}
+                  voice={prefs.voice && !muted}
                   language={prefs.language}
                   disabled={!!review || paused || mode === 'Loading street'}
                   onTalkStart={() => {
@@ -559,7 +559,7 @@ export function Practice({
           <div className={styles.actions}>
             {controls.map(([symbol, key, label]) => (
               <button
-                className={styles.key}
+                className={symbol.length > 1 ? `${styles.key} ${styles.wordKey}` : styles.key}
                 key={key}
                 aria-label={label}
                 disabled={paused || mode === 'Loading street'}
