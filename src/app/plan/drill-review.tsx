@@ -1,7 +1,6 @@
 'use client'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
-import { blocks, checkComposition, drillStepNames, mix, savedDrill, stepText, type Drill } from '@/lib/street/compose'
-import { condition } from '@/lib/street/simulation'
+import { blocks, checkComposition, savedDrill, summary, type Drill } from '@/lib/street/compose'
 import styles from './plan.module.css'
 
 export type Composed = { note: string; drill: Drill; source: string }
@@ -69,13 +68,19 @@ export function DrillReview({
       {drill.unsupported && (
         <p className={styles.source}>Left out: “{drill.unsupported.quote}”. These drills cannot show that yet.</p>
       )}
-      <h2>Three Steps, Easy to Hard</h2>
-      <ol className={styles.steps}>
-        {drillStepNames.map((name, i) => (
-          <li className={'ll-card ' + (i === 0 ? 'll-tinted' : '')} key={name}>
-            <small>Step 0{i + 1}</small>
-            <h3>{name}</h3>
-            <p>{stepText(condition(mix(drill), i))}</p>
+      <h2>Three Stages, Each One Harder</h2>
+      {drill.stagesNote && (
+        <p role="note" className={styles.error}>
+          {drill.stagesNote}
+        </p>
+      )}
+      <ol className={styles.steps} aria-label="Drill stages">
+        {drill.stages.map((stage, i) => (
+          <li className={'ll-card ' + (i === 0 ? 'll-tinted' : '')} key={i}>
+            <small>Stage 0{i + 1}</small>
+            <h3>{stage.title}</h3>
+            <p>{stage.text}</p>
+            <p className={styles.changes}>{summary(stage)}</p>
           </li>
         ))}
       </ol>

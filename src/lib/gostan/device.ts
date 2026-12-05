@@ -177,5 +177,5 @@ export const ladderName = (t: Trigger) =>
 export const stepNames = {
   traffic: ['Three Car Lengths', 'Two Car Lengths', 'One Short Honk'],
   marker: ['Guided Turn', 'Ask for the Cue', 'Find Your Own Marker'],
-  pedestrian: ['One Person Crossing', 'Two People Crossing', 'A Slower Second Walker']
+  pedestrian: ['One Person Crossing', 'Two People Crossing', 'Three People Together']
 } as const
