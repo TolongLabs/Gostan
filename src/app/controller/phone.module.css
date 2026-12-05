@@ -46,7 +46,7 @@
 }
 .sheet input::placeholder {
   color: var(--secondary);
-  opacity: 0.65;
+  opacity: 1;
 }
 .sheet input {
   height: auto;
@@ -96,11 +96,12 @@
 }
 .calibrate,
 .remote {
-  background: #23261e;
-  color: #f5ef42;
+  --focus-ink: var(--photo-ink);
+  background: var(--asphalt);
+  color: var(--signal);
 }
 .calibrate .sheet {
-  color: #f4f0e5;
+  color: var(--photo-ink);
 }
 .calibrate .sheet > small {
   display: block;
@@ -110,6 +111,24 @@
 .calibrate .sample {
   background: #d7d5c9;
   color: #23261f;
+}
+.calibrate .sheet :global(.ll-action) {
+  border-color: var(--photo-ink);
+}
+.calibrate :global(.ll-theme),
+.remote :global(.ll-theme) {
+  background: var(--asphalt);
+  color: var(--photo-ink);
+  border-color: var(--photo-ink);
+}
+.calibrate :global(.ll-brand):is(:hover, :focus-visible),
+.calibrate :global(.ll-theme):is(:hover, :focus-visible),
+.remote :global(.ll-theme):is(:hover, :focus-visible) {
+  background: var(--asphalt);
+  color: var(--signal);
+}
+.sheet > a:is(:hover, :focus-visible) {
+  color: var(--secondary);
 }
 .prepare {
   flex-wrap: wrap;
@@ -212,11 +231,15 @@
 }
 .steer button {
   background: #48503f;
-  color: #f4f0e5;
+  color: var(--photo-ink);
+  border: 1px solid var(--photo-ink);
   font-size: 18px;
 }
 .remote footer button {
   flex: none;
+}
+.remote footer button:not(:first-child):is(:hover, :focus-visible) {
+  background: var(--signal);
 }
 .remote footer small {
   margin-left: auto;
@@ -227,7 +250,11 @@
   border-color: #8c917b;
 }
 .remote button:focus-visible {
-  outline-color: #f4f0e5;
+  outline-color: var(--photo-ink);
+}
+.remote footer button:first-child:hover {
+  color: var(--signal);
+  border-color: var(--signal);
 }
 .remote .error {
   margin: 0;
@@ -360,7 +387,7 @@
 }
 .brake[aria-pressed='true'] {
   background: #f6daca;
-  box-shadow: inset 0 0 0 4px #bc7647;
+  box-shadow: inset 0 0 0 4px var(--asphalt);
 }
 .rotate {
   display: none;

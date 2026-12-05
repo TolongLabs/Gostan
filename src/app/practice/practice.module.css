@@ -8,8 +8,13 @@
 .street {
   position: relative;
   isolation: isolate;
+  --focus-ink: var(--photo-ink);
   background: #43493c;
-  color: #f5f2e5;
+  color: var(--photo-ink);
+}
+.viewport:focus-visible {
+  outline: 3px solid var(--photo-ink);
+  box-shadow: inset 0 0 0 6px var(--asphalt);
 }
 .viewport {
   height: clamp(430px, 88svh, 980px);
@@ -45,9 +50,9 @@
 .gauges,
 .pause,
 .gear {
-  background: rgb(30 35 27/0.88);
-  border: 1px solid rgb(238 241 210/0.55);
-  color: #f7f5e8;
+  background: var(--photo-scrim);
+  border: 1px solid var(--photo-ink);
+  color: var(--photo-ink);
   border-radius: 12px;
   backdrop-filter: blur(8px);
 }
@@ -76,18 +81,19 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid rgb(238 241 210/0.45);
+  border: 1px solid var(--photo-ink);
   border-radius: 9px;
-  color: #f4f0e5;
-  background: rgb(30 35 27/0.83);
+  color: var(--photo-ink);
+  background: var(--photo-scrim);
 }
 .connection {
   min-height: 43px;
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #d1dec0;
-  color: #24392c !important;
+  background: var(--ready);
+  color: var(--ready-ink);
+  border: 1px solid var(--ready-ink);
   border-radius: 9px;
   padding: 6px 13px;
   font-weight: 650;
@@ -121,11 +127,12 @@
   max-width: 570px;
   min-width: min(33%, 370px);
   width: fit-content;
-  background: rgb(243 240 226/0.93);
-  border: 1px solid rgb(250 248 231/0.8);
+  --focus-ink: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--edge);
   border-radius: 11px;
   padding: 9px 14px;
-  color: #22271f;
+  color: var(--text);
   backdrop-filter: blur(8px);
 }
 .coachHead {
@@ -145,9 +152,12 @@
   place-items: center;
   min-width: 36px;
   min-height: 28px;
-  border: 0;
+  border: 1px solid var(--edge);
   border-radius: 6px;
-  background: #d9decb;
+  background: var(--panel);
+}
+.coachHead button:is(:hover, :focus-visible) {
+  background: var(--select);
 }
 .coach p {
   font-size: clamp(13px, 1.22vw, 18px);
@@ -209,9 +219,9 @@
   height: 22%;
   border: 1px solid #ddd9c4;
   box-shadow: 0 0 0 2px #283127;
-  color: #fffdeb;
+  color: var(--photo-ink);
   font: 12px var(--mono);
-  text-shadow: 0 1px 3px #000;
+  background: linear-gradient(var(--photo-scrim) 24px, transparent 32px);
   padding: 4px 6px;
   pointer-events: none;
 }
@@ -265,6 +275,8 @@
   font-size: 14px;
   touch-action: manipulation;
 }
+.actions :is(button, a):is(:hover, :focus-visible),
+.foot :is(button, a):is(:hover, :focus-visible),
 .actions button:active {
   background: var(--select);
 }
@@ -372,12 +384,16 @@
 }
 .review .reviewCue {
   background: var(--ready);
+  color: var(--ready-ink);
   border-radius: 8px;
   padding: 8px 12px;
 }
 .review .actions a {
   background: var(--act);
   color: var(--act-ink);
+}
+.review .actions a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--act) 88%, var(--act-ink));
 }
 @media (max-width: 760px) {
   .viewport {
@@ -481,9 +497,19 @@
   min-height: 26px;
   pointer-events: auto;
   font-size: 13px;
-  color: #eeeeda;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--photo-ink);
+  text-decoration: none;
+}
+.setupLink:is(:hover, :focus-visible),
+.hudTools :is(.gear, :global(.ll-theme)):is(:hover, :focus-visible),
+.pause:is(:hover, :focus-visible) {
+  color: var(--signal);
+  background: var(--asphalt);
+}
+.connection:is(:hover, :focus-visible) {
+  background: var(--select);
+  color: var(--text);
+  border-color: var(--text);
 }
 .deck :global(.ll-course-picker) {
   margin: 24px 0;
@@ -541,7 +567,7 @@
 }
 .mapLegend .targetKey {
   background: #dec76b;
-  border-color: #8d8043;
+  border-color: var(--text);
   border-radius: 1px;
 }
 .mapDialog .mapDistance {
@@ -558,6 +584,9 @@
     gap: 0;
     justify-content: center;
     font-size: 0;
+  }
+  .coachHead button:is(:hover, :focus-visible) {
+    background: var(--select);
   }
   .coach p {
     font-size: 12px;
