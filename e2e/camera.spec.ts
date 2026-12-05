@@ -114,6 +114,9 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   await expect(page.getByTestId('steering-wheel')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pause session' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open course map' })).toBeHidden()
+  // The View button sits flush top right, not stranded where the hidden tools were.
+  const view = await page.getByRole('button', { name: "View: Driver's Seat", exact: true }).boundingBox()
+  expect(page.viewportSize()!.width - (view!.x + view!.width)).toBeLessThanOrEqual(24)
   await expect(page.getByRole('button', { name: 'GostanAI coach controls' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
   const canvas = page.locator('div[tabindex="0"] canvas')
