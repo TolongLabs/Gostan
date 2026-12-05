@@ -129,11 +129,11 @@ test('journal counts a personal replay once, excludes the example and survives r
   await expect(page.getByRole('button', { name: 'Reverse', exact: true })).toBeEnabled()
   await page.keyboard.down('s')
   try {
-    await expect(page.getByRole('button', { name: 'Review my attempt' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'End and review' })).toBeEnabled()
   } finally {
     await page.keyboard.up('s')
   }
-  await page.getByRole('button', { name: 'Review my attempt' }).click()
+  await page.getByRole('button', { name: 'End and review' }).click()
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
   await expect(debrief.getByRole('heading', { name: 'Park Incomplete' })).toBeVisible()
   const retry = debrief.getByRole('button', { name: 'Retry this step' })
@@ -154,7 +154,7 @@ test('journal counts a personal replay once, excludes the example and survives r
   await expect(debrief).toContainText('Finish reversing into the marked bay without contact to unlock step 2')
   await expect(debrief.getByRole('button', { name: /Advance/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to street' }).click()
-  await page.getByRole('button', { name: 'Review my attempt' }).click()
+  await page.getByRole('button', { name: 'End and review' }).click()
   await page.getByRole('link', { name: /View Session History/ }).click()
   await expect(page).toHaveURL(/\/journal\/history$/)
   await page.reload()
