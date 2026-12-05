@@ -434,7 +434,7 @@ export function Practice({
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
-              <h1>{drill ? drillStepNames[step] : stepNames[trigger][step]}</h1>
+              <h1>{drill ? (drill.names?.[step] ?? drillStepNames[step]) : stepNames[trigger][step]}</h1>
               <Button
                 variant="ghost"
                 className={styles.setupLink}

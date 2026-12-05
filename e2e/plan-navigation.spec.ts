@@ -34,13 +34,43 @@ test('a composed drive returns to its reviewed drill without another request', a
     return route.fulfill({
       json: {
         source: 'Saved example',
-        drill: {
+        composition: {
           course: 'reverse-bay',
           vehicle: 'sedan',
-          waitingCar: { lengths: 1, quote: 'cars behind me' },
+          waitingCar: { quote: 'cars behind me' },
           turnCue: null,
-          people: { count: 2, quote: 'people crossing' },
-          unsupported: null
+          people: { quote: 'people crossing' },
+          unsupported: null,
+          stages: [
+            {
+              title: 'Easy Start',
+              text: 'One person crosses while a car waits far back.',
+              people: [{ startSeconds: 0.5, speed: 1.3 }],
+              waitingCarLengths: 3,
+              cue: 'auto'
+            },
+            {
+              title: 'A Little Harder',
+              text: 'Two people cross and the car comes closer.',
+              people: [
+                { startSeconds: 0.5, speed: 1.3 },
+                { startSeconds: 1.5, speed: 1.2 }
+              ],
+              waitingCarLengths: 2,
+              cue: 'auto'
+            },
+            {
+              title: 'Your Full Drill',
+              text: 'Three people cross with a car close behind.',
+              people: [
+                { startSeconds: 0.5, speed: 1.2 },
+                { startSeconds: 1.1, speed: 1.05 },
+                { startSeconds: 1.7, speed: 0.9 }
+              ],
+              waitingCarLengths: 1,
+              cue: 'auto'
+            }
+          ]
         }
       }
     })
