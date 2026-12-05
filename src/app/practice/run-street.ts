@@ -5,7 +5,7 @@ import { planView } from './plan-view'
 export type Perspective = 'Training' | 'Follow' | "Driver's Seat"
 export const perspectives: Perspective[] = ['Training', 'Follow', "Driver's Seat"]
 type Callbacks = {
-  input: () => { drive: number; steer: number; hint: boolean }
+  input: () => { drive: number; steer: number; hint: boolean; look?: number }
   started: () => void
   travel: (moving: boolean) => void
   instrument: (signedKmh: number) => void
@@ -24,7 +24,7 @@ export async function runStreet(
 ) {
   let canvas = document.createElement('canvas')
   let view: {
-      draw: (state: State, perspective: Perspective) => void
+      draw: (state: State, perspective: Perspective, look?: number) => void
       theme: (dark: boolean) => void
       dispose: () => void
     },
@@ -46,7 +46,8 @@ export async function runStreet(
     track = begin(course, vehicle),
     frame = 0,
     paused = false,
-    camera: Perspective = 'Training'
+    camera: Perspective = 'Training',
+    look = 0
   let previous = performance.now(),
     accumulator = 0,
     raf = 0,
@@ -68,6 +69,10 @@ export async function runStreet(
     accumulator = paused ? 0 : accumulator + elapsed
     const before = state
     const input = cb.input()
+    // Ease the driver's head toward the held look direction (about 70 degrees each way).
+    const aim = camera === "Driver's Seat" ? (input.look ?? 0) * 1.22 : 0
+    const turned = Math.abs(aim - look) > 0.002
+    look = turned ? look + (aim - look) * Math.min(1, elapsed * 9) : aim
     while (accumulator >= tick && !paused) {
       accumulator -= tick
       const next = advance(state, input.drive, input.steer, setting, input.hint)
@@ -110,8 +115,14 @@ export async function runStreet(
     if (moved) settleUntil = now + 400
     if (paused) speed(0)
     cb.travel(!paused && moved)
-    if (redraw || moved || state.waitingX !== before.waitingX || (camera !== 'Training' && now < settleUntil)) {
-      view.draw(state, camera)
+    if (
+      redraw ||
+      moved ||
+      turned ||
+      state.waitingX !== before.waitingX ||
+      (camera !== 'Training' && now < settleUntil)
+    ) {
+      view.draw(state, camera, look)
       redraw = false
     }
     raf = requestAnimationFrame(loop)

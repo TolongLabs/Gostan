@@ -117,7 +117,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         mat.emissiveIntensity = 0.45
       }
     },
-    draw(s: State, perspective: Perspective = 'Training') {
+    draw(s: State, perspective: Perspective = 'Training', look = 0) {
       player.position.set(-s.x, 0, s.z)
       player.rotation.y = Math.PI + s.heading
       waiting.position.set(-s.waitingX, 0, layout.waitingZ)
@@ -143,7 +143,10 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         const side = body.width * 0.22,
           back = body.length * 0.08
         driver.position.set(-s.x - back * dx - dz * side, body.height * 0.8, s.z - back * dz + dx * side)
-        driver.lookAt(driver.position.x + 10 * dx, body.height * 0.8 - 0.9, driver.position.z + 10 * dz)
+        // Positive look turns the head to the right: rotate the heading toward the offside.
+        const lx = dx * Math.cos(look) - dz * Math.sin(look),
+          lz = dz * Math.cos(look) + dx * Math.sin(look)
+        driver.lookAt(driver.position.x + 10 * lx, body.height * 0.8 - 0.9, driver.position.z + 10 * lz)
       }
       lastPaint = now
       following = perspective === 'Follow'
