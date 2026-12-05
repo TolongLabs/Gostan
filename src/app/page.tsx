@@ -29,7 +29,7 @@ export default function HomePage() {
               George Town shophouse street or in a market parking court.
             </p>
           </div>
-          <Link className="ll-action" href="/plan">
+          <Link className="ll-text-button" href="/plan">
             Try the parking drill
           </Link>
         </section>
@@ -37,6 +37,7 @@ export default function HomePage() {
           <section className="ll-driver-words">
             <small>The Driver’s Words</small>
             <blockquote>“Parking is fine until the car behind me honks.”</blockquote>
+            <p>The horn adds pressure, so we’ll practise with a car moving closer behind you before adding the honk.</p>
           </section>
           <section className="ll-ladder">
             <h3>One Street, Three Conditions</h3>
@@ -71,7 +72,7 @@ export default function HomePage() {
       <footer className="ll-footer">
         <div className="ll-footer-links">
           <Brand />
-          <div>
+          <div className="ll-footer-practice">
             <b>Practice</b>
             <Link href="/plan">Practice Plan</Link>
             <Link href="/practice?course=parallel">Parallel Parking</Link>

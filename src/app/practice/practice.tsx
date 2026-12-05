@@ -4,17 +4,20 @@ import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
 import { CourseMap } from './course-map'
-import { condition, type Trigger, type State } from '@/lib/street/simulation'
+import { condition, type Mix, type Trigger, type State } from '@/lib/street/simulation'
+import { drillStepNames, summary } from '@/lib/street/compose'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import { captureSnapshot } from '@/lib/coach/snapshot'
+import { CoachFold } from './coach-fold'
 import { CoachPanel } from './coach-panel'
 import { neutral } from '@/lib/controller/client'
-import { PairPhone } from './pair-phone'
+import { usePhoneRelay } from './pair-phone'
 import { perspectives, runStreet, type Perspective } from './run-street'
 import { SteeringWheel } from './steering-wheel'
 import { drivingSound } from './driving-sound'
@@ -53,9 +56,12 @@ export function Practice({
   initialVehicle = 'myvi',
   onSetupChange,
   reading,
+  drill,
   onPlan
 }: {
   livePortrait: boolean
+  /** A composed drill replaces the single-worry ladder; `initialTrigger` still names it for the journal. */
+  drill?: Mix
   onPlan?: () => void
   initialCourse?: CourseId
   initialVehicle?: VehicleId
@@ -64,6 +70,7 @@ export function Practice({
   initialTrigger?: Trigger
   reading?: { source: string; cause: string }
 }) {
+  const router = useRouter()
   const prefs = usePreferences()
   const [setup, setSetup] = useState<PracticeSetup>({ course: initialCourse, vehicle: initialVehicle })
   const { course, vehicle } = setup
@@ -95,18 +102,23 @@ export function Practice({
     [prior, setPrior] = useState<Attempt | null>(null)
   const [reaction, setReaction] = useState<'relaxed' | 'determined' | 'sheepish' | 'happy'>('relaxed')
   const practiceControl = useRef({ revision: 0, held: false, reviewed: false })
+  const streetReady = useRef(false)
   const host = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()),
     gear = useRef(0),
     stalled = useRef(false),
     phone = useRef(neutral())
+  const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
-    config = useRef({ trigger: initialTrigger, step: initialStep })
+    config = useRef({ trigger: initialTrigger, step: initialStep }),
+    composed = useRef(drill)
   const audio = useRef<ReturnType<typeof drivingSound> | null>(null),
     unlocked = useRef(false),
     mute = useRef(false),
     reviewing = useRef(false)
   function keep(track: Attempt) {
+    // The journal names single-worry ladders; a composed drill has no such name, so it is not kept.
+    if (composed.current) return
     if (!attemptId.current) attemptId.current = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
     saveAttempt(
       attemptId.current,
@@ -251,11 +263,16 @@ export function Practice({
       .then((run) => {
         if (!run || controller.signal.aborted) return
         runtime.current = run
-        run.reset(config.current.trigger, config.current.step)
+        run.reset(composed.current ?? config.current.trigger, config.current.step)
         const initial = run.is3D ? getPreferences().camera : 'Training'
         run.camera(initial)
         setCamera(initial)
+        // runStreet queues its first draw before resolving. Wait for that draw
+        // before allowing the phone to start its short input lease.
         setMode(run.is3D ? 'Street view' : 'Plan view')
+        requestAnimationFrame(() => {
+          if (!controller.signal.aborted) streetReady.current = true
+        })
       })
       .catch(() => {
         if (!controller.signal.aborted) setStatus('Street could not load. Reload this page to retry.')
@@ -267,6 +284,7 @@ export function Practice({
     return () => {
       stopSpeech()
       controller.abort()
+      streetReady.current = false
       runtime.current = undefined
       release()
       audio.current?.dispose()
@@ -326,14 +344,14 @@ export function Practice({
     setReview(null)
     reviewing.current = false
     if (changedSetup) return
-    runtime.current?.reset(next, level)
+    runtime.current?.reset(drill ?? next, level)
     if (!review) {
       host.current?.focus({ preventScroll: true })
       host.current?.scrollIntoView({ block: 'nearest' })
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(trigger, step, true, course, vehicle) : runtime.current?.track()
+    const track = example ? replay(drill ?? trigger, step, false, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
@@ -345,7 +363,7 @@ export function Practice({
     setReview({ track, example })
   }
   const readSteering = useRef(() => runtime.current?.pose().steering).current
-  const rules = condition(trigger, step, course, vehicle)
+  const rules = condition(drill ?? trigger, step, course, vehicle)
   function togglePause(value: boolean) {
     release()
     stopSpeech()
@@ -378,7 +396,7 @@ export function Practice({
   return (
     <section className={'ll-product ' + styles.practice}>
       <div hidden={!!review}>
-        <div className={styles.street}>
+        <div className={styles.street} data-seated={camera === "Driver's Seat" || undefined}>
           <div
             ref={host}
             tabIndex={0}
@@ -390,12 +408,11 @@ export function Practice({
               (touch ? ' with the on-screen arrows.' : ' with WASD or the arrow keys.')
             }
           />
-          {camera !== 'Training' && <span className={styles.rearLabel}>Rear view</span>}
-          {camera === "Driver's Seat" && <SteeringWheel read={readSteering} seated />}
+          {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
-              <h1>{stepNames[trigger][step]}</h1>
+              <h1>{drill ? drillStepNames[step] : stepNames[trigger][step]}</h1>
               <a className={styles.setupLink} href="#practice-setup">
                 {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
               </a>
@@ -414,10 +431,28 @@ export function Practice({
                 <Glyph name="gear" />
               </button>
               <ThemeSwitch />
-              <a className={styles.connection} title={pairLabel} href="#pair">
+              <Link
+                className={styles.connection}
+                title={pairLabel}
+                href="/pair"
+                onNavigate={(event) => {
+                  event.preventDefault()
+                  disconnectPhone()
+                  const params = new URLSearchParams(window.location.search)
+                  if (onPlan) {
+                    params.set('ladder', trigger)
+                    params.set('step', String(step + 1))
+                    params.set('course', course)
+                    params.set('vehicle', vehicle)
+                  }
+                  const query = params.toString()
+                  const next = '/practice' + (query ? '?' + query : '')
+                  router.push('/pair?next=' + encodeURIComponent(next))
+                }}
+              >
                 <Glyph name={!touch && connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
                 {pairLabel}
-              </a>
+              </Link>
             </div>
           </div>
           <div className={styles.hudBottom}>
@@ -434,49 +469,55 @@ export function Practice({
               </div>
             </div>
             <div className={styles.coach}>
-              <div className={styles.coachHead}>
-                <small>GostanAI</small>
-                <button
-                  aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
-                  aria-pressed={!prefs.voice}
-                  onClick={() => {
-                    if (prefs.voice) stopSpeech()
-                    setPreferences({ voice: !prefs.voice })
+              <CoachFold
+                headClassName={styles.coachHead}
+                head={
+                  <>
+                    <small>GostanAI</small>
+                    <button
+                      aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
+                      aria-pressed={!prefs.voice}
+                      onClick={() => {
+                        if (prefs.voice) stopSpeech()
+                        setPreferences({ voice: !prefs.voice })
+                      }}
+                    >
+                      <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
+                    </button>
+                  </>
+                }
+              >
+                <p role="status">{status}</p>
+                {subtitle && (
+                  <span className={styles.caption} lang={prefs.language}>
+                    {transcript[subtitle][prefs.language]}
+                  </span>
+                )}
+                <CoachPanel
+                  trigger={trigger}
+                  note={reading?.cause}
+                  voice={prefs.voice}
+                  language={prefs.language}
+                  disabled={!!review || paused || mode === 'Loading street'}
+                  onTalkStart={() => {
+                    stopSpeech()
+                    setSubtitle(null)
                   }}
-                >
-                  <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
-                </button>
-              </div>
-              <p role="status">{status}</p>
-              {subtitle && (
-                <span className={styles.caption} lang={prefs.language}>
-                  {transcript[subtitle][prefs.language]}
-                </span>
-              )}
-              <CoachPanel
-                trigger={trigger}
-                note={reading?.cause}
-                voice={prefs.voice}
-                language={prefs.language}
-                disabled={!!review || paused || mode === 'Loading street'}
-                onTalkStart={() => {
-                  stopSpeech()
-                  setSubtitle(null)
-                }}
-                getSnapshot={() => {
-                  const state = runtime.current?.pose()
-                  const track = runtime.current?.track()
-                  return state && track
-                    ? captureSnapshot({
-                        state,
-                        track,
-                        trigger: config.current.trigger,
-                        step: config.current.step,
-                        speedKmh: speed
-                      })
-                    : null
-                }}
-              />
+                  getSnapshot={() => {
+                    const state = runtime.current?.pose()
+                    const track = runtime.current?.track()
+                    return state && track
+                      ? captureSnapshot({
+                          state,
+                          track,
+                          trigger: config.current.trigger,
+                          step: config.current.step,
+                          speedKmh: speed
+                        })
+                      : null
+                  }}
+                />
+              </CoachFold>
             </div>
             <div className={styles.face}>
               <Portrait available={livePortrait} reaction={reaction} />
@@ -496,17 +537,19 @@ export function Practice({
             </div>
             <div>
               <b>
-                {trigger === 'traffic'
-                  ? 'Waiting car · ' + rules.lengths + ' lengths'
-                  : trigger === 'pedestrian'
-                    ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
-                    : rules.cue === 'auto'
-                      ? 'Automatic turn cue'
-                      : rules.cue === 'request'
-                        ? touch
-                          ? 'Hold the cue button when you need help turning'
-                          : 'Hold H for the turn cue'
-                        : 'No turn cue'}
+                {drill
+                  ? summary(rules)
+                  : trigger === 'traffic'
+                    ? 'Waiting car · ' + rules.lengths + ' lengths'
+                    : trigger === 'pedestrian'
+                      ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
+                      : rules.cue === 'auto'
+                        ? 'Automatic turn cue'
+                        : rules.cue === 'request'
+                          ? touch
+                            ? 'Hold the cue button when you need help turning'
+                            : 'Hold H for the turn cue'
+                          : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>
@@ -580,7 +623,9 @@ export function Practice({
             </button>
             <button onClick={() => openReview(true)}>Watch an example correction</button>
             <button onClick={() => restart()}>Reset attempt</button>
+            {connection !== 'Keyboard ready' && <button onClick={disconnectPhone}>Disconnect phone</button>}
           </div>
+          {phoneError && <p role="alert">{phoneError}</p>}
           <div className={styles.details}>
             <b>Kerb touches · {touches}</b>
             <small>{vehicles[vehicle].name} · stylised model</small>
@@ -610,14 +655,11 @@ export function Practice({
           )}
         </section>
       </div>
-      <div hidden={!!review} id="pair" className={styles.pairWrap} onPointerDownCapture={unlock}>
-        <PairPhone inputRef={phone} practice={practiceControl} onConnection={setConnection} />
-      </div>
       {review && (
         <Debrief
           actual={review.track}
           example={review.example}
-          trigger={trigger}
+          trigger={drill ?? trigger}
           step={step}
           prior={prior}
           cue={subtitle ? transcript[subtitle][prefs.language] : null}

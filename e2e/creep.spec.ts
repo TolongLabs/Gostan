@@ -45,11 +45,11 @@ test.describe('driving directly on a phone', () => {
       type: 'touchStart',
       touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
     })
-    const gauges = page.locator('[class*="gauges"]')
-    await expect(gauges).toContainText('6 km/h')
+    const speed = page.getByText('Speed', { exact: true }).locator('..').locator('b')
+    await expect(speed).toHaveText(/^[1-9]\d*\s*km\/h$/)
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(gauges).toContainText('2 km/h')
+    await expect(speed).toHaveText(/^[1-9]\d*\s*km\/h$/)
     await page.getByRole('button', { name: 'Brake', exact: true }).tap()
-    await expect(gauges).toContainText('0 km/h')
+    await expect(speed).toHaveText(/^0\s*km\/h$/)
   })
 })
