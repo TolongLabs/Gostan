@@ -251,12 +251,26 @@
 .ll-hero h1 {
   z-index: 1;
   position: absolute;
+  isolation: isolate;
   top: 46.55%;
   left: 50.4%;
-  font-size: clamp(32px, min(8.2vw, 14dvh), 144px);
+  font-size: clamp(32px, min(8.2vw, 14dvh), 103px);
   color: var(--signal);
   line-height: 1.04;
   letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.ll-hero h1::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -24px -32px;
+  background: rgb(0 0 0 / 0.55);
+  mask-image:
+    linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent),
+    linear-gradient(to bottom, transparent, black 24px, black calc(100% - 24px), transparent);
+  mask-composite: intersect;
 }
 .ll-editorial {
   padding: 0 2.55%;
@@ -278,8 +292,11 @@
   font-size: clamp(18px, 1.75vw, 25px);
   margin: 24px 0 0;
 }
-.ll-intro .ll-action {
-  width: min(100%, 310px);
+.ll-intro .ll-text-button {
+  justify-self: start;
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   margin-top: 4px;
 }
 .ll-story-grid {
@@ -306,6 +323,10 @@
   line-height: 1.18;
   max-width: 15em;
   margin-top: clamp(38px, 4.3vw, 64px);
+}
+.ll-driver-words p {
+  font-size: clamp(17px, 1.4vw, 20px);
+  margin-top: 20px;
 }
 .ll-ladder {
   background: var(--panel);
@@ -645,7 +666,7 @@
     background-position: 47% center;
   }
   .ll-hero h1 {
-    font-size: clamp(32px, min(16.15vw, 14dvh), 83px);
+    font-size: clamp(32px, min(16.2vw, 14dvh), 63px);
     left: 5.6%;
     top: 56.9%;
   }
@@ -664,8 +685,7 @@
     font-size: 19px;
     margin: 22px 0;
   }
-  .ll-intro .ll-action {
-    width: 100%;
+  .ll-intro .ll-text-button {
     margin-top: 7px;
   }
   .ll-story-grid,
@@ -697,6 +717,9 @@
   .ll-footer-links > .ll-brand {
     grid-column: 1/-1;
     margin-bottom: 18px;
+  }
+  .ll-footer-practice {
+    grid-column: 1/-1;
   }
   .ll-footer-word {
     font-size: 20vw;
@@ -781,7 +804,7 @@
   .ll-hero h1 {
     left: 7%;
     top: 55%;
-    font-size: min(12vw, 14dvh);
+    font-size: min(12vw, 14dvh, 103px);
   }
 }
 @media (max-height: 470px) and (orientation: landscape) {
