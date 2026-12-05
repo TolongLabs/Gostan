@@ -131,7 +131,7 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   // Pairing and the View button stay flush top right, not stranded where the hidden tools were.
   await topRight(page, "View: Driver's Seat")
   await expect(page.getByRole('button', { name: 'GostanAI coach controls' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
+  await expect(page.getByText('WASD or arrows · Space to brake', { exact: false })).toBeVisible()
   const canvas = page.locator('div[tabindex="0"] canvas')
   await page.clock.runFor(64)
   await expect(canvas).toHaveAttribute('data-wheel', '0')
