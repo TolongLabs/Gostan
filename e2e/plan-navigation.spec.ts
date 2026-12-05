@@ -77,7 +77,7 @@ test('a composed drive returns to its reviewed drill without another request', a
   })
   await page.goto('/plan')
   await page.getByRole('textbox').fill('I worry about people crossing and cars behind me.')
-  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   const drill = page.getByRole('region', { name: 'Your drill' })
   await drill.getByRole('button', { name: 'Start my drill' }).click()
   const street = page.getByRole('heading', { name: 'Easy Start' })

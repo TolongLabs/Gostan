@@ -32,7 +32,7 @@ test('S reverses the car from the keyboard and triggers the turn cue', async ({ 
 test('the home link leads a guest from a quoted note to a corrected drill', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'Try the parking drill' }).click()
-  await page.getByRole('button', { name: 'Read my note' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   const reading = page.getByRole('region', { name: 'Note reading' })
   await expect(reading).toContainText('the car behind creeps closer')
   await reading.getByRole('button', { name: 'Correct the reading' }).click()
@@ -47,7 +47,7 @@ test('a stalled reading keeps the original words and offers a saved drill', asyn
   const note = 'Kereta belakang okay. Susah nak cari tanda belok.'
   const field = page.getByRole('textbox')
   await field.fill(note)
-  await page.getByRole('button', { name: 'Read my note' }).click()
+  await page.getByRole('button', { name: 'Build my drill' }).click()
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Choose a saved example', { timeout: 8000 })
   await expect(field).toHaveValue(note)
   await page.getByRole('button', { name: 'I lose my turn marker' }).click()

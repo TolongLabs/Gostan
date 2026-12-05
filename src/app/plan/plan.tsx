@@ -115,6 +115,8 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     setComposeError('')
     setWaited(false)
   }
+  // One button builds a drill from any note. If the composer refuses, times out or is offline,
+  // the note reader's one-worry plan follows, then the labelled saved drill.
   async function compose() {
     cancel()
     const asked = note.trim()
@@ -122,6 +124,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     composer.current = controller
     setComposing(true)
     const timer = setTimeout(() => controller.abort(), 15000)
+    let failed = false
     try {
       const res = await fetch('/api/compose', {
         method: 'POST',
@@ -131,19 +134,26 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       })
       const result = await res.json()
       if (composer.current !== controller) return
+      failed = true
       if (res.status === 422 && typeof result.refusal === 'string') return setRefusal(result.refusal)
       if (!res.ok) throw Error(result.error || unfinished)
       // Code checks every value again before play.
       const checked = checkComposition(asked, result.composition)
       if (!checked.ok) return setRefusal(checked.refusal)
+      failed = false
       setComposed({ note: asked, composition: result.composition, drill: checked.drill, source: result.source })
       chooseSetup({ course: checked.drill.course, vehicle: checked.drill.vehicle })
     } catch (e) {
-      if (composer.current === controller)
+      if (composer.current === controller) {
+        failed = true
         setComposeError(e instanceof Error && e.name === 'Error' ? e.message : unfinished)
+      }
     } finally {
       clearTimeout(timer)
-      if (composer.current === controller) setComposing(false)
+      if (composer.current === controller) {
+        setComposing(false)
+        if (failed) void read(true)
+      }
     }
   }
   function drive(next: Composed, whileWaiting = false) {
@@ -186,8 +196,12 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       personalNote: personalNote ?? (supplied ? null : note)
     })
   }
-  async function read() {
-    cancel()
+  /** The note reader. As the composer's fallback it keeps the composer's message on screen. */
+  async function read(fallback = false) {
+    if (fallback) {
+      request.current?.abort()
+      setError('')
+    } else cancel()
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
@@ -226,12 +240,16 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
               ? 'Building your drill from your words…'
               : composed
                 ? 'Your drill is ready.'
-                : refusal
-                  ? 'Your note could not become a drill.'
-                  : 'The AI did not finish your drill.'}{' '}
-            {!composing && (
+                : busy
+                  ? 'Reading your note…'
+                  : reading
+                    ? 'Your plan is ready.'
+                    : refusal
+                      ? 'Your note could not become a drill.'
+                      : 'The AI did not finish your drill.'}{' '}
+            {!composing && !busy && (
               <button className="ll-action" onClick={returnToPlan}>
-                {composed ? 'See my drill' : 'See why'}
+                {composed ? 'See my drill' : reading ? 'See my plan' : 'See why'}
               </button>
             )}
           </p>
@@ -284,7 +302,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              if (!busy && note.trim()) void read()
+              if (!busy && !composing && note.trim()) void compose()
             }}
           >
             <div className={'ll-card ll-subtle ' + styles.note}>
@@ -311,36 +329,19 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                   ? 'The bay stays the same. Practise first with a turn cue, then find the marker yourself.'
                   : note.trim() === examples.pedestrian.note
                     ? 'The bay stays the same. Wait for one person, then two, to cross behind the car before you reverse.'
-                    : 'Your plan will quote the moment you want to practise. You can correct the reading before you drive.'}
+                    : 'Your drill will quote the moment you want to practise. If a drill cannot be built, you get a plan from your note that you can correct before you drive.'}
             </p>
-            {error && (
-              <p role="alert" className={styles.error}>
-                {error}
-              </p>
-            )}
             <div className={styles.buttons}>
               <Button
                 type="submit"
                 size="lg"
                 className={styles.submit}
-                aria-busy={busy}
-                disabled={!remember || busy || !note.trim()}
+                aria-busy={busy || composing}
+                disabled={!remember || busy || composing || !note.trim()}
               >
-                {busy ? 'Reading your note…' : 'Read my note'}
+                {composing ? 'Building your drill…' : busy ? 'Reading your note…' : 'Build my drill'}
               </Button>
-              <button
-                type="button"
-                className="ll-soft"
-                disabled={!remember || composing || !note.trim()}
-                onClick={() => void compose()}
-              >
-                {composing ? 'Building your drill…' : 'Build a drill from my words'}
-              </button>
             </div>
-            <p className={styles.source}>
-              More than one worry? AI composes your drill from tested building blocks: a car waiting behind you, the
-              turn cue, and people walking behind the car.
-            </p>
           </form>
           {personalNote !== null && (
             <button className="ll-text-button" onClick={returnToNote}>
@@ -356,12 +357,14 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
               </button>
             </div>
           )}
-          {(refusal || composeError) && (
+          {(refusal || composeError || error) && !composing && !busy && (
             <>
               <p role="alert" className={styles.error}>
-                {refusal ? 'We could not build this drill. ' + refusal : composeError}
+                {[refusal ? 'We could not build this drill. ' + refusal : composeError, error]
+                  .filter(Boolean)
+                  .join(' ')}
               </p>
-              <SavedDrillOffer onDrive={() => drive(readyDrill)} />
+              {(refusal || composeError) && <SavedDrillOffer onDrive={() => drive(readyDrill)} />}
             </>
           )}
           <div className={styles.examples}>
