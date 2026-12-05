@@ -18,6 +18,7 @@ import { CoachFold } from './coach-fold'
 import { CoachPanel } from './coach-panel'
 import { neutral } from '@/lib/controller/client'
 import { usePhoneRelay } from './pair-phone'
+import { usePhoneQuestions } from './phone-questions'
 import { perspectives, runStreet, type Perspective } from './run-street'
 import { SteeringWheel } from './steering-wheel'
 import { drivingSound } from './driving-sound'
@@ -109,6 +110,7 @@ export function Practice({
     stalled = useRef(false),
     phone = useRef(neutral())
   const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
+  const phoneQuestion = usePhoneQuestions(connection === 'Phone paired' || connection === 'Phone connected')
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
     config = useRef({ trigger: initialTrigger, step: initialStep }),
     composed = useRef(drill)
@@ -496,6 +498,7 @@ export function Practice({
                   </span>
                 )}
                 <CoachPanel
+                  remoteQuestion={phoneQuestion}
                   trigger={trigger}
                   note={reading?.cause}
                   voice={prefs.voice && !muted}

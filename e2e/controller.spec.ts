@@ -218,3 +218,27 @@ test('a paired landscape phone steers through full turns and re-centres the desk
     await mobile.close()
   }
 })
+
+test('a paired phone asks GostanAI with a quick question and the desktop coach answers', async ({ browser, page }) => {
+  test.setTimeout(90000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/pair?next=%2Fpractice')
+  await page.getByRole('button', { name: 'Pair phone', exact: true }).click()
+  const address = (await page.getByRole('link', { name: 'Open phone controller' }).getAttribute('href'))!
+  const mobile = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true })
+  try {
+    const phone = await mobile.newPage()
+    await phone.goto(address)
+    await phone.getByRole('button', { name: 'Join desktop' }).click()
+    await page.getByRole('button', { name: 'Approve phone' }).click()
+    await expect(page).toHaveURL(/\/practice$/)
+    await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI' })).toBeEnabled({ timeout: 15000 })
+    await expect(page.getByRole('link', { name: 'Phone paired' })).toBeVisible()
+    await phone.getByRole('button', { name: 'How far is the kerb?' }).click()
+    await expect(phone.getByText('Sent to GostanAI · Answer on the laptop')).toBeVisible()
+    await expect(page.getByText('You (phone): How far is the kerb?')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText(/Kerb clearance is \d+\.\d\d m\./)).toBeVisible({ timeout: 5000 })
+  } finally {
+    await mobile.close()
+  }
+})

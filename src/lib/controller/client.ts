@@ -23,3 +23,16 @@ export async function relay<T>(action: string, fields: object = {}, signal?: Abo
   return data as T
 }
 export const neutral = (): Packet => ({ drive: 0, steer: 0, expires: 0 })
+/** Sends one Talk question from the paired phone. A missing table or a slow network rejects softly. */
+export async function askCoach(ticket: Ticket, text: string): Promise<{ seq: number }> {
+  const res = await fetch('/api/controller/question', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: ticket.code, ticket: ticket.token, text }),
+    signal: AbortSignal.timeout(6000)
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new RelayRejected(data.error || 'Talk unavailable', res.status)
+  return data
+}
