@@ -77,7 +77,19 @@ function waitForOpen(dc: RTCDataChannel): Promise<void> {
   })
 }
 
-export type LiveCoach = { talkStart(): void; talkEnd(): void; close(): void }
+/** Events that ask the live coach a typed question (from the phone) and request a spoken answer. */
+export function textQuestion(text: string): object[] {
+  return [
+    { type: 'response.cancel' },
+    {
+      type: 'conversation.item.create',
+      item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] }
+    },
+    { type: 'response.create' }
+  ]
+}
+
+export type LiveCoach = { talkStart(): void; talkEnd(): void; ask(text: string): void; close(): void }
 type ConnectOptions = Omit<EventContext, 'send'> & { secret: string; audio: HTMLAudioElement; signal?: AbortSignal }
 
 export async function connectLiveCoach(opts: ConnectOptions): Promise<LiveCoach> {
@@ -146,6 +158,9 @@ export async function connectLiveCoach(opts: ConnectOptions): Promise<LiveCoach>
         track.enabled = false
         send({ type: 'input_audio_buffer.commit' })
         send({ type: 'response.create' })
+      },
+      ask(text) {
+        for (const event of textQuestion(text)) send(event)
       },
       close
     }

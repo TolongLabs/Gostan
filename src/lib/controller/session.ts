@@ -41,7 +41,7 @@ export class SessionExpired extends ControllerError {
     super('Pairing expired. Scan a new desktop code.')
   }
 }
-const hash = (s: string) => createHash('sha256').update(s).digest('hex')
+export const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 export const leaseMs = 650
 // A code waits 15 minutes for a phone. Once paired, every authenticated request slides the expiry to an
 // hour from now, never past 12 hours after the code was made. Each ticket starts with its pairing's

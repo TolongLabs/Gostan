@@ -16,6 +16,8 @@ type CoachPanelProps = {
   voice: boolean
   disabled?: boolean
   onTalkStart?: () => void
+  /** A question asked on the paired phone. Each new `seq` is answered once, like a desktop Talk. */
+  remoteQuestion?: { seq: number; text: string } | null
   /**
    * Renders the Talk button here instead of inside the panel, such as in the portrait bubbles.
    * `null` means the target is not mounted yet, so Talk waits instead of rendering in the panel.
@@ -33,6 +35,7 @@ export function CoachPanel({
   voice,
   disabled,
   onTalkStart,
+  remoteQuestion,
   talkTarget
 }: CoachPanelProps) {
   const hold = useRef<{ input: TalkInput; coach: LiveCoach | null } | null>(null)
@@ -42,6 +45,7 @@ export function CoachPanel({
   const tried = useRef<AbortController | null>(null)
   const [mode, setMode] = useState<'offline' | 'connecting' | 'live'>('offline')
   const [reply, setReply] = useState<Pick<CoachAnswer, 'text' | 'chip'> | 'listening' | null>(null)
+  const [asked, setAsked] = useState('')
 
   async function connect(attempt: AbortController) {
     const { signal } = attempt
@@ -90,6 +94,7 @@ export function CoachPanel({
     if (disabled || hold.current !== null) return
     // Pin the coach at press time. A connection can finish before this same press is released.
     hold.current = { input, coach: coach.current }
+    setAsked('')
     onTalkStart?.()
     if (coach.current) coach.current.talkStart()
     else if (!tried.current && window.isSecureContext) {
@@ -170,6 +175,27 @@ export function CoachPanel({
     }
   }, [disabled])
 
+  // The phone's words are data: they reach the coach only as the learner's message, never as instructions.
+  const askRemote = useEffectEvent((text: string) => {
+    if (disabled || hold.current !== null) return
+    onTalkStart?.()
+    const snap = getSnapshot()
+    snapshot.current = snap
+    setAsked(text)
+    if (coach.current) {
+      setReply({ text: '', chip: snap ? measuredChip(snap, language) : null })
+      coach.current.ask(text)
+      return
+    }
+    setReply(snap ? offlineAnswer(text, snap, language) : null)
+  })
+  const answeredSeq = useRef<number | null>(null)
+  useEffect(() => {
+    if (!remoteQuestion || remoteQuestion.seq === answeredSeq.current) return
+    answeredSeq.current = remoteQuestion.seq
+    askRemote(remoteQuestion.text)
+  }, [remoteQuestion])
+
   const listening = reply === 'listening'
   const answer = listening ? null : reply
   const talk = (
@@ -200,6 +226,7 @@ export function CoachPanel({
       </div>
       <audio ref={audio} hidden autoPlay muted={!voice} />
       <div role="status" hidden={!reply} lang={listening ? 'en' : language} data-listening={listening || undefined}>
+        {asked && !listening && <p lang="en">You (phone): {asked}</p>}
         <p>{listening ? 'Listening…' : answer?.text}</p>
         {answer?.chip && (
           <span className={styles.chip}>

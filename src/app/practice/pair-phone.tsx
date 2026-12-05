@@ -14,7 +14,7 @@ export type PairStatus = {
   steer: number
 }
 
-function readTicket(): Ticket | null {
+export function readTicket(): Ticket | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(ticketKey) ?? 'null')
     return typeof value?.code === 'string' && /^\d{6}$/.test(value.code) && typeof value.token === 'string'
