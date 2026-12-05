@@ -45,6 +45,12 @@ const controls = [
 const creep = 0.5 / 1.6
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
+  if (courses[course].kind === 'hill')
+    return (
+      'Drive the ' +
+      car +
+      ' up to the STOP line and hold Space to brake. Then accelerate to the FINISH line without rolling back more than 30 cm. Practice only, not official JPJ scoring.'
+    )
   if (course === 'training-range')
     return (
       'Reverse the ' +
@@ -245,7 +251,9 @@ export function Practice({
           drive: k.has(' ') ? 0 : pressing ? drive : p.expires > 0 ? p.drive : gear.current * creep,
           steer: steer || p.steer,
           hint: k.has('h'),
-          look: Number(k.has('e')) - Number(k.has('q'))
+          look: Number(k.has('e')) - Number(k.has('q')),
+          // Only a held brake holds the car on the hill; a live phone at zero counts as braking.
+          brake: k.has(' ') || (!pressing && p.expires > 0 && p.drive === 0)
         }
       },
       started: () => setStarted(true),
@@ -446,7 +454,12 @@ export function Practice({
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
           {camera === "Driver's Seat" && mode === 'Street view' && (
-            <SteerGuide read={() => runtime.current?.pose()} hint={() => keys.current.has('h')} cue={rules.cue} />
+            <SteerGuide
+              read={() => runtime.current?.pose()}
+              hint={() => keys.current.has('h')}
+              cue={rules.cue}
+              testsTurnCue={!!drill || trigger === 'marker'}
+            />
           )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
@@ -610,30 +623,42 @@ export function Practice({
         <section className={styles.deck} aria-label="Practice controls">
           <div className={styles.condition}>
             <div>
-              <small>{course === 'training-range' ? 'Driving school circuit' : 'George Town, Penang'}</small>
+              <small>
+                {course === 'training-range'
+                  ? 'Driving school circuit'
+                  : course === 'range-hill'
+                    ? 'JPJ-style training range'
+                    : 'George Town, Penang'}
+              </small>
               <h2>
                 {course === 'training-range'
                   ? 'JPJ-Style Training Range'
-                  : course === 'parallel'
-                    ? 'Shophouse Street'
-                    : 'Market Court'}
+                  : course === 'range-hill'
+                    ? 'Hill Start'
+                    : course === 'parallel'
+                      ? 'Shophouse Street'
+                      : 'Market Court'}
               </h2>
             </div>
             <div>
               <b>
-                {drill
-                  ? summary(rules)
-                  : trigger === 'traffic'
-                    ? 'Waiting car · ' + rules.lengths + ' lengths'
-                    : trigger === 'pedestrian'
-                      ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
-                      : rules.cue === 'auto'
-                        ? 'Automatic turn cue'
-                        : rules.cue === 'request'
-                          ? touch
-                            ? 'Hold the cue button when you need help turning'
-                            : 'Hold H for the turn cue'
-                          : 'No turn cue'}
+                {courses[course].kind === 'hill'
+                  ? 'Stop at the line · hold · move off'
+                  : drill
+                    ? summary(rules)
+                    : trigger === 'traffic'
+                      ? 'Waiting car · ' + rules.lengths + ' lengths'
+                      : trigger === 'pedestrian'
+                        ? rules.walkers.length +
+                          (rules.walkers.length === 1 ? ' person' : ' people') +
+                          ' crossing behind'
+                        : rules.cue === 'auto'
+                          ? 'Automatic turn cue'
+                          : rules.cue === 'request'
+                            ? touch
+                              ? 'Hold the cue button when you need help turning'
+                              : 'Hold H for the turn cue'
+                            : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>

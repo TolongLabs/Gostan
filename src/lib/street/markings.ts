@@ -1,4 +1,4 @@
-import { courses, type CourseId } from './courses'
+import { courses, hill, type CourseId } from './courses'
 
 export type PaintLine = { x1: number; z1: number; x2: number; z2: number; kind: 'target' | 'stall' | 'lane' | 'edge' }
 export function roadMarkings(id: CourseId): PaintLine[] {
@@ -7,6 +7,13 @@ export function roadMarkings(id: CourseId): PaintLine[] {
   const line = (x1: number, z1: number, x2: number, z2: number, kind: PaintLine['kind']) =>
     lines.push({ x1, z1, x2, z2, kind })
   for (const end of [bounds.minX, bounds.maxX]) line(end, bounds.minZ, end, bounds.maxZ, 'edge')
+  if (courses[id].kind === 'hill') {
+    // The lane edges, the foot and crest of the slope, then the STOP line mid-slope and the FINISH line on top.
+    for (const z of [bounds.minZ + 0.15, bounds.maxZ - 0.15]) line(bounds.minX, z, bounds.maxX, z, 'edge')
+    for (const x of [hill.foot, hill.foot + hill.length]) line(x, bounds.minZ, x, bounds.maxZ, 'lane')
+    for (const x of [hill.stopX, hill.finishX]) line(x, bounds.minZ + 0.15, x, bounds.maxZ - 0.15, 'target')
+    return lines
+  }
   const halfX = (Math.abs(Math.cos(bay.heading)) * bay.length + Math.abs(Math.sin(bay.heading)) * bay.width) / 2
   const halfZ = (Math.abs(Math.sin(bay.heading)) * bay.length + Math.abs(Math.cos(bay.heading)) * bay.width) / 2
   const left = bay.x - halfX,

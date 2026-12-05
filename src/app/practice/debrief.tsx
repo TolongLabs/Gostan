@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { condition, walkerPoses, type Mix, type Trigger } from '@/lib/street/simulation'
-import { courses, vehicles } from '@/lib/street/courses'
+import { courses, hillRules, vehicles } from '@/lib/street/courses'
+import { rollbackText } from '@/lib/street/hill'
 import { roadMarkings } from '@/lib/street/markings'
 import { drawPavement, drawPlanCar } from './plan-view'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
@@ -17,6 +18,24 @@ function turnDescription(delta: number) {
 
 function personalResult(actual: Attempt, step: number, delta: number | null) {
   const goal = step < 2 ? `unlock step ${step + 2}` : 'finish the last step'
+  if (courses[actual.course].kind === 'hill') {
+    const rolled = rollbackText(actual.rollback ?? 0)
+    if ((actual.rollback ?? 0) > hillRules.rollbackLimit)
+      return {
+        heading: 'Rolled Back Too Far',
+        instruction: `${rolled}. On the retry, hold the brake, press the accelerator, then release the brake.`
+      }
+    if (actual.contact || actual.touches)
+      return { heading: 'Kerb Contact', instruction: `Keep the wheel straight up the slope. ${rolled}.` }
+    if (!actual.complete)
+      return {
+        heading: 'Hill Start Incomplete',
+        instruction: `Stop at the STOP line for a second, then drive over the FINISH line to ${goal}.`
+      }
+    return step < 2
+      ? { heading: `Step ${step + 1} Complete`, instruction: `${rolled}. You can now start step ${step + 2}.` }
+      : { heading: 'Final Step Complete', instruction: `${rolled}. You finished the hill start on step 3.` }
+  }
   if (actual.contacts.includes('pedestrian')) {
     return {
       heading: 'Contact With a Pedestrian',
@@ -168,6 +187,7 @@ export function Debrief({
     return () => cancelAnimationFrame(id)
   }, [actual, example, reference, play, trigger, step])
   const result = personalResult(actual, step, delta)
+  const hillLane = courses[actual.course].kind === 'hill'
   const previousTurn = prior ? turnError(prior, reference) : null
   const finished = !example && actual.complete && !actual.contact && !actual.touches && step === 2
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
@@ -197,10 +217,14 @@ export function Debrief({
       <h2 ref={heading} tabIndex={-1}>
         {example ? 'Example attempt' : 'Your attempt'}
       </h2>
-      <h3>{example ? 'How to park without contact' : result.heading}</h3>
+      <h3>
+        {example ? (hillLane ? 'How to move off without rolling back' : 'How to park without contact') : result.heading}
+      </h3>
       <p className={styles.reviewLead}>
         {example
-          ? 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
+          ? hillLane
+            ? 'Watch the gold car stop at the STOP line, hold the brake, and climb to the FINISH line. This demonstration is separate from your saved attempts.'
+            : 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
           : result.instruction}
       </p>
       <div className={styles.reviewNext}>
@@ -262,7 +286,11 @@ export function Debrief({
         )}
         <p>
           {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}.{' '}
-          {actual.complete ? 'Parked in the bay.' : 'Attempt ended before parking.'}
+          {hillLane
+            ? `${rollbackText(actual.rollback ?? 0)}. ${actual.complete ? 'Crossed the FINISH line.' : 'Attempt ended before the FINISH line.'}`
+            : actual.complete
+              ? 'Parked in the bay.'
+              : 'Attempt ended before parking.'}
           {actual.contacts
             .filter((c) => c !== 'kerb')
             .map((c) => (

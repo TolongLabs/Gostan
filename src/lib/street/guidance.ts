@@ -1,6 +1,6 @@
-import { condition, type State } from './simulation'
+import { condition, type Cue, type State } from './simulation'
 import { replay } from './replay'
-import type { CourseId, VehicleId } from './courses'
+import { courses, hill, type CourseId, type VehicleId } from './courses'
 
 /** Road-wheel full lock (radians) and the steering-wheel turn it takes: one and a quarter turns. */
 export const fullLock = 0.58
@@ -32,6 +32,15 @@ function marks(course: CourseId, vehicle: VehicleId): Marks {
   return result
 }
 
+/**
+ * Whether to show the target and instruction. They are hidden only while the drill tests the
+ * turn marker (the marker ladder, or a composed drill that takes the cue away): then they follow
+ * the turn cue, so they show with the automatic cue or while the learner holds H.
+ */
+export function showGuide(cue: Cue, testsTurnCue: boolean, hint: boolean) {
+  return !testsTurnCue || cue === 'auto' || (cue === 'request' && hint)
+}
+
 const straight = 0.03
 // The bay accepts a car within about 5° of parallel (simulation inGoal), so straighten the wheel there.
 const parallel = 0.1
@@ -41,6 +50,13 @@ const deeper = 0.15
 
 /** Which step of the reference park the learner is in, and where the wheel should be. Pure. */
 export function guidance(state: Pick<State, 'x' | 'z' | 'heading' | 'course' | 'vehicle'>): Guidance {
+  // The hill start needs no turn: keep the wheel straight and work the pedals.
+  if (courses[state.course].kind === 'hill')
+    return {
+      phase: 'align',
+      targetDegrees: 0,
+      text: state.x < hill.stopX ? 'Wheel straight · stop at the STOP line' : 'Wheel straight · drive to the FINISH'
+    }
   const m = marks(state.course, state.vehicle)
   const turned = Math.abs(state.heading)
   if (turned < straight && state.x > m.cueX)
