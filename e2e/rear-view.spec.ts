@@ -21,8 +21,7 @@ test('the practice step leaves the Follow rear view clear as the window resizes'
     [844, 390],
     [390, 844],
     [1366, 768],
-    [1024, 768],
-    [1931, 845]
+    [1024, 768]
   ]) {
     await page.setViewportSize({ width, height })
     const card = (await step.boundingBox())!

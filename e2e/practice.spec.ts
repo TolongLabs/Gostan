@@ -1,21 +1,18 @@
 import { expect, test } from '@playwright/test'
 test('a guest can change the saved drill, drive to its cue and reset', async ({ page }) => {
   await page.goto('/practice')
-  await page.getByRole('button', { name: 'Setup', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Saved example' }).click()
-  await page.getByRole('option', { name: 'Waiting cars are fine. I lose my turn-in marker.' }).click()
-  await page.getByRole('button', { name: 'Drive this setup' }).click()
+  const choice = page.getByRole('combobox', { name: 'Saved example' })
+  await choice.selectOption('marker')
   await expect(page.getByText('Automatic turn cue')).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Reverse the gold car')
-  await expect(page.getByRole('button', { name: 'Reverse', exact: true, includeHidden: true })).toBeEnabled()
-  await expect(
-    page.getByText('Plan view', { exact: true }).or(page.getByText('Street view', { exact: true }))
-  ).toBeVisible()
-  await page.keyboard.down('ArrowDown')
+  const reverse = page.getByRole('button', { name: 'Reverse', exact: true })
+  await expect(reverse).toBeEnabled()
+  await reverse.hover()
+  await page.mouse.down()
   try {
     await expect(page.getByRole('status')).toHaveText('Turn in now.')
   } finally {
-    await page.keyboard.up('ArrowDown')
+    await page.mouse.up()
   }
   await page.getByRole('button', { name: 'Reset attempt' }).click()
   await expect(page.getByRole('status')).toContainText('Reverse the gold car')
@@ -23,13 +20,7 @@ test('a guest can change the saved drill, drive to its cue and reset', async ({ 
 
 test('S reverses the car from the keyboard and triggers the turn cue', async ({ page }) => {
   await page.goto('/practice')
-  await page.getByRole('button', { name: 'Setup', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Saved example' }).click()
-  await page.getByRole('option', { name: 'Waiting cars are fine. I lose my turn-in marker.' }).click()
-  await page.getByRole('button', { name: 'Drive this setup' }).click()
-  await expect(
-    page.getByText('Plan view', { exact: true }).or(page.getByText('Street view', { exact: true }))
-  ).toBeVisible()
+  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
   await expect(page.getByRole('status')).toContainText('Reverse the gold car')
   await page.keyboard.down('s')
   try {

@@ -60,7 +60,7 @@ test('a phone pairs, drives the desktop and loses authority when disconnected', 
     await expect(page).toHaveURL(/\/practice\?ladder=marker/)
     await phone.getByRole('button', { name: 'Enable controls' }).waitFor()
     // Returning from a new pairing starts a fresh practice attempt.
-    await expect(page.getByRole('button', { name: 'Forward', includeHidden: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Forward' })).toBeEnabled()
     await page.keyboard.down('w')
     await page.waitForTimeout(450)
     await page.keyboard.up('w')
@@ -100,7 +100,7 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await page.getByRole('button', { name: 'Approve phone' }).click()
     await expect(page).toHaveURL(/\/practice(?:\?|$)/)
     // Wait for the street, then enable the phone once rather than retrying the tap.
-    await expect(page.getByRole('button', { name: 'Forward', includeHidden: true })).toBeEnabled({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: 'Forward' })).toBeEnabled({ timeout: 15000 })
     await expect(phone.getByRole('button', { name: 'Enable controls' })).toBeVisible()
     await phone.getByRole('button', { name: 'Enable controls' }).click()
     await expect(page.getByRole('link', { name: 'Phone connected' })).toBeVisible()
@@ -258,7 +258,7 @@ test('Retry on the paired phone closes the desktop review and restarts the same 
     await phone.getByRole('button', { name: 'Join desktop' }).click()
     await page.getByRole('button', { name: 'Approve phone' }).click()
     await expect(page).toHaveURL(/\/practice$/)
-    await expect(page.getByRole('button', { name: 'Forward', includeHidden: true })).toBeEnabled({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: 'Forward' })).toBeEnabled({ timeout: 15000 })
     await expect(page.getByRole('link', { name: 'Phone paired' })).toBeVisible()
     await page.keyboard.down('w')
     await page.waitForTimeout(450)
