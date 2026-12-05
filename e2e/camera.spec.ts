@@ -66,7 +66,7 @@ test('the full-course map locates the driven MPV in the 3D market court', async 
   await press('Return to session')
   await page.clock.runFor(48)
   await page.keyboard.down('ArrowUp')
-  // Speed builds up over about 0.6 s before the car covers the half metre.
+  // Speed builds up over about 0.45 s before the car covers the half metre.
   await page.clock.runFor(960)
   await page.keyboard.up('ArrowUp')
   await press('Open course map')

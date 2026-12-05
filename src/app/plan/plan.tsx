@@ -10,6 +10,9 @@ import type { Trigger } from '@/lib/street/simulation'
 import { ladderName, stepNames } from '@/lib/gostan/device'
 import { checkComposition, mix, primary, quotes } from '@/lib/street/compose'
 import { DrillReview, SavedDrillOffer, readyDrill, type Composed } from './drill-review'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import styles from './plan.module.css'
 
 const unfinished = 'The AI could not build your drill in time. Drive the saved drill below or try again.'
@@ -79,6 +82,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
   }
   const { note, reading, source, supplied, personalNote } = draft
   const [correct, setCorrect] = useState(false),
+    [changed, setChanged] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [start, setStart] = useState<Trigger | null>(null)
@@ -159,6 +163,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     setBusy(false)
     setError('')
     setCorrect(false)
+    setChanged('')
     resetCompose()
   }
   function edit() {
@@ -277,10 +282,13 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
               if (!busy && note.trim()) void read()
             }}
           >
-            <label className={'ll-card ll-subtle ' + styles.note} htmlFor="parking-note">
-              <small>{supplied ? 'Example Note' : 'Your Words'}</small>
-              <textarea
+            <div className={'ll-card ll-subtle ' + styles.note}>
+              <Label htmlFor="parking-note">
+                <small>{supplied ? 'Example Note' : 'Your Words'}</small>
+              </Label>
+              <Textarea
                 id="parking-note"
+                className={styles.words}
                 disabled={!remember}
                 maxLength={1200}
                 rows={3}
@@ -290,7 +298,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                   setDraft({ ...draft, note: e.target.value, reading: null, source: '', supplied: false })
                 }}
               />
-            </label>
+            </div>
             <p className={'ll-card ll-tinted ' + styles.preview}>
               {note.trim() === examples.traffic.note
                 ? 'The bay stays the same. On the final step, the waiting driver sounds the horn.'
@@ -306,9 +314,15 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
               </p>
             )}
             <div className={styles.buttons}>
-              <button className="ll-action" disabled={busy || !note.trim()}>
+              <Button
+                type="submit"
+                size="lg"
+                className={styles.submit}
+                aria-busy={busy}
+                disabled={busy || !note.trim()}
+              >
                 {busy ? 'Reading your note…' : 'Read my note'}
-              </button>
+              </Button>
               <button
                 type="button"
                 className="ll-soft"
@@ -370,7 +384,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 {supplied ? 'Edit example' : 'Edit note'}
               </button>
             </div>
-            <blockquote>“{note}”</blockquote>
+            <blockquote className={styles.words}>“{note}”</blockquote>
             {personalNote !== null && (
               <button className="ll-text-button" onClick={returnToNote}>
                 Return to my note
@@ -383,16 +397,29 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 <small>{source}</small>
                 <dl>
                   <dt>Fine</dt>
-                  <dd>{reading.fine ? '“' + reading.fine + '”' : 'Not specified'}</dd>
+                  <dd className={styles.words}>{reading.fine ? '“' + reading.fine + '”' : 'Not specified'}</dd>
                   <dt>Trigger</dt>
-                  <dd>“{reading.cause}”</dd>
+                  <dd className={styles.words}>“{reading.cause}”</dd>
+                  <dt>Practice</dt>
+                  <dd>
+                    {ladderName(supported)}
+                    {source === 'Driver-corrected reading' && ' · your choice'}
+                  </dd>
                 </dl>
+                {changed && (
+                  <p role="status" className={styles.changed}>
+                    {changed}
+                  </p>
+                )}
                 <button className="ll-text-button" aria-expanded={correct} onClick={() => setCorrect(!correct)}>
                   Correct the reading
                 </button>
                 {correct && (
                   <fieldset>
                     <legend>What should change in practice?</legend>
+                    <p className={styles.hint}>
+                      This changes the three steps below. Your words stay as you wrote them.
+                    </p>
                     {(['traffic', 'marker', 'pedestrian'] as const).map((t) => (
                       <button
                         key={t}
@@ -404,6 +431,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                             source: 'Driver-corrected reading'
                           })
                           setCorrect(false)
+                          setChanged('Steps updated: ' + ladderName(t) + '. This is your choice, not the quote.')
                         }}
                       >
                         {t === 'traffic'
@@ -416,13 +444,14 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                     <button
                       className="ll-soft"
                       disabled={!reading.fine}
-                      onClick={() =>
+                      onClick={() => {
                         setDraft({
                           ...draft,
                           reading: { ...reading, cause: reading.fine, fine: reading.cause },
                           source: 'Driver-corrected reading'
                         })
-                      }
+                        setChanged('Fine and Trigger swapped. The steps below stay the same.')
+                      }}
                     >
                       Swap Fine and Trigger
                     </button>
@@ -430,6 +459,10 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 )}
               </div>
               <h2>{ladderName(supported)}</h2>
+              <p className={styles.hint}>
+                Pick one parking course below, then drive these three steps on it. Each step is a harder version of the
+                same park. Park without touching anything to unlock the next step.
+              </p>
               <ol className={styles.steps}>
                 {stepNames[supported].map((name, i) => (
                   <li className={'ll-card ' + (i === 0 ? 'll-tinted' : '')} key={name}>
@@ -467,7 +500,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           ) : (
             <section className="ll-card">
               <h2>Choose a flat parking drill</h2>
-              <p>“{reading.cause}” is outside the current drill.</p>
+              <p className={styles.words}>“{reading.cause}” is outside the current drill.</p>
               <button className="ll-soft" onClick={edit}>
                 Change my note
               </button>
