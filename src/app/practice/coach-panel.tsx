@@ -16,7 +16,10 @@ type CoachPanelProps = {
   voice: boolean
   disabled?: boolean
   onTalkStart?: () => void
-  /** Renders the Talk button here instead of inside the panel, such as in the portrait bubbles. */
+  /**
+   * Renders the Talk button here instead of inside the panel, such as in the portrait bubbles.
+   * `null` means the target is not mounted yet, so Talk waits instead of rendering in the panel.
+   */
   talkTarget?: Element | null
 }
 
@@ -192,7 +195,7 @@ export function CoachPanel({
   return (
     <div className={styles.panel}>
       <div className={styles.controls}>
-        {talkTarget ? createPortal(talk, talkTarget) : talk}
+        {talkTarget ? createPortal(talk, talkTarget) : talkTarget === undefined && talk}
         <small>{mode === 'live' ? 'Coach live · OpenAI Realtime' : 'Coach offline · scripted answer'}</small>
       </div>
       <audio ref={audio} hidden autoPlay muted={!voice} />

@@ -465,6 +465,20 @@
     padding: 0 9px;
     font-size: 12px;
   }
+  /* The name stays "View: <camera>"; only the prefix leaves the narrow screen. */
+  .viewPrefix {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* In Driver's Seat the docked coach starts below the view switch. */
+  .street[data-seated] .hudBottom {
+    top: 52px;
+    max-width: 95%;
+  }
   .deck {
     padding-top: 16px;
   }

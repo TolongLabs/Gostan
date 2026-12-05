@@ -434,7 +434,10 @@ export function Practice({
                 }}
               >
                 <Glyph name="arrows-counter-clockwise" size={16} />
-                View: {camera}
+                <span>
+                  <span className={styles.viewPrefix}>View: </span>
+                  {camera}
+                </span>
               </button>
               <button
                 className={styles.gear}

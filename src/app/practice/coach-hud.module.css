@@ -18,6 +18,8 @@
 
 .hub {
   position: relative;
+  /* Open bubbles sit above the dialogue where they meet. */
+  z-index: 1;
   flex: none;
   pointer-events: auto;
 }
