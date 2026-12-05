@@ -194,6 +194,10 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId) {
         body(x, 0.301, side * 0.896, 0.18, 0.18, 0.02, 0xb5bdbc, wheel)
       }
     }
+    // Wheels stay on the road; everything else hangs from a chassis that can pitch.
+    const chassis = new T.Group()
+    group.add(chassis)
+    group.userData.chassis = chassis
     for (const [geometry, byMaterial] of batches) {
       for (const [material, parts] of byMaterial) {
         const mesh = new T.InstancedMesh(geometry, material, parts.length)
@@ -203,7 +207,7 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId) {
           mesh.setColorAt(index, color)
         })
         mesh.castShadow = mesh.receiveShadow = true
-        group.add(mesh)
+        ;(geometry === wheel ? group : chassis).add(mesh)
       }
     }
     group.scale.y = profile.height / (model === 'mpv' ? 1.7 : model === 'sedan' ? 1.386 : 1.36)

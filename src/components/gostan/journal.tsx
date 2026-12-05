@@ -70,6 +70,9 @@ function shortDate(date: number) {
 function setupName(record: SessionRecord) {
   return `${courses[record.course].name} · ${vehicles[record.vehicle].name}`
 }
+function practiceHref(record: SessionRecord, step = record.step) {
+  return `/practice?ladder=${record.trigger}&step=${step + 1}&course=${record.course}&vehicle=${record.vehicle}`
+}
 function Overview({ records }: { records: SessionRecord[] }) {
   const latest = records[0],
     cleanCount = records.filter(clean).length,
@@ -79,9 +82,9 @@ function Overview({ records }: { records: SessionRecord[] }) {
       records.filter((r) => r.ended >= startOfWindow.getTime()).map((r) => new Date(r.ended).toDateString())
     ).size
   const level = latest ? Math.min(2, latest.step + Number(clean(latest))) : 0
-  const nextDrill = latest
-    ? `/practice?ladder=${latest.trigger}&step=${level + 1}&course=${latest.course}&vehicle=${latest.vehicle}`
-    : '/plan'
+  const nextDrill = latest ? practiceHref(latest, level) : '/plan'
+  const finalStepComplete = latest && clean(latest) && latest.step === 2
+  const unlocked = latest && level > latest.step
   return (
     <>
       <h1>Practice Overview</h1>
@@ -90,11 +93,7 @@ function Overview({ records }: { records: SessionRecord[] }) {
           <CardLabel icon="map-trifold">Current Practice</CardLabel>
           <h2>{latest ? ladderName(latest.trigger) : 'Your First Practice'}</h2>
           <small>{latest ? `Step ${level + 1} of 3 · ${setupName(latest)}` : 'George Town · Side parking'}</small>
-          <p>
-            {latest
-              ? 'Open this condition and try the turn again.'
-              : 'Describe the parking moment you want to rehearse.'}
-          </p>
+          <p>{latest ? 'Continue with this course and car.' : 'Describe the parking moment you want to rehearse.'}</p>
         </Link>
         <Link href="/journal/analytics" className="ll-card ll-tinted">
           <CardLabel icon="chart-bar">Recent Attempts</CardLabel>
@@ -112,11 +111,24 @@ function Overview({ records }: { records: SessionRecord[] }) {
           <p>Tilt to steer and hold to move.</p>
         </Link>
         <Link href={nextDrill} className="ll-card ll-subtle">
-          <CardLabel icon="flag-checkered">Next Condition</CardLabel>
+          <CardLabel icon="flag-checkered">
+            {finalStepComplete
+              ? 'Final Step Complete'
+              : unlocked
+                ? 'Next Step Unlocked'
+                : latest
+                  ? 'Retry This Step'
+                  : 'Practice Plan'}
+          </CardLabel>
           <h2>{latest ? stepNames[latest.trigger][level] : 'Choose Your Drill'}</h2>
-          <small>Practice Plan</small>
           <p>
-            {latest ? 'Keep the same bay and change one condition.' : 'Start with your own words or a saved example.'}
+            {finalStepComplete
+              ? 'You parked without contact on step 3. Repeat the final step whenever you like.'
+              : unlocked
+                ? `Start step ${level + 1} on the same course.`
+                : latest
+                  ? `Try step ${level + 1} again. Park in the bay without contact to complete it.`
+                  : 'Start with your own words or a saved example.'}
           </p>
         </Link>
         <Link href="/journal/history" className="ll-card">
@@ -197,7 +209,9 @@ function Analytics({ records }: { records: SessionRecord[] }) {
                 : 'The latest attempt did not finish contact-free.')
             : 'Repeat the same step on the same course with the same car to compare your attempts.'}
         </p>
-        <Link href="/plan">Open practice plan ↗</Link>
+        <Link href={latest ? practiceHref(latest) : '/plan'}>
+          {latest ? 'Retry this exercise' : 'Open practice plan'} ↗
+        </Link>
       </section>
     </>
   )
