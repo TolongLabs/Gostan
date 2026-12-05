@@ -489,7 +489,12 @@ export function Practice({
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
           {camera === "Driver's Seat" && mode === 'Street view' && (
-            <SteerGuide read={() => runtime.current?.pose()} hint={() => keys.current.has('h')} cue={rules.cue} />
+            <SteerGuide
+              read={() => runtime.current?.pose()}
+              hint={() => keys.current.has('h')}
+              cue={rules.cue}
+              testsTurnCue={!!drill || trigger === 'marker'}
+            />
           )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
