@@ -13,7 +13,8 @@ import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speec
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import { neutral } from '@/lib/controller/client'
 import { PairPhone } from './pair-phone'
-import { runStreet, type Perspective } from './run-street'
+import { perspectives, runStreet, type Perspective } from './run-street'
+import { SteeringWheel } from './steering-wheel'
 import { drivingSound } from './driving-sound'
 import { Debrief } from './debrief'
 import { Portrait } from './portrait'
@@ -296,6 +297,7 @@ export function Practice({
     reviewing.current = true
     setReview({ track, example })
   }
+  const readSteering = useRef(() => runtime.current?.pose().steering).current
   const rules = condition(trigger, step, course, vehicle)
   function togglePause(value: boolean) {
     release()
@@ -338,7 +340,8 @@ export function Practice({
               courses[course].name + '. Drive the ' + vehicles[vehicle].name + ' with WASD or the arrow keys.'
             }
           />
-          {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
+          {camera !== 'Training' && <span className={styles.rearLabel}>Rear view</span>}
+          {camera === "Driver's Seat" && <SteeringWheel read={readSteering} seated />}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
@@ -466,13 +469,14 @@ export function Practice({
             <button
               disabled={mode !== 'Street view'}
               onClick={() => {
-                const next = camera === 'Training' ? 'Follow' : 'Training'
+                const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
                 runtime.current?.camera(next)
                 setCamera(next)
               }}
             >
               View: {camera}
             </button>
+            {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
             <button
               aria-pressed={muted}
               onClick={() => {

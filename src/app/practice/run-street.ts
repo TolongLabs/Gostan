@@ -2,7 +2,8 @@ import { advance, condition, start, tick, type Trigger, type State } from '@/lib
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { planView } from './plan-view'
-export type Perspective = 'Training' | 'Follow'
+export type Perspective = 'Training' | 'Follow' | "Driver's Seat"
+export const perspectives: Perspective[] = ['Training', 'Follow', "Driver's Seat"]
 type Callbacks = {
   input: () => { drive: number; steer: number; hint: boolean }
   started: () => void
@@ -109,7 +110,7 @@ export async function runStreet(
     if (moved) settleUntil = now + 400
     if (paused) speed(0)
     cb.travel(!paused && moved)
-    if (redraw || moved || state.waitingX !== before.waitingX || (camera === 'Follow' && now < settleUntil)) {
+    if (redraw || moved || state.waitingX !== before.waitingX || (camera !== 'Training' && now < settleUntil)) {
       view.draw(state, camera)
       redraw = false
     }
