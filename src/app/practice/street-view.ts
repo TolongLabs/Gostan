@@ -16,10 +16,9 @@ const wheelTurns = (2.5 * Math.PI) / 0.58
 // Each mirror camera, in car-local terms: outward yaw and downward pitch (radians), horizontal fov (degrees)
 // and image width. The small outward yaw keeps the car's flank in the inner fifth of each wing mirror.
 const mirrorAim = { left: [-0.055, 0.12, 22, 448], rear: [0, 0.03, 40, 512], right: [0.055, 0.08, 22, 448] } as const
-// The seated view: turned a little toward the cabin so the nearside mirror is in view without looking left,
-// and pitched down so the horizon sits about 37% from the top above the close-in wheel.
-const seatYaw = -0.2,
-  seatPitch = 0.222
+// The seated view looks straight down the driver's line, pitched 7 degrees down; Q shows the nearside mirror.
+const seatYaw = 0,
+  seatPitch = 0.122
 
 export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle: VehicleId) {
   const layout = courses[course]
@@ -48,7 +47,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   scene.fog = haze
   const follow = new T.PerspectiveCamera(50, 1, 0.1, 160)
   // Right-hand drive: the eye sits on the offside of the cabin, above the steering column.
-  const driver = new T.PerspectiveCamera(82, 1, 0.05, 160)
+  const driver = new T.PerspectiveCamera(64, 1, 0.05, 160)
   const mirror = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 65)
   const target = new T.Vector3(),
     eye = new T.Vector3(),
@@ -242,6 +241,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         if (p) figure.position.set(-p.x, 0, p.z)
       })
       player.position.set(-s.x, 0, s.z)
+      // Lets browser tests compare how far the car travels in each view.
+      canvas.dataset.pose = s.x.toFixed(2) + ' ' + s.z.toFixed(2)
       player.rotation.y = Math.PI + s.heading
       waiting.position.set(-s.waitingX, 0, layout.waitingZ)
       const centreX = -Math.sign(s.x) * Math.max(0, Math.abs(s.x) - 7)

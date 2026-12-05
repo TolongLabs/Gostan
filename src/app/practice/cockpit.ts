@@ -8,9 +8,9 @@ function anchor(vehicle: VehicleId) {
   return new T.Vector3(-length * 0.08, height * 0.8, width * 0.22)
 }
 
-// The driver's eye leans in from the anchor, so the wheel fills the lower frame.
+// The driver's eye: about 1.2 m up in the Myvi, on the right, with the wheel hub 0.6 m ahead.
 export function seatEye(vehicle: VehicleId): T.Vector3 {
-  return anchor(vehicle).add(new T.Vector3(0.2, -0.043, 0))
+  return anchor(vehicle)
 }
 
 type Point = [number, number]
@@ -74,7 +74,7 @@ export function buildCockpit(vehicle: VehicleId) {
   const fascia = plastic(0x5b5e57, 0.8)
   const moulding = plastic(0x7a7d74)
   const beige = plastic(0xc9c0ad)
-  const liner = plastic(0x8f8a7f)
+  const liner = plastic(0x7f7b71)
   const trim = plastic(0xc3c8c8, 0.3, 0.55)
   // Placeholder glass until the caller gives each pane its own mirror image.
   const glass = new T.MeshBasicMaterial({ color: 0x5d6f78 })
@@ -143,16 +143,16 @@ export function buildCockpit(vehicle: VehicleId) {
   // The cowl, toe board and floor overlap the door skins at both ends.
   crossSection(
     [
-      [0.54, -0.355],
-      [0.545, -0.319],
-      [0.578, -0.291],
-      [0.67, -0.272],
+      [0.71, -0.355],
+      [0.715, -0.319],
+      [0.748, -0.291],
+      [0.8, -0.272],
       [0.89, -0.271],
       [1.065, -0.295],
       [1.075, -0.325],
       [1.075, -0.57],
-      [0.63, -0.57],
-      [0.564, -0.465]
+      [0.8, -0.57],
+      [0.734, -0.465]
     ],
     -side - 0.025,
     2 * side + 0.05,
@@ -252,7 +252,7 @@ export function buildCockpit(vehicle: VehicleId) {
     box(cabin, liner, (back + header) / 2, roof + 0.009, rail, header - back, 0.056, 0.092)
     // Sail-mounted at the A-pillar base, slightly larger than life so the glass reads on a small screen.
     // The nearside one sits a little further back, clear of the left A-pillar from the leaning-in eye.
-    const reach = sign < 0 ? 0.9 : 1.0
+    const reach = sign < 0 ? 0.9 : 1.05
     // The stalk meets the housing ahead of the glass, so it never crosses the driver's view of it.
     strut(cabin, leather, [reach + 0.08, -0.25, skin], [reach + 0.06, -0.2, sign * (side + 0.12)], 0.037, 0.021)
     // Each glass is angled toward the driver; the far nearside one turns the most.
@@ -261,25 +261,25 @@ export function buildCockpit(vehicle: VehicleId) {
 
   const left = door(-1)
   const right = door(1)
-  // Hung low and forward on the windscreen so it stays in the close-in view, clear of the docked coach.
-  strut(cabin, leather, [header + 0.01, roof + 0.03, 0.15], [0.69, roof - 0.15, 0.15], 0.017, 0.012)
-  const rear = mirror(0.7, roof - 0.19, 0.15, 0.3, 0.09, 0.037, 0.15)
+  // Top centre, slightly toward the driver and clear of the docked coach, on a stalk from the header.
+  strut(cabin, leather, [header - 0.01, roof + 0.03, 0.2], [0.63, roof - 0.085, 0.2], 0.017, 0.012)
+  const rear = mirror(0.62, roof - 0.12, 0.2, 0.26, 0.085, 0.037, 0.15)
 
   function vent(frame: T.Group, x: number, y: number, w: number, h: number) {
     box(frame, leather, x, y, 0, w, h, 0.016)
     for (const offset of [-0.22, 0.22]) box(frame, trim, x, y + offset * h, 0.009, w * 0.88, 0.004, 0.006)
   }
 
-  const stack = panel(0.524, -0.375, 0, -0.2)
+  const stack = panel(0.694, -0.375, 0, -0.2)
   box(stack, moulding, 0, 0, -0.037, 0.27, 0.188, 0.082)
   box(stack, trim, 0, -0.02, 0.009, 0.209, 0.116, 0.012)
   box(stack, screen, 0, -0.02, 0.016, 0.2, 0.106, 0.01)
   vent(stack, -0.057, 0.061, 0.102, 0.029)
   vent(stack, 0.057, 0.061, 0.102, 0.029)
-  const passenger = panel(0.54, -0.35, -side / 2)
+  const passenger = panel(0.71, -0.35, -side / 2)
   vent(passenger, -side / 2 + 0.132, 0.012, 0.128, 0.045)
   box(passenger, trim, 0.066, 0.015, 0, side - 0.35, 0.007, 0.008)
-  box(cabin, leather, 0.55, -0.401, -side / 2, 0.02, 0.007, side - 0.2)
+  box(cabin, leather, 0.72, -0.401, -side / 2, 0.02, 0.007, side - 0.2)
   box(cabin, beige, 0.07, floor + 0.095, 0, 1.07, 0.2, 0.237)
   const consoleTop = floor + 0.195
   box(cabin, trim, 0.288, consoleTop, 0, 0.181, 0.015, 0.13)
@@ -288,8 +288,8 @@ export function buildCockpit(vehicle: VehicleId) {
   box(cabin, leather, 0.28, consoleTop + 0.127, 0, 0.067, 0.054, 0.051)
   strut(cabin, leather, [-0.12, consoleTop, 0.057], [0.048, consoleTop + 0.063, 0.057], 0.026, 0.021)
 
-  // The seated view turns slightly toward the cabin; shift the cluster and wheel so they sit centred in it.
-  const cluster = panel(0.79, -0.208, eye.z - 0.1, T.MathUtils.degToRad(-15))
+  // The cluster's lower edge sits just above the top of the rim, as seen from the eye.
+  const cluster = panel(0.8, -0.185, eye.z, T.MathUtils.degToRad(-15))
   function arch(shape: T.Shape, w: number, h: number) {
     shape.lineTo(-w, 0.013)
     shape.quadraticCurveTo(-w, h, -0.081, h)
@@ -346,15 +346,16 @@ export function buildCockpit(vehicle: VehicleId) {
   const upperRight = box(cluster, paper, 0.008, 0.011, 0.005, 0.0026, 0.012, 0.002)
   const bottom = box(cluster, paper, 0, -0.011, 0.005, 0.015, 0.0026, 0.002)
 
-  const column = panel(0.45, -0.326, eye.z - 0.05, T.MathUtils.degToRad(23))
+  // Hub 0.6 m ahead of and 0.37 m below the eye. The column rakes forward and down into the dash, so the
+  // wheel face leans back 23 degrees from vertical and points at the driver's chest.
+  const column = panel(0.6, -0.37, eye.z, T.MathUtils.degToRad(-23))
   strut(column, leather, [0, 0, -0.076], [0, 0, -0.014], 0.041, 0.033)
-  strut(column, fascia, [0, 0, -0.068], [0, -0.117, -0.165], 0.042, 0.055)
+  strut(column, fascia, [0, 0, -0.06], [0, 0, -0.3], 0.042, 0.05)
   strut(column, leather, [0.026, 0, -0.069], [0.155, 0.035, -0.079], 0.009, 0.014)
   const steeringWheel = new T.Group()
-  // A touch larger than life, as in a cab view, so the rim frames the lower screen.
-  steeringWheel.scale.setScalar(1.2)
   column.add(steeringWheel)
-  mesh(steeringWheel, new T.TorusGeometry(0.168, 0.017, 10, 48), leather, 0, 0, 0)
+  // A 0.37 m rim on a 0.03 m tube.
+  mesh(steeringWheel, new T.TorusGeometry(0.17, 0.015, 12, 56), leather, 0, 0, 0)
   const spoke = outline([
     [0.042, 0.023],
     [0.161, 0.022],
