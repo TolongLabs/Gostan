@@ -1,5 +1,6 @@
 import { advance, condition, start, walkersClear, type Mix, type State, type Trigger, type Pose } from './simulation'
-import type { CourseId, VehicleId } from './courses'
+import { courses, hill, vehicles, type CourseId, type VehicleId } from './courses'
+import { hillDrive } from './hill'
 import { threePointSegments, type TurnTicks } from './three-point'
 // clock: simulation ticks since reset, so a replay can place people crossing at the same moment.
 export type Frame = Pose & { frame: number; drive: number; steer: number; waitingX: number; clock?: number }
@@ -12,6 +13,8 @@ export type Attempt = {
   contacts: string[]
   complete: boolean
   turnX: number | null
+  // Hill start only: the furthest roll-back after first stopping at the STOP line, in metres.
+  rollback?: number
 }
 export function begin(course: CourseId = 'parallel', vehicle: VehicleId = 'myvi'): Attempt {
   return {
@@ -40,6 +43,7 @@ export function record(a: Attempt, s: State, frame: number, drive: number, steer
   }
   a.touches = s.touches
   a.complete = s.complete
+  if (courses[s.course].kind === 'hill') a.rollback = s.rollback
   if (s.contact && s.contact !== a.contact) {
     a.contact = s.contact
     if (!a.contacts.includes(s.contact)) a.contacts.push(s.contact)
@@ -70,6 +74,7 @@ type Segment = [ticks: number, steer: number, drive?: number]
 function manoeuvre(course: CourseId, vehicle: VehicleId, exampleFault: boolean): Segment[] {
   // The example fault holds right lock forward until the far kerb.
   if (course === 'range-three-point') return exampleFault ? [[400, 1, 1]] : threePointSegments(turnTicks[vehicle])
+  if (course === 'range-hill') return []
   if (course === 'reverse-bay') {
     if (exampleFault)
       return [
@@ -110,6 +115,7 @@ const demonstrationTicks = {
 
 function teachingManoeuvre(course: CourseId, vehicle: VehicleId): Segment[] {
   if (course === 'range-three-point') return threePointSegments(turnTicks[vehicle])
+  if (course === 'range-hill') return []
   if (course === 'reverse-bay') {
     const [align, turn, straighten] = demonstrationTicks[vehicle][course]
     return [
@@ -158,6 +164,29 @@ function simulate(
   return track
 }
 
+// The hill start reference: drive up to the STOP line, brake, hold, then accelerate over the FINISH line.
+// The pedals go through the same hill ramp as the learner's, and the applied drive is recorded.
+// The example fault releases the brake for a second before moving off, so the car rolls back.
+function hillStart(trigger: Trigger | Mix, step: number, vehicle: VehicleId, exampleFault: boolean) {
+  const setting = condition(trigger, step, 'range-hill', vehicle)
+  const half = vehicles[vehicle].length / 2
+  const track = begin('range-hill', vehicle)
+  let s = start('range-hill', vehicle),
+    frame = 0,
+    applied = 0
+  const drive = (target: number, braking: boolean) => {
+    applied = hillDrive(applied, target, braking, s.x)
+    s = advance(s, applied, 0, setting)
+    record(track, s, ++frame, applied, 0)
+  }
+  while (s.x + half < hill.stopX - 0.35) drive(1, false)
+  while (applied !== 0) drive(0, true)
+  for (let i = 0; i < 75; i++) drive(0, true)
+  if (exampleFault) for (let i = 0; i < 60; i++) drive(0, false)
+  while (!s.complete && frame < 2400 && !(exampleFault && s.rollback > 0.3)) drive(1, false)
+  return track
+}
+
 export function replay(
   trigger: Trigger | Mix,
   step: number,
@@ -165,6 +194,7 @@ export function replay(
   course: CourseId = 'parallel',
   vehicle: VehicleId = 'myvi'
 ) {
+  if (courses[course].kind === 'hill') return hillStart(trigger, step, vehicle, exampleFault)
   return simulate(trigger, step, course, vehicle, manoeuvre(course, vehicle, exampleFault), {
     waitForCrossing: !exampleFault,
     stopOnPass: true
@@ -172,6 +202,7 @@ export function replay(
 }
 
 export function demonstration(trigger: Trigger | Mix, step: number, course: CourseId, vehicle: VehicleId) {
+  if (courses[course].kind === 'hill') return hillStart(trigger, step, vehicle, false)
   return simulate(trigger, step, course, vehicle, teachingManoeuvre(course, vehicle), {
     waitForCrossing: true,
     stopOnPass: false

@@ -11,6 +11,7 @@ import { makePerson } from './people'
 import type { State, WalkerPose } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
+import { heightAt, slopeAt } from '@/lib/street/hill'
 
 // Road-wheel full lock (0.58 rad) is one and a quarter turns of the steering wheel, as on the overlay wheel.
 const wheelTurns = (2.5 * Math.PI) / 0.58
@@ -119,10 +120,11 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     player.visible = true
     cabin.group.visible = false
     if (!following) return
-    const left = Math.round(w * 0.014),
-      top = Math.round(h * 0.205)
     const width = Math.max(1, Math.round(w * 0.22)),
       height = Math.max(1, Math.round(h * 0.22))
+    // Match the HUD's rear-view frame below the top-right tools.
+    const left = w - width - Math.round(w * 0.014),
+      top = Math.round(Math.max(h * 0.205, 108))
     frameRearView(mirror, player.position, waiting.position, width / height, layout.bounds.maxZ, vehicles[vehicle])
     renderer.setViewport(left, h - top - height, width, height)
     renderer.setScissor(left, h - top - height, width, height)
@@ -178,7 +180,10 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       weight = still ? level() : settle(weight, speed / 3.6, (at - weighed) / 1000)
       weighed = at
       chassis.rotation.z = weight.pitch
-      cabin.group.rotation.z = weight.pitch
+      // On the hill the whole car pitches with the road (positive pitch lowers the nose, as for weight).
+      const rise = layout.kind === 'hill' ? heightAt(s.x) : 0
+      const grade = layout.kind === 'hill' ? -Math.atan(slopeAt(s.x) * Math.cos(s.heading)) : 0
+      cabin.group.rotation.z = weight.pitch + grade
       canvas.dataset.pitch = weight.pitch.toFixed(3)
       // Walker i always wears look firstLook + i; the gait follows the distance walked, not the wall clock.
       walkers.forEach((person, look) => {
@@ -189,11 +194,13 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         person.group.rotation.y = Math.atan2(-Math.cos(p.heading), Math.sin(p.heading))
         person.pose(p.walked, p.moving)
       })
-      player.position.set(-s.x, 0, s.z)
+      player.position.set(-s.x, rise, s.z)
+      player.rotation.z = grade
       // Lets browser tests compare how far the car travels in each view.
       canvas.dataset.pose = s.x.toFixed(2) + ' ' + s.z.toFixed(2)
       player.rotation.y = Math.PI + s.heading
       waiting.position.set(-s.waitingX, 0, layout.waitingZ)
+      waiting.visible = layout.kind !== 'hill'
       const centreX = -Math.sign(s.x) * Math.max(0, Math.abs(s.x) - 7)
       camera.position.x = centreX - 2
       camera.lookAt(centreX, 0, centreZ)
@@ -202,8 +209,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         const dx = -Math.cos(s.heading),
           dz = Math.sin(s.heading)
         // Stay behind the hatch while reversing; the high offset exposes the near kerb.
-        eye.set(-s.x - 7.0 * dx + dz * 2.1, 3.75, s.z - 7.0 * dz - dx * 2.1)
-        target.set(-s.x + 2.1 * dx, 0.56, s.z + 2.1 * dz)
+        eye.set(-s.x - 7.0 * dx + dz * 2.1, 3.75 + rise, s.z - 7.0 * dz - dx * 2.1)
+        target.set(-s.x + 2.1 * dx, 0.56 + rise, s.z + 2.1 * dz)
         const t = following ? 1 - Math.exp(-Math.min(now - lastPaint, 100) / 110) : 1
         follow.position.lerp(eye, t)
         focus.lerp(target, t)
@@ -213,7 +220,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         const dx = -Math.cos(s.heading),
           dz = Math.sin(s.heading)
         // Offside (right) of the cabin, leaning in toward the wheel (see seatEye in cockpit.ts).
-        carFrame.makeRotationY(player.rotation.y).setPosition(player.position)
+        player.updateMatrix()
+        carFrame.copy(player.matrix)
         driver.position.copy(seat).applyMatrix4(carFrame)
         // Positive look turns the head to the right: rotate the heading toward the offside.
         const turn = look + seatYaw
@@ -221,7 +229,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
           lz = dz * Math.cos(turn) + dx * Math.sin(turn)
         // The car's weight pitch (braking, moving off) adds to the seated look-down.
         const { x, y, z } = driver.position
-        driver.lookAt(x + 10 * lx, y - 10 * Math.tan(seatPitch + weight.pitch), z + 10 * lz)
+        driver.lookAt(x + 10 * lx, y - 10 * Math.tan(seatPitch + weight.pitch + grade), z + 10 * lz)
         cabin.group.position.copy(player.position)
         cabin.group.rotation.y = player.rotation.y
         const wheel = s.steering * wheelTurns

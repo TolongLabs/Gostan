@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { condition, walkerPoses, type Mix, type Trigger } from '@/lib/street/simulation'
-import { courses, vehicles } from '@/lib/street/courses'
+import { courses, hillRules, vehicles } from '@/lib/street/courses'
+import { rollbackText } from '@/lib/street/hill'
 import { roadMarkings } from '@/lib/street/markings'
 import { drawPavement, drawPlanCar } from './plan-view'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
@@ -28,6 +29,24 @@ function personalResult(actual: Attempt, step: number, delta: number | null) {
         heading: 'Turn Incomplete',
         instruction: `Keep turning until the car faces back, then brake to a stop, without contact to ${goal}.`
       }
+  }
+  if (courses[actual.course].kind === 'hill') {
+    const rolled = rollbackText(actual.rollback ?? 0)
+    if ((actual.rollback ?? 0) > hillRules.rollbackLimit)
+      return {
+        heading: 'Rolled Back Too Far',
+        instruction: `${rolled}. On the retry, hold the brake, press the accelerator, then release the brake.`
+      }
+    if (actual.contact || actual.touches)
+      return { heading: 'Kerb Contact', instruction: `Keep the wheel straight up the slope. ${rolled}.` }
+    if (!actual.complete)
+      return {
+        heading: 'Hill Start Incomplete',
+        instruction: `Stop at the STOP line for a second, then drive over the FINISH line to ${goal}.`
+      }
+    return step < 2
+      ? { heading: `Step ${step + 1} Complete`, instruction: `${rolled}. You can now start step ${step + 2}.` }
+      : { heading: 'Final Step Complete', instruction: `${rolled}. You finished the hill start on step 3.` }
   }
   if (actual.contacts.includes('pedestrian')) {
     return {
@@ -182,6 +201,7 @@ export function Debrief({
     return () => cancelAnimationFrame(id)
   }, [actual, example, reference, play, trigger, step])
   const result = personalResult(actual, step, delta)
+  const hillLane = courses[actual.course].kind === 'hill'
   const previousTurn = prior && pointed ? turnError(prior, reference) : null
   const finished = !example && actual.complete && !actual.contact && !actual.touches && step === 2
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
@@ -212,13 +232,21 @@ export function Debrief({
         {example ? 'Example attempt' : 'Your attempt'}
       </h2>
       <h3>
-        {example ? (pointed ? 'How to park without contact' : 'How to turn around without contact') : result.heading}
+        {example
+          ? hillLane
+            ? 'How to move off without rolling back'
+            : pointed
+              ? 'How to park without contact'
+              : 'How to turn around without contact'
+          : result.heading}
       </h3>
       <p className={styles.reviewLead}>
         {example
-          ? pointed
-            ? 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
-            : 'Watch the gold car turn around in three moves. This demonstration is separate from your saved attempts.'
+          ? hillLane
+            ? 'Watch the gold car stop at the STOP line, hold the brake, and climb to the FINISH line. This demonstration is separate from your saved attempts.'
+            : pointed
+              ? 'Watch the gold car reverse into the marked bay. This demonstration is separate from your saved attempts.'
+              : 'Watch the gold car turn around in three moves. This demonstration is separate from your saved attempts.'
           : result.instruction}
       </p>
       <div className={styles.reviewNext}>
@@ -280,15 +308,17 @@ export function Debrief({
         )}
         <p>
           {actual.touches} kerb {actual.touches === 1 ? 'touch' : 'touches'}.{' '}
-          {courses[actual.course].kind === 'turn'
-            ? actual.touches
-              ? 'Touched the kerb.'
+          {hillLane
+            ? `${rollbackText(actual.rollback ?? 0)}. ${actual.complete ? 'Crossed the FINISH line.' : 'Attempt ended before the FINISH line.'}`
+            : courses[actual.course].kind === 'turn'
+              ? actual.touches
+                ? 'Touched the kerb.'
+                : actual.complete
+                  ? 'Turned around in three moves.'
+                  : 'Attempt ended before the turn.'
               : actual.complete
-                ? 'Turned around in three moves.'
-                : 'Attempt ended before the turn.'
-            : actual.complete
-              ? 'Parked in the bay.'
-              : 'Attempt ended before parking.'}
+                ? 'Parked in the bay.'
+                : 'Attempt ended before parking.'}
           {actual.contacts
             .filter((c) => c !== 'kerb')
             .map((c) => (

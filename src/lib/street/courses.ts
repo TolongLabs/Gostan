@@ -1,9 +1,17 @@
 // Road coordinates in metres. +x is the starting direction; +z is toward the bay.
 export type Pose = { x: number; z: number; heading: number }
-export type CourseId = 'parallel' | 'reverse-bay' | 'training-range' | 'range-three-point'
+export type CourseId = 'parallel' | 'reverse-bay' | 'training-range' | 'range-hill' | 'range-three-point'
 // How the course is parked and scored: alongside the kerb, reversed into a perpendicular bay,
+// a hill start (stop at the line on the slope, then move off without rolling back),
 // or turned around between two kerbs.
-export type CourseKind = 'parallel' | 'bay' | 'turn'
+export type CourseKind = 'parallel' | 'bay' | 'hill' | 'turn'
+
+// The hill start lane, in road metres along +x: a flat run-up, an 11% slope 12 m long, and a flat top.
+// The STOP line sits mid-slope and the FINISH line on the top. Practice only, not official JPJ scoring.
+export const hill = { foot: -4, length: 12, grade: 0.11, stopX: 2, finishX: 14 }
+// The front of the car stops within stopWindow metres of the STOP line and holds still for holdTicks,
+// then crosses FINISH having rolled back at most rollbackLimit metres.
+export const hillRules = { stopWindow: 0.5, holdTicks: 60, rollbackLimit: 0.3 }
 export type VehicleId = 'myvi' | 'sedan' | 'mpv'
 
 type Course = {
@@ -39,6 +47,17 @@ export const courses: Record<CourseId, Course> = {
     name: 'JPJ-Style Training Range',
     kind: 'parallel',
     ...kerbside()
+  },
+  // A straight single lane up a ramp between kerbs. No parked or waiting cars; the bay marks the STOP line.
+  'range-hill': {
+    name: 'Hill Start',
+    kind: 'hill',
+    bounds: { minX: -24, maxX: 24, minZ: -1.9, maxZ: 1.9 },
+    start: { x: -12, z: 0, heading: 0 },
+    bay: { x: hill.stopX, z: 0, heading: 0, length: 1, width: 3.8 },
+    parked: [],
+    waitingZ: -60,
+    cueX: -100
   },
   // A straight two-kerb road on the training range: turn around in three moves. The bay is the
   // turning area, facing back. The waiting car stays parked off the road, clear of the turn.

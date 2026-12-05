@@ -9,7 +9,8 @@ const locations: Record<CourseId, string> = {
   parallel: 'Shophouse street',
   'reverse-bay': 'Market court',
   'training-range': 'Driving school circuit',
-  'range-three-point': 'JPJ-style training range'
+  'range-three-point': 'JPJ-style training range',
+  'range-hill': 'JPJ-style training range'
 }
 
 export function PracticeSetupPicker({

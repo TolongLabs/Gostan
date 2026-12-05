@@ -1,4 +1,4 @@
-import { courses, vehicles, type CourseId, type VehicleId, type Pose } from './courses'
+import { courses, hill, hillRules, vehicles, type CourseId, type VehicleId, type Pose } from './courses'
 export type { Pose } from './courses'
 // Original street exports used by the default scene.
 export const car = vehicles.myvi
@@ -157,6 +157,11 @@ export type State = Pose & {
   complete: boolean
   waitingX: number
   clock: number
+  // Hill start only: ticks held still at the STOP line, the furthest x reached after first stopping
+  // there (null before), and the furthest roll-back below it in metres.
+  held: number
+  stopX: number | null
+  rollback: number
 }
 export function start(course: CourseId = 'parallel', vehicle: VehicleId = 'myvi'): State {
   return {
@@ -169,7 +174,10 @@ export function start(course: CourseId = 'parallel', vehicle: VehicleId = 'myvi'
     cueFired: false,
     complete: false,
     waitingX: courses[course].bay.x - 4 * vehicles[vehicle].length,
-    clock: 0
+    clock: 0,
+    held: 0,
+    stopX: null,
+    rollback: 0
   }
 }
 type Axis = [number, number]
@@ -263,12 +271,17 @@ export function advance(
       ? touchesPerson(pose, body, people, 0.03)
       : !!s.contact && obstacle(pose, waitingX, 0.03, s.course, s.vehicle) === s.contact
   const contact = hit || (still ? s.contact : '')
-  // Parallel parks complete on any tick, bays while reversing, and a turn only once the car has stopped.
-  const kind = courses[s.course].kind
+  // Parallel parks complete on any tick, bays while reversing, a turn only once the car has stopped,
+  // and a hill start once held at the STOP line and over the FINISH line without rolling back too far.
+  const hillStart = hillProgress(s, pose, body.length)
   const complete =
     !contact &&
-    (kind === 'parallel' || (kind === 'turn' ? drive === 0 : drive < 0)) &&
-    inGoal(pose, s.course, s.vehicle)
+    (layout.kind === 'hill'
+      ? hillStart.held >= hillRules.holdTicks &&
+        pose.x + (Math.cos(pose.heading) * body.length) / 2 >= hill.finishX &&
+        hillStart.rollback <= hillRules.rollbackLimit
+      : (layout.kind === 'parallel' || (layout.kind === 'turn' ? drive === 0 : drive < 0)) &&
+        inGoal(pose, s.course, s.vehicle))
   const cueX = setting.cueX ?? turnMarkerX(s.course, s.vehicle)
   return {
     ...pose,
@@ -279,8 +292,21 @@ export function advance(
     clock,
     contact,
     complete,
+    ...hillStart,
     touches: s.touches + Number(hit === 'kerb' && s.contact !== 'kerb'),
     cueFired:
       s.cueFired || (drive < 0 && pose.x <= cueX && (setting.cue === 'auto' || (setting.cue === 'request' && hint)))
   }
+}
+// The hill start's stop, hold and roll-back, from the poses alone, so replays repeat exactly.
+function hillProgress(s: State, pose: Pose, length: number) {
+  if (courses[s.course].kind !== 'hill') return { held: s.held, stopX: s.stopX, rollback: s.rollback }
+  const front = pose.x + (Math.cos(pose.heading) * length) / 2
+  const still = pose.x === s.x && pose.z === s.z
+  const atLine = Math.abs(front - hill.stopX) <= hillRules.stopWindow
+  const held = s.held >= hillRules.holdTicks ? s.held : still && atLine ? s.held + 1 : 0
+  const first = s.stopX === null && still && atLine
+  const stopX = first ? pose.x : s.stopX === null ? null : Math.max(s.stopX, pose.x)
+  const rollback = stopX === null ? 0 : Math.max(s.rollback, stopX - pose.x)
+  return { held, stopX, rollback }
 }

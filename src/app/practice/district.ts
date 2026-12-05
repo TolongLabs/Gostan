@@ -5,11 +5,13 @@ import type { Look } from './scenery/look'
 import { surface } from './scenery/surfaces'
 import { buildShophouseRow, type ShopUnit } from './scenery/shophouses'
 import { buildRange } from './scenery/range'
+import { buildHill } from './scenery/hill'
 
 export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classic', anisotropy = 1) {
   // The driving-school yard has its own scenery around the parallel street's geometry.
   if (id === 'training-range') return buildRange(scene, look, anisotropy)
   if (id === 'range-three-point') return buildRange(scene, look, anisotropy, true)
+  if (id === 'range-hill') return buildHill(scene, look, anisotropy)
   const real = look === 'real'
   const { bounds } = courses[id]
   const market = id === 'reverse-bay'

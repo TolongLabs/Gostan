@@ -37,7 +37,7 @@ export async function askCoach(ticket: Ticket, text: string): Promise<{ seq: num
   return data
 }
 /** Sends one allowlisted command, such as Retry, from the paired phone to the desktop. */
-export async function sendPhoneCommand(ticket: Ticket, command: 'retry'): Promise<{ seq: number }> {
+export async function sendPhoneCommand(ticket: Ticket, command: 'retry' | 'advance'): Promise<{ seq: number }> {
   const res = await fetch('/api/controller/question', {
     method: 'POST',
     cache: 'no-store',

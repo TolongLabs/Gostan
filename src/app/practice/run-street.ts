@@ -10,14 +10,15 @@ import {
   type State,
   type WalkerPose
 } from '@/lib/street/simulation'
-import { courses, type CourseId, type VehicleId } from '@/lib/street/courses'
+import { courses, hillRules, type CourseId, type VehicleId } from '@/lib/street/courses'
+import { hillDrive, rollbackText } from '@/lib/street/hill'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { rampDrive } from '@/lib/street/drive-ramp'
 import { planView } from './plan-view'
 export type Perspective = 'Training' | 'Follow' | "Driver's Seat"
 export const perspectives: Perspective[] = ['Training', 'Follow', "Driver's Seat"]
 type Callbacks = {
-  input: () => { drive: number; steer: number; hint: boolean; look?: number }
+  input: () => { drive: number; steer: number; hint: boolean; look?: number; brake?: boolean }
   started: () => void
   travel: (moving: boolean) => void
   instrument: (signedKmh: number) => void
@@ -34,6 +35,7 @@ export async function runStreet(
   course: CourseId,
   vehicle: VehicleId
 ) {
+  const hillLane = courses[course].kind === 'hill'
   let canvas = document.createElement('canvas')
   let view: {
       draw: (
@@ -72,7 +74,6 @@ export async function runStreet(
     raf = 0,
     redraw = true,
     horn = false,
-    reviewOnRelease = false,
     hasStarted = false,
     settleUntil = 0
   let lastSpeed = 0,
@@ -99,7 +100,10 @@ export async function runStreet(
     look = turned ? look + (aim - look) * Math.min(1, elapsed * 9) : aim
     while (accumulator >= tick && !paused) {
       accumulator -= tick
-      const ramped = rampDrive(applied, input.drive)
+      // On the hill lane gravity joins the ramp: no pedal rolls back, the brake holds, the accelerator climbs.
+      const ramped = hillLane
+        ? hillDrive(applied, input.drive, !!input.brake, state.x)
+        : rampDrive(applied, input.drive)
       const next = advance(state, ramped, input.steer, setting, input.hint)
       // A contact keeps the old pose: the collision stops the car.
       const blocked = ramped !== 0 && next.x === state.x && next.z === state.z
@@ -117,27 +121,33 @@ export async function runStreet(
           next.contact === 'kerb'
             ? 'Kerb touched · pull clear and keep going, or End and review.'
             : next.contact === 'pedestrian'
-              ? 'You reversed into someone crossing. Stop and review.'
+              ? 'You hit a person crossing. Stop and check the path before moving.'
               : 'Contact with ' + next.contact + '. Release and pull clear.'
         )
         cb.impact(next.contact)
-        // A kerb touch is counted and blocks the car, but the attempt goes on. Reversing into
-        // someone is a safety stop: the debrief opens once the drive is released.
-        if (next.contact === 'pedestrian') reviewOnRelease = true
       }
       if (!horn && setting.lengths === 1 && input.drive < 0) {
         horn = true
         cb.impact('horn')
         cb.status('Horn · A car is waiting behind you.')
       }
-      if (next.complete && !state.complete) {
-        const done = courses[course].kind === 'turn' ? 'Turned around.' : 'Parked.'
-        cb.status(done + (track.contact ? ' Retry for a contact-free run.' : ' Practice drill complete.'))
+      if (hillLane && next.held >= hillRules.holdTicks && state.held < hillRules.holdTicks)
+        cb.status('Held at the STOP line. Move off without rolling back.')
+      if (hillLane && next.rollback > hillRules.rollbackLimit && state.rollback <= hillRules.rollbackLimit) {
+        cb.status(rollbackText(next.rollback) + '. Retry the hill start.')
         paused = true
         cb.finish(track)
       }
-      if (!paused && reviewOnRelease && !input.drive) {
-        reviewOnRelease = false
+      if (next.complete && !state.complete) {
+        cb.status(
+          hillLane
+            ? 'Hill start complete. ' + rollbackText(next.rollback) + '.'
+            : courses[course].kind === 'turn'
+              ? 'Turned around.' + (track.contact ? ' Retry for a contact-free run.' : ' Practice drill complete.')
+              : track.contact
+                ? 'Parked. Retry for a contact-free park.'
+                : 'Parked. Practice drill complete.'
+        )
         paused = true
         cb.finish(track)
       }
@@ -215,7 +225,6 @@ export async function runStreet(
       accumulator = 0
       redraw = true
       horn = false
-      reviewOnRelease = false
       hasStarted = false
       crowd = 0
       applied = 0

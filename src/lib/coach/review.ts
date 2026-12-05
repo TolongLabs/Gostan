@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { courses } from '../street/courses'
+import { courses, hillRules } from '../street/courses'
 import type { Attempt } from '../street/replay'
 import { condition, walkersClear, type Mix, type Trigger } from '../street/simulation'
 import { kerbClearance } from './clearance'
@@ -19,7 +19,9 @@ export const summarySchema = z.object({
   cue: z.enum(['auto', 'request', 'off']),
   step: z.number().int().min(1).max(3),
   // A three-point turn has no bay to park in and no turn-in point to compare.
-  turn: z.boolean().optional()
+  turn: z.boolean().optional(),
+  // Hill start only: the furthest roll-back after stopping at the line, in whole centimetres.
+  rollback: z.number().int().min(0).max(9999).optional()
 })
 export type AttemptSummary = z.infer<typeof summarySchema>
 export type ReviewLanguage = 'en' | 'ms' | 'mix'
@@ -31,6 +33,7 @@ export const reviewSchema = z.object({
 })
 export const LINE_CAP = 140
 const round2 = (n: number) => Math.round(n * 100) / 100
+const rollbackLimitCm = Math.round(hillRules.rollbackLimit * 100)
 
 export function summarise(actual: Attempt, reference: Attempt, trigger: Trigger | Mix, step: number): AttemptSummary {
   const contacts = contactKinds.filter((c) => actual.contacts.includes(c))
@@ -67,7 +70,8 @@ export function summarise(actual: Attempt, reference: Attempt, trigger: Trigger 
     waited,
     cue: setting.cue,
     step: step + 1,
-    ...(turn && { turn })
+    ...(turn && { turn }),
+    ...(courses[actual.course].kind === 'hill' && { rollback: Math.round((actual.rollback ?? 0) * 100) })
   }
 }
 
@@ -78,7 +82,9 @@ export function displayed(s: AttemptSummary) {
     turn: s.turnOffset === null ? null : `${Math.abs(s.turnOffset).toFixed(2)} m`,
     clearance: s.clearance === null ? null : `${s.clearance.toFixed(2)} m`,
     angle: s.angle === null ? null : `${s.angle}°`,
-    step: String(s.step)
+    step: String(s.step),
+    rollback: s.rollback === undefined ? null : `${s.rollback} cm`,
+    limit: s.rollback === undefined ? null : `${rollbackLimitCm} cm`
   }
 }
 
@@ -117,6 +123,7 @@ const kind = {
 export function offlineReview(s: AttemptSummary, language: ReviewLanguage): ReviewLines {
   const ms = language === 'ms'
   const d = displayed(s)
+  if (s.rollback !== undefined) return hillReview(s, ms, d)
   const offset = s.turnOffset ?? 0
   const turnClose = s.turnOffset !== null && Math.abs(offset) <= 0.05
   const late = offset > 0
@@ -216,6 +223,51 @@ export function offlineReview(s: AttemptSummary, language: ReviewLanguage): Revi
   return { well, wrong, next }
 }
 
+// The hill start review: the stop, the roll-back in centimetres against the 30 cm limit, and the move-off.
+function hillReview(s: AttemptSummary, ms: boolean, d: ReturnType<typeof displayed>): ReviewLines {
+  const over = (s.rollback ?? 0) > rollbackLimitCm
+  const rolled = over
+    ? ms
+      ? `Kereta tergelongsor ke belakang ${d.rollback}, melebihi had ${d.limit}.`
+      : `Rolled back ${d.rollback}, over the ${d.limit} limit.`
+    : ms
+      ? `Kereta tergelongsor ke belakang ${d.rollback}.`
+      : `Rolled back ${d.rollback}.`
+  const well =
+    s.outcome === 'clean'
+      ? ms
+        ? 'Awak berhenti di garisan BERHENTI dan naik ke garisan TAMAT.'
+        : 'You held at the STOP line and drove up to the FINISH line.'
+      : s.touches === 0 && !s.contacts.length
+        ? ms
+          ? 'Tiada sentuhan bebendul kali ini.'
+          : 'No kerb touches this time.'
+        : ms
+          ? 'Replay tunjuk setiap gerakan di bukit.'
+          : 'The replay shows each move on the slope.'
+  const wrong = s.touches
+    ? ms
+      ? `Tayar tersentuh bebendul ${d.touches} kali.`
+      : `The wheel touched the kerb ${d.touches} ${s.touches === 1 ? 'time' : 'times'}.`
+    : s.outcome === 'unfinished' && !over && !s.rollback
+      ? ms
+        ? 'Cubaan tamat sebelum garisan TAMAT.'
+        : 'The attempt ended before the FINISH line.'
+      : rolled
+  const next = over
+    ? ms
+      ? 'Tahan brek, tekan pedal minyak dahulu, baru lepas brek.'
+      : 'Hold the brake, press the accelerator, then release the brake.'
+    : s.outcome === 'clean'
+      ? ms
+        ? 'Cuba sekali lagi dengan lebih sedikit gelongsor.'
+        : 'Try again and keep the roll-back smaller still.'
+      : ms
+        ? 'Berhenti di garisan, tahan brek sesaat, kemudian naik.'
+        : 'Stop at the line, hold the brake a moment, then climb.'
+  return { well, wrong, next }
+}
+
 export function reviewPrompt(s: AttemptSummary, language: ReviewLanguage) {
   const d = displayed(s)
   const lang =
@@ -239,7 +291,8 @@ export function reviewPrompt(s: AttemptSummary, language: ReviewLanguage) {
       peopleCrossing: s.walkers,
       waitedForPeople: s.waited,
       turnCue: s.cue,
-      step: d.step
+      step: d.step,
+      ...(d.rollback && { hillStartRollback: d.rollback, rollbackLimit: d.limit })
     })
   }
 }

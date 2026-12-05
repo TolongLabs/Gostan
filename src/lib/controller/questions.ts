@@ -13,7 +13,7 @@ export const keep = 10,
 const ticket = z.string().length(48),
   code = z.string().regex(/^\d{6}$/)
 export const askQuestion = z.object({ code, ticket, text: z.string().trim().min(1).max(200) })
-export const phoneCommands = ['retry'] as const
+export const phoneCommands = ['retry', 'advance'] as const
 export const sendCommand = z.object({ code, ticket, command: z.enum(phoneCommands) })
 export const readQuestions = z.object({
   code,
