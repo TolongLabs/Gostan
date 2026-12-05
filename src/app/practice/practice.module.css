@@ -137,6 +137,9 @@
 .coachHead small {
   font-weight: 600;
 }
+.coach:has([aria-expanded='false']) {
+  min-width: 0;
+}
 .coachHead button {
   display: grid;
   place-items: center;

@@ -12,6 +12,7 @@ import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt 
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
 import { captureSnapshot } from '@/lib/coach/snapshot'
+import { CoachFold } from './coach-fold'
 import { CoachPanel } from './coach-panel'
 import { neutral } from '@/lib/controller/client'
 import { PairPhone } from './pair-phone'
@@ -321,7 +322,7 @@ export function Practice({
     }
   }
   function openReview(example: boolean) {
-    const track = example ? replay(trigger, step, true, course, vehicle) : runtime.current?.track()
+    const track = example ? replay(trigger, step, false, course, vehicle) : runtime.current?.track()
     if (!track) return
     if (!example) keep(track)
     stopSpeech()
@@ -418,49 +419,55 @@ export function Practice({
               </div>
             </div>
             <div className={styles.coach}>
-              <div className={styles.coachHead}>
-                <small>GostanAI</small>
-                <button
-                  aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
-                  aria-pressed={!prefs.voice}
-                  onClick={() => {
-                    if (prefs.voice) stopSpeech()
-                    setPreferences({ voice: !prefs.voice })
+              <CoachFold
+                headClassName={styles.coachHead}
+                head={
+                  <>
+                    <small>GostanAI</small>
+                    <button
+                      aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
+                      aria-pressed={!prefs.voice}
+                      onClick={() => {
+                        if (prefs.voice) stopSpeech()
+                        setPreferences({ voice: !prefs.voice })
+                      }}
+                    >
+                      <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
+                    </button>
+                  </>
+                }
+              >
+                <p role="status">{status}</p>
+                {subtitle && (
+                  <span className={styles.caption} lang={prefs.language}>
+                    {transcript[subtitle][prefs.language]}
+                  </span>
+                )}
+                <CoachPanel
+                  trigger={trigger}
+                  note={reading?.cause}
+                  voice={prefs.voice}
+                  language={prefs.language}
+                  disabled={!!review || paused || mode === 'Loading street'}
+                  onTalkStart={() => {
+                    stopSpeech()
+                    setSubtitle(null)
                   }}
-                >
-                  <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
-                </button>
-              </div>
-              <p role="status">{status}</p>
-              {subtitle && (
-                <span className={styles.caption} lang={prefs.language}>
-                  {transcript[subtitle][prefs.language]}
-                </span>
-              )}
-              <CoachPanel
-                trigger={trigger}
-                note={reading?.cause}
-                voice={prefs.voice}
-                language={prefs.language}
-                disabled={!!review || paused || mode === 'Loading street'}
-                onTalkStart={() => {
-                  stopSpeech()
-                  setSubtitle(null)
-                }}
-                getSnapshot={() => {
-                  const state = runtime.current?.pose()
-                  const track = runtime.current?.track()
-                  return state && track
-                    ? captureSnapshot({
-                        state,
-                        track,
-                        trigger: config.current.trigger,
-                        step: config.current.step,
-                        speedKmh: speed
-                      })
-                    : null
-                }}
-              />
+                  getSnapshot={() => {
+                    const state = runtime.current?.pose()
+                    const track = runtime.current?.track()
+                    return state && track
+                      ? captureSnapshot({
+                          state,
+                          track,
+                          trigger: config.current.trigger,
+                          step: config.current.step,
+                          speedKmh: speed
+                        })
+                      : null
+                  }}
+                />
+              </CoachFold>
             </div>
             <div className={styles.face}>
               <Portrait available={livePortrait} reaction={reaction} />

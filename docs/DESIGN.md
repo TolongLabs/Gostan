@@ -15,13 +15,13 @@ illustrative.
 
 ## Brand, Voice and Imagery
 
-| Element            | Specification                                                                                                                                                                                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Mark               | Returning Lane is a single-colour folded lane marking. Keep clear space of at least one quarter of its height. Use the transparent [light-theme SVG](sources/design/last-light/gostan-glyph-light.svg) or [dark-theme SVG](sources/design/last-light/gostan-glyph-dark.svg).                                             |
-| Wordmark           | Set Gostan in Unbounded Bold with −5% tracking in the standard lockup. Use the brand master for scale and alignment. The oversized footer wordmark has its own crop.                                                                                                                                                     |
-| Photography        | George Town between rushes: repeated five-foot-way arches, timber shutters, an open bay and a small parked car. Day uses [morning light](sources/design/last-light/george-town-day.webp). Night uses [blue hour](sources/design/last-light/george-town-night.webp). Preserve recognisable street geometry when cropping. |
-| Voice              | Calm, specific and encouraging. Preserve the driver’s wording, including mixed-language input. The coach describes an observable event and offers one adjustment: “The rear wheel touched the kerb. Start the turn a little later.”                                                                                      |
-| Case and hierarchy | Headings, subheadings and lead text use Title Case. Body copy uses sentence case. Preserve names, quoted input and units. Give each action, status and navigation destination one owner within the view.                                                                                                                 |
+| Element            | Specification                                                                                                                                                                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mark               | Returning Lane is a single-colour folded lane marking. Keep clear space of at least one quarter of its height. Use the transparent [light-theme SVG](../public/gostan/last-light/gostan-glyph-light.svg) or [dark-theme SVG](../public/gostan/last-light/gostan-glyph-dark.svg).                               |
+| Wordmark           | Set Gostan in Unbounded Bold with −5% tracking in the standard lockup. Use the brand master for scale and alignment. The oversized footer wordmark has its own crop.                                                                                                                                           |
+| Photography        | George Town between rushes: repeated five-foot-way arches, timber shutters, an open bay and a small parked car. Day uses [morning light](../public/gostan/last-light/hero-day.webp). Night uses [blue hour](../public/gostan/last-light/hero-night.webp). Preserve recognisable street geometry when cropping. |
+| Voice              | Calm, specific and encouraging. Preserve the driver’s wording, including mixed-language input. The coach describes an observable event and offers one adjustment: “The rear wheel touched the kerb. Start the turn a little later.”                                                                            |
+| Case and hierarchy | Headings, subheadings and lead text use Title Case. Body copy uses sentence case. Preserve names, quoted input and units. Give each action, status and navigation destination one owner within the view.                                                                                                       |
 
 Group content using space, alignment, changes of surface or bento cards.
 Horizontal divider lines are banned. Icons and CTAs use solid ink, a sharp
@@ -155,9 +155,6 @@ crop approximately 5.5% of its ink height at the viewport edge, around 12 px in
 the reference desktop view and 3 px on the phone. Preserve the link contrast
 independently of the decorative wordmark.
 [Website Patterns](https://www.figma.com/design/weik0A1t0KbeBTsSQq4TU8?node-id=34-179)
-·
-[Footer Reference](sources/designs-from-x/studies/yasirahmadnoori/2112951780938313992.md)
-· [Working Masthead Study](sources/design/last-light/masthead-scroll-study.html)
 
 ## Workspace and Data
 
@@ -181,7 +178,6 @@ reading area. Wrap long copy and translated labels. At the mobile breakpoint,
 reflow content into one column; chart labels, units and actions must remain
 reachable.
 [Responsive Anatomy](https://www.figma.com/design/weik0A1t0KbeBTsSQq4TU8?node-id=38-226)
-· [Working Workspace Study](sources/design/last-light/shell-material-study.html)
 
 ## Paired Practice
 
@@ -228,12 +224,11 @@ telemetry and the driver-response field.
 
 ## Playable Street
 
-Use [Three.js](sources/design/parking-street.md) for the shophouse street and
-the market parking court. Use the morning George Town reference for warm
-directional light, shaded five-foot ways, painted shutters and quiet asphalt.
-Keep the parking gap readable at the playing camera angle. A plan view uses the
-same positions if WebGL is unavailable. The cinematic approach view remains an
-art reference.
+Use Three.js for the shophouse street and the market parking court. Use the
+morning George Town reference for warm directional light, shaded five-foot ways,
+painted shutters and quiet asphalt. Keep the parking gap readable at the playing
+camera angle. A plan view uses the same positions if WebGL is unavailable. The
+cinematic approach view remains an art reference.
 
 ### Simulator Camera References
 
@@ -243,11 +238,9 @@ selected car, with the open-world camera feel requested by the team. Both views
 share the same attempt. Switching must preserve pose, steering, practice step
 and contact count. The round coach portrait stays clear of the bay and cues.
 
-Use chaosiris’s
-[overhead training reference](sources/design/parking-views/overhead.png) for bay
-markings and turn-in landmarks. Preserve the
-[cockpit reference](sources/design/parking-views/cockpit.png) for mirror
-visibility and a later driver-seat view.
+Use chaosiris’s overhead training reference for bay markings and turn-in
+landmarks. Preserve the cockpit reference for mirror visibility and a later
+driver-seat view.
 
 ### George Town, Vehicle and Feedback
 
