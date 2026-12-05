@@ -27,8 +27,11 @@ export function useActiveDrive() {
 export function restoredDrill(key: 'gostanDrill' | 'gostanReviewedDrill'): Composed | null {
   const entry = window.history.state?.[key]
   if (typeof entry?.note !== 'string' || entry.note.length > 1200 || typeof entry.source !== 'string') return null
-  const checked = checkComposition(entry.note, entry.drill)
-  return checked.ok ? { note: entry.note, drill: checked.drill, source: entry.source } : null
+  // Check the stored answer again, exactly as when it first arrived.
+  const checked = checkComposition(entry.note, entry.composition)
+  return checked.ok
+    ? { note: entry.note, composition: entry.composition, drill: checked.drill, source: entry.source }
+    : null
 }
 
 export function startDrive(trigger: Trigger | 'custom', drill?: Composed, reviewed?: Composed | null) {

@@ -13,16 +13,42 @@ test('a note naming two worries builds one drill with both, next to the exact wo
   const drill = page.getByRole('region', { name: 'Your drill' })
   const people = drill.getByRole('row', { name: /People walking behind the car/ })
   const car = drill.getByRole('row', { name: /A car waiting behind you/ })
-  await expect(people).toContainText('2 people at the hardest step')
+  await expect(people).toContainText('Up to 3 people')
   await expect(people).toContainText('“people walk behind my car while I reverse”')
-  await expect(car).toContainText('1 car length away at the hardest step')
+  await expect(car).toContainText('As close as 1 car length')
   await expect(car).toContainText('“a car waits close behind me”')
   await expect(drill).toContainText('Saved example')
-  await expect(drill).toContainText('Its driver sounds the horn.')
+  const stages = drill.getByRole('list', { name: 'Drill stages' }).getByRole('listitem')
+  await expect(stages).toHaveCount(3)
+  await expect(stages.nth(0)).toContainText('One Person, Car Far Back')
+  await expect(stages.nth(1)).toContainText('2 people crossing together · Waiting car · 2 lengths · Automatic turn cue')
+  await expect(stages.nth(2)).toContainText('Three People, Car Close')
+  await expect(stages.nth(2)).toContainText('3 people crossing together · Waiting car · 1 length')
   await page.screenshot({ path: 'test-results/compose-drill.png', fullPage: true })
   await drill.getByRole('button', { name: 'Start my drill' }).click()
-  await expect(page.getByRole('heading', { name: 'Easy Start' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'One Person, Car Far Back' })).toBeVisible()
   await expect(page.getByText('1 person crossing behind · Waiting car · 3 lengths · Automatic turn cue')).toBeVisible()
+})
+
+test('stages that do not get harder are refused in one sentence and fixed rising stages play', async ({ page }) => {
+  const reply = await (await page.request.post('/api/compose', { data: { note: twoWorries } })).json()
+  const [one, two, three] = reply.composition.stages
+  await page.route('**/api/compose', (route) =>
+    route.fulfill({
+      json: { composition: { ...reply.composition, stages: [one, three, two] }, source: 'Composed by AI' }
+    })
+  )
+  await page.goto('/plan')
+  await page.getByRole('textbox').fill(twoWorries)
+  await page.getByRole('button', { name: 'Build a drill from my words' }).click()
+  const drill = page.getByRole('region', { name: 'Your drill' })
+  await expect(drill.getByRole('note')).toHaveText(
+    "The AI's stages did not get harder each time, so these stages follow fixed rules built from your words instead."
+  )
+  const stages = drill.getByRole('list', { name: 'Drill stages' }).getByRole('listitem')
+  await expect(stages.nth(0)).toContainText('Easy Start')
+  await expect(stages.nth(2)).toContainText('Your Full Drill')
+  await expect(stages.nth(2)).toContainText('3 people crossing together · Waiting car · 1 length')
 })
 
 test('a learner drives a ready-made drill while theirs is composed, then sees it', async ({ page }) => {

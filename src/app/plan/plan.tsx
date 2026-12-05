@@ -134,9 +134,9 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       if (res.status === 422 && typeof result.refusal === 'string') return setRefusal(result.refusal)
       if (!res.ok) throw Error(result.error || unfinished)
       // Code checks every value again before play.
-      const checked = checkComposition(asked, result.drill)
+      const checked = checkComposition(asked, result.composition)
       if (!checked.ok) return setRefusal(checked.refusal)
-      setComposed({ note: asked, drill: checked.drill, source: result.source })
+      setComposed({ note: asked, composition: result.composition, drill: checked.drill, source: result.source })
       chooseSetup({ course: checked.drill.course, vehicle: checked.drill.vehicle })
     } catch (e) {
       if (composer.current === controller)
@@ -485,7 +485,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                             ? [
                                 'One person crosses behind the car. Wait, then reverse.',
                                 'Two people cross, one after the other.',
-                                'The second person starts later and walks slower.'
+                                'Three people cross close together.'
                               ]
                             : [
                                 'GostanAI calls out the turn-in point.',

@@ -7,14 +7,32 @@ export const parked = courses.parallel.parked
 export const tick = 1 / 60
 export type Trigger = 'traffic' | 'marker' | 'pedestrian'
 export type Cue = 'auto' | 'request' | 'off'
-const cues: Cue[] = ['auto', 'request', 'off']
-/**
- * A drill composed from building blocks: the hardest value each block reaches on step 3.
- * Steps 1 and 2 ease toward a far waiting car, an automatic turn cue and one person crossing.
- */
-export type Mix = { lengths: number; cue: Cue; people: number }
+export const cues: Cue[] = ['auto', 'request', 'off']
+// People cross the road just behind the car's starting position, on the simulation clock.
+export type Walker = { startTick: number; speed: number }
+/** One step of a composed drill: a full setting, checked before play. */
+export type Stage = { lengths: number; cue: Cue; walkers: Walker[] }
+/** A composed drill: three stages from easy to hard, with optional names to show. */
+export type Mix = { stages: Stage[]; names?: string[] }
+/** Bounds on every stage value: up to 3 people, starting within 6 s, walking 0.8 to 1.5 m/s. */
+export const stageBounds = { people: 3, lastTick: 360, slowest: 0.8, fastest: 1.5 }
+export function validStage(s: Stage) {
+  return (
+    [1, 2, 3].includes(s.lengths) &&
+    cues.includes(s.cue) &&
+    s.walkers.length <= stageBounds.people &&
+    s.walkers.every(
+      (w) =>
+        Number.isInteger(w.startTick) &&
+        w.startTick >= 0 &&
+        w.startTick <= stageBounds.lastTick &&
+        w.speed >= stageBounds.slowest &&
+        w.speed <= stageBounds.fastest
+    )
+  )
+}
 export function validMix(m: Mix) {
-  return [1, 2, 3].includes(m.lengths) && cues.includes(m.cue) && [0, 1, 2].includes(m.people)
+  return m.stages.length === 3 && m.stages.every(validStage)
 }
 const fullLock = 0.58
 function turnMarkerX(course: CourseId, vehicle: VehicleId) {
@@ -26,23 +44,22 @@ function turnMarkerX(course: CourseId, vehicle: VehicleId) {
 export function condition(trigger: Trigger | Mix, step: number, course?: CourseId, vehicle: VehicleId = 'myvi') {
   if (!Number.isInteger(step) || step < 0 || step > 2) throw Error('Invalid practice step')
   if (typeof trigger === 'object' && !validMix(trigger)) throw Error('Invalid drill')
-  const rules =
+  const rules: Stage =
     typeof trigger === 'object'
-      ? {
-          lengths: 3 - Math.round(((3 - trigger.lengths) * step) / 2),
-          cue: cues[Math.min(step, cues.indexOf(trigger.cue))],
-          walkers: trigger.people === 2 ? walkerLadder[step] : trigger.people === 1 ? walkerLadder[0] : []
-        }
+      ? trigger.stages[step]
       : {
           lengths: trigger === 'traffic' ? 3 - step : 3,
           cue: trigger === 'marker' ? cues[step] : trigger === 'pedestrian' ? 'auto' : 'off',
           walkers: trigger === 'pedestrian' ? walkerLadder[step] : []
         }
-  return { ...rules, ...(course && { cueX: turnMarkerX(course, vehicle) }) }
+  return {
+    lengths: rules.lengths,
+    cue: rules.cue,
+    walkers: rules.walkers,
+    ...(course && { cueX: turnMarkerX(course, vehicle) })
+  }
 }
-// People cross the road just behind the car's starting position, on the simulation clock.
-// Step 1: one person. Step 2: a second follows. Step 3: the second starts later and walks slower.
-export type Walker = { startTick: number; speed: number }
+// Step 1: one person. Step 2: a second follows. Step 3: three people cross close together.
 const walkerLadder: Walker[][] = [
   [{ startTick: 30, speed: 1.3 }],
   [
@@ -51,7 +68,8 @@ const walkerLadder: Walker[][] = [
   ],
   [
     { startTick: 30, speed: 1.3 },
-    { startTick: 120, speed: 1.05 }
+    { startTick: 75, speed: 1.15 },
+    { startTick: 120, speed: 1 }
   ]
 ]
 export const walkerRadius = 0.3
