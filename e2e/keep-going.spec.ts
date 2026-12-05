@@ -16,12 +16,10 @@ test('a kerb touch keeps the attempt going until the learner chooses End and rev
   await page.clock.runFor(480)
 
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
-  const prompt = page.getByRole('group', { name: 'After a kerb touch' })
   await expect(page.getByText('Kerb touches · 1')).toBeVisible()
   await expect(page.getByText('Kerb touched · pull clear and keep going, or End and review.')).toBeAttached()
   await expect(debrief).toBeHidden()
-  await expect(prompt.getByRole('button', { name: 'End and review' })).toBeVisible()
-  await expect(prompt.getByRole('button', { name: 'Restart' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'End and review' })).toBeEnabled()
 
   // The car still drives: pull forward, clear of the kerb.
   await page.keyboard.down('w')
@@ -32,7 +30,10 @@ test('a kerb touch keeps the attempt going until the learner chooses End and rev
   await page.clock.runFor(48)
   await expect(debrief).toBeHidden()
 
-  await prompt.getByRole('button', { name: 'End and review' }).click()
+  await page
+    .getByRole('region', { name: 'Collision warning' })
+    .getByRole('button', { name: 'End run and review' })
+    .click()
   await expect(debrief).toBeVisible()
   await expect(debrief).toContainText('1 kerb touch')
   await expect(debrief).toContainText('Attempt ended before parking')

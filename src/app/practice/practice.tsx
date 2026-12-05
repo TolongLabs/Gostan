@@ -26,6 +26,7 @@ import { SteerGuide } from './steer-guide'
 import { drivingSound } from './driving-sound'
 import { Debrief } from './debrief'
 import { Portrait } from './portrait'
+import warningStyles from './collision-warning.module.css'
 import styles from './practice.module.css'
 const touchPointer = () => matchMedia('(pointer: coarse)')
 function subscribePointer(update: () => void) {
@@ -45,6 +46,12 @@ const controls = [
 const creep = 0.5 / 1.6
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
+  if (courses[course].kind === 'hill')
+    return (
+      'Drive the ' +
+      car +
+      ' up to the STOP line and hold Space to brake. Then accelerate to the FINISH line without rolling back more than 30 cm. Practice only, not official JPJ scoring.'
+    )
   if (course === 'training-range')
     return (
       'Reverse the ' +
@@ -104,6 +111,7 @@ export function Practice({
     [status, setStatus] = useState(() => guide(initialCourse, initialVehicle))
   const [mode, setMode] = useState('Loading street'),
     [camera, setCamera] = useState<Perspective>('Training')
+  const [collision, setCollision] = useState({ kind: '', count: 0 })
   const [touches, setTouches] = useState(0),
     [done, setDone] = useState(false),
     [muted, setMuted] = useState(false)
@@ -177,6 +185,16 @@ export function Practice({
     practiceControl.current = { revision: practiceControl.current.revision + 1, held, reviewed }
     phone.current = neutral()
   }
+  function keepDriving() {
+    setCollision((last) => ({ ...last, kind: '' }))
+    host.current?.focus({ preventScroll: true })
+  }
+  const collisionKey = useEffectEvent((key: string) => {
+    if (!collision.kind || held.current) return false
+    if (key === 'r') restart()
+    else keepDriving()
+    return true
+  })
   const pauseKey = useEffectEvent(() => togglePause(!held.current))
   useEffect(() => {
     const container = host.current
@@ -186,20 +204,22 @@ export function Practice({
     unlocked.current = false
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
-      // P pauses and resumes, so the hidden Pause bubble is never the only way.
       if (
-        k === 'p' &&
+        (k === 'p' || k === 'r' || k === 'escape') &&
         e.type === 'keydown' &&
         !e.repeat &&
         !reviewing.current &&
         !e.metaKey &&
         !e.altKey &&
         !e.ctrlKey &&
-        !document.querySelector('dialog[open]') &&
+        !e.shiftKey &&
+        !document.querySelector('dialog[open], [role="dialog"][data-state="open"]') &&
         !(e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select')))
       ) {
-        e.preventDefault()
-        pauseKey()
+        if (k === 'p') {
+          e.preventDefault()
+          pauseKey()
+        } else if (collisionKey(k)) e.preventDefault()
         return
       }
       if (!['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'h', 'q', 'e', ' '].includes(k))
@@ -245,7 +265,9 @@ export function Practice({
           drive: k.has(' ') ? 0 : pressing ? drive : p.expires > 0 ? p.drive : gear.current * creep,
           steer: steer || p.steer,
           hint: k.has('h'),
-          look: Number(k.has('e')) - Number(k.has('q'))
+          look: Number(k.has('e')) - Number(k.has('q')),
+          // Only a held brake holds the car on the hill; a live phone at zero counts as braking.
+          brake: k.has(' ') || (!pressing && p.expires > 0 && p.drive === 0)
         }
       },
       started: () => setStarted(true),
@@ -262,6 +284,7 @@ export function Practice({
       impact: (kind: string) => {
         audio.current?.hit(kind)
         if (kind !== 'horn') {
+          setCollision((last) => ({ kind, count: last.count + 1 }))
           gear.current = 0
           stalled.current = true
           setReaction('sheepish')
@@ -373,6 +396,7 @@ export function Practice({
     setStep(level)
     setStatus(guide(changedSetup?.course ?? course, changedSetup?.vehicle ?? vehicle))
     setTouches(0)
+    setCollision({ kind: '', count: 0 })
     setReaction('relaxed')
     setStarted(false)
     setDone(false)
@@ -430,6 +454,33 @@ export function Practice({
   }
   return (
     <section className={'ll-product ' + styles.practice}>
+      {collision.kind && !review && !paused && (
+        <section className={warningStyles.notice} aria-label="Collision warning">
+          <div role="alert" aria-atomic="true" className={warningStyles.message}>
+            <strong>
+              {collision.kind === 'pedestrian'
+                ? 'You hit a person crossing. Stop and check the path.'
+                : collision.kind === 'street end'
+                  ? 'You reached the end of the street.'
+                  : `You hit the ${collision.kind}.`}
+            </strong>
+            <span>
+              {collision.count} {collision.count === 1 ? 'hit' : 'hits'} this run.
+            </span>
+          </div>
+          <div className={warningStyles.actions}>
+            <button type="button" aria-keyshortcuts="Escape" onClick={keepDriving}>
+              Keep driving
+            </button>
+            <button type="button" aria-keyshortcuts="R" onClick={() => restart()}>
+              Restart run <kbd aria-hidden="true">R</kbd>
+            </button>
+            <button type="button" onClick={() => openReview(false)}>
+              End run and review
+            </button>
+          </div>
+        </section>
+      )}
       <div hidden={!!review}>
         <div className={styles.street} data-seated={camera === "Driver's Seat" || undefined}>
           <div
@@ -446,7 +497,12 @@ export function Practice({
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
           {camera === "Driver's Seat" && mode === 'Street view' && (
-            <SteerGuide read={() => runtime.current?.pose()} hint={() => keys.current.has('h')} cue={rules.cue} />
+            <SteerGuide
+              read={() => runtime.current?.pose()}
+              hint={() => keys.current.has('h')}
+              cue={rules.cue}
+              testsTurnCue={!!drill || trigger === 'marker'}
+            />
           )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
@@ -593,14 +649,6 @@ export function Practice({
               </button>
             </CoachHub>
           </div>
-          {touches > 0 && !review && (
-            // After a kerb touch the attempt goes on; this stays in every view so a stuck learner can stop.
-            <div className={styles.kerbPrompt} role="group" aria-label="After a kerb touch">
-              <span>Pull clear and keep going, or</span>
-              <button onClick={() => openReview(false)}>End and review</button>
-              <button onClick={() => restart()}>Restart</button>
-            </div>
-          )}
           {paused && (
             <div className={styles.pauseNotice}>
               Session paused <small>Press P or open GostanAI to resume</small>
@@ -610,30 +658,42 @@ export function Practice({
         <section className={styles.deck} aria-label="Practice controls">
           <div className={styles.condition}>
             <div>
-              <small>{course === 'training-range' ? 'Driving school circuit' : 'George Town, Penang'}</small>
+              <small>
+                {course === 'training-range'
+                  ? 'Driving school circuit'
+                  : course === 'range-hill'
+                    ? 'JPJ-style training range'
+                    : 'George Town, Penang'}
+              </small>
               <h2>
                 {course === 'training-range'
                   ? 'JPJ-Style Training Range'
-                  : course === 'parallel'
-                    ? 'Shophouse Street'
-                    : 'Market Court'}
+                  : course === 'range-hill'
+                    ? 'Hill Start'
+                    : course === 'parallel'
+                      ? 'Shophouse Street'
+                      : 'Market Court'}
               </h2>
             </div>
             <div>
               <b>
-                {drill
-                  ? summary(rules)
-                  : trigger === 'traffic'
-                    ? 'Waiting car · ' + rules.lengths + ' lengths'
-                    : trigger === 'pedestrian'
-                      ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
-                      : rules.cue === 'auto'
-                        ? 'Automatic turn cue'
-                        : rules.cue === 'request'
-                          ? touch
-                            ? 'Hold the cue button when you need help turning'
-                            : 'Hold H for the turn cue'
-                          : 'No turn cue'}
+                {courses[course].kind === 'hill'
+                  ? 'Stop at the line · hold · move off'
+                  : drill
+                    ? summary(rules)
+                    : trigger === 'traffic'
+                      ? 'Waiting car · ' + rules.lengths + ' lengths'
+                      : trigger === 'pedestrian'
+                        ? rules.walkers.length +
+                          (rules.walkers.length === 1 ? ' person' : ' people') +
+                          ' crossing behind'
+                        : rules.cue === 'auto'
+                          ? 'Automatic turn cue'
+                          : rules.cue === 'request'
+                            ? touch
+                              ? 'Hold the cue button when you need help turning'
+                              : 'Hold H for the turn cue'
+                            : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>

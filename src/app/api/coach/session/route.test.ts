@@ -38,7 +38,7 @@ it.each(['{', '{}', '{"trigger":"other"}', JSON.stringify({ trigger: 'marker', n
 
 it('declines requests made on the LAN', async () => {
   expect(await response(await post(body, 'http://192.168.1.5/api/coach/session'), 403)).toEqual({
-    error: 'The live coach runs on the presenting laptop for now.'
+    error: 'The live coach runs on the Gostan site or the presenting laptop.'
   })
   expect(mint).not.toHaveBeenCalled()
 })
