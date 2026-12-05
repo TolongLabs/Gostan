@@ -4,8 +4,15 @@ import { isCourseId, isVehicleId, type CourseId, type VehicleId } from '@/lib/st
 import type { Trigger } from '@/lib/street/simulation'
 import type { Attempt } from '@/lib/street/replay'
 
-export type Preferences = { voice: boolean; effects: boolean; language: 'en' | 'ms'; camera: 'Training' | 'Follow' }
-const defaults: Preferences = { voice: true, effects: true, language: 'en', camera: 'Training' }
+export type Preferences = {
+  voice: boolean
+  effects: boolean
+  language: 'en' | 'ms'
+  camera: 'Training' | 'Follow' | "Driver's Seat"
+}
+// A first visit starts in the driver's seat; Training and Follow stay one View press away.
+const defaults: Preferences = { voice: true, effects: true, language: 'en', camera: "Driver's Seat" }
+const cameras: Preferences['camera'][] = ['Training', 'Follow', "Driver's Seat"]
 const settingsKey = 'gostan.settings.v1'
 const prefix = 'gostan.attempt.v1.'
 const event = 'gostan:device-change'
@@ -69,7 +76,7 @@ export function getPreferences(): Preferences {
       voice: typeof p?.voice === 'boolean' ? p.voice : defaults.voice,
       effects: typeof p?.effects === 'boolean' ? p.effects : defaults.effects,
       language: p?.language === 'ms' ? 'ms' : 'en',
-      camera: p?.camera === 'Follow' ? 'Follow' : 'Training'
+      camera: cameras.includes(p?.camera) ? p.camera : defaults.camera
     }
   }
   return settings
