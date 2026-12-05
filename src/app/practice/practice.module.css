@@ -200,7 +200,7 @@
 }
 .street[data-seated] .coach {
   min-width: 0;
-  max-width: min(340px, 32%);
+  max-width: min(340px, 38%);
   padding: 7px 11px;
 }
 .street[data-seated] .coach p {
