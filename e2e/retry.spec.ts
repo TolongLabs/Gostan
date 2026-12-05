@@ -5,7 +5,8 @@ test.use({ launchOptions: { args: ['--disable-webgl'] }, reducedMotion: 'reduce'
 async function cleanPark(page: Page, checkHorn = false) {
   // Drive through the normal keyboard events on the browser's controlled frame clock.
   await page.keyboard.down('s')
-  await page.clock.runFor(144)
+  // Speed builds up over about 0.6 s, so reverse straight a little longer before the turn.
+  await page.clock.runFor(496)
   if (checkHorn) await expect(page.getByRole('status')).toContainText('Horn')
   await page.keyboard.down('a')
   await page.clock.runFor(1600)
