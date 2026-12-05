@@ -8,17 +8,15 @@ inspects the attempt, and carries one request into the next lesson.
 
 ## Features
 
-- **Note Reading:** A guest note returns Fine and Trigger excerpts or a named
-  out-of-scope state. Saved examples play offline. A configured key enables live
-  readings. See `src/app/api/reading/route.ts` and `src/lib/street/reading.ts`.
-- **Drill Composer:** A note that names more than one worry becomes one drill.
-  AI composes it from tested building blocks: a waiting car (1 to 3 car lengths
-  back), the turn cue (automatic, on request or off) and people walking behind
-  the car (up to 3). Each block sits next to the exact words it came from. The
-  AI writes the three stages; code checks every value and requires each stage to
-  be harder than the last, or plays fixed rising stages and says why. A
-  ready-made drill plays while the AI works and after a failed call. See
-  `src/app/api/compose/route.ts` and `src/lib/street/compose.ts`.
+- **Build My Drill:** A learner describes one or more worries in their own
+  words. The drill builder uses a waiting car, a turn cue or pedestrians to make
+  three stages. Each condition refers back to the learner’s note. The app checks
+  the stages and uses fixed steps if the proposed sequence does not get harder.
+  See `src/app/api/compose/route.ts` and `src/lib/street/compose.ts`.
+- **Note Reading and Saved Practice:** If the builder cannot produce a drill,
+  the note reader looks for one difficulty to practise. The learner can correct
+  its reading. Saved examples and a ready-made drill work offline. See
+  `src/app/plan/plan.tsx` and `src/app/api/reading/route.ts`.
 - **Two Courses and Three Cars:** A parallel shophouse street and a market
   reverse-bay court. A default Myvi, a compact sedan, and a family MPV. Keyboard
   driving with Training, Follow, and Driver’s Seat views. See
@@ -58,19 +56,22 @@ inspects the attempt, and carries one request into the next lesson.
 
 ## How It Works
 
-![Module map of the practice plan, note reader, driving controls, simulation, replay and local journal](docs/diagrams/practice-modules.svg)
+![Module map of the practice plan, drill builder, fallback note reader, driving controls, review and journal](docs/diagrams/practice-modules.svg)
 
-The plan sends a note to the reader or opens a saved drill. The learner confirms
-the trigger and drives with the keyboard or a paired phone. The browser updates
-the street and records the path from the same simulation tick. Review draws the
-actual and reference paths. The journal saves the reviewed attempt’s summary.
+“Build my drill” tries the drill builder first. If it cannot make a drill, the
+plan tries the note reader and offers saved practice. Keyboard, touch and
+paired-phone controls drive the same simulation. After a personal attempt, the
+replay shows the recorded path and the coach explains the measurements. The
+journal keeps practice summaries on this device.
+[Drill builder and fallback](https://github.com/TolongLabs/Gostan/pull/147) ·
+[Measured coach review](https://github.com/TolongLabs/Gostan/pull/128).
 
 | Module        | Files                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Input         | `src/app/plan/plan.tsx`, `src/app/api/reading/route.ts`, `src/lib/street/reading.ts`                                                 |
+| Input         | `src/app/plan/plan.tsx`, `src/app/api/compose/route.ts`, `src/app/api/reading/route.ts`, `src/lib/street/compose.ts`                 |
 | Vehicle Model | `src/lib/street/simulation.ts`, `src/lib/street/courses.ts`, `src/app/practice/run-street.ts`, `src/app/practice/vehicle-model.ts`   |
 | Scoring       | `src/lib/street/replay.ts`, `src/app/practice/debrief.tsx`                                                                           |
-| Coach         | `src/app/practice/portrait.tsx`, `src/app/practice/driving-sound.ts`, `src/lib/gostan/speech.ts`                                     |
+| Coach         | `src/app/practice/portrait.tsx`, `src/app/practice/attempt-review.tsx`, `src/app/api/review/route.ts`, `src/lib/gostan/speech.ts`    |
 | Phone         | `src/app/controller/page.tsx`, `src/app/api/controller/route.ts`, `src/lib/controller/session.ts`, `src/app/practice/pair-phone.tsx` |
 | UI            | `src/app/page.tsx`, `src/app/practice/practice.tsx`, `src/app/journal/`, `src/app/settings/page.tsx`                                 |
 
@@ -111,6 +112,14 @@ phone fix measured the time a scripted desktop held usable phone input under
 latency, then tested pairing, driving and disconnect. The measured phone runs
 are documented in the pull request. [Replay test](e2e/retry.spec.ts) ·
 [Phone measurements and fix](https://github.com/TolongLabs/Gostan/pull/12).
+
+**First-time learner checks.** A Codex worker reviewed the plan and driving
+screens. The product session reproduced five problems in a browser. For example,
+previewing a different car on step 2 used to discard the current drive. A
+learner can now cancel that change and keep driving, or confirm it and start
+step 1. The parking result explains what unlocks the next step.
+[Setup and cancellation](https://github.com/TolongLabs/Gostan/pull/93) ·
+[Result and next action](https://github.com/TolongLabs/Gostan/pull/123).
 
 ## Credits
 
