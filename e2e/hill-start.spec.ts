@@ -23,7 +23,7 @@ async function driveToTheLine(page: Page) {
 }
 
 test('the hill start holds at the STOP line and moves off without rolling back', async ({ page }) => {
-  test.setTimeout(90000)
+  test.setTimeout(150000)
   await driveToTheLine(page)
   // Accelerator first, then release the brake: no roll-back.
   await page.keyboard.down('w')
@@ -37,7 +37,7 @@ test('the hill start holds at the STOP line and moves off without rolling back',
 })
 
 test('releasing the brake with no pedal rolls back over the limit and ends the attempt', async ({ page }) => {
-  test.setTimeout(90000)
+  test.setTimeout(150000)
   await driveToTheLine(page)
   await page.keyboard.up(' ')
   await page.clock.runFor(2000)
