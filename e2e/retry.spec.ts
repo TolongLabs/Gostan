@@ -30,16 +30,34 @@ test('a kerb touch opens the personal replay and a clean retry unlocks the next 
   await page.keyboard.up('s')
   await page.clock.runFor(48)
   const debrief = page.getByRole('region', { name: 'Attempt debrief' })
+  const viewport = page.getByLabel(/Drive the .* with WASD or the arrow keys/)
   await expect(debrief).toContainText('1 kerb touch')
   await expect(debrief).toContainText('Attempt ended before parking')
   await debrief.getByRole('button', { name: 'Retry this step' }).click()
+  await expect(viewport).toBeFocused()
   for (const step of [1, 2, 3]) {
     if (step === 3) await page.clock.runFor(12000)
     await cleanPark(page, step === 3)
     await expect(debrief).toContainText('Parked in the bay')
     await expect(debrief).toContainText('0 kerb touches')
     if (step === 1) await expect(debrief).toContainText('previous 1 → current 0')
-    if (step < 3) await debrief.getByRole('button', { name: 'Advance to step ' + (step + 1) }).click()
+    if (step < 3) {
+      await debrief.getByRole('button', { name: 'Advance to step ' + (step + 1) }).click()
+      await expect(viewport).toBeFocused()
+    }
   }
   await expect(debrief.getByRole('button', { name: /Advance/ })).toHaveCount(0)
+})
+
+test('back to street restores driving focus after watching an example', async ({ page }) => {
+  await page.goto('/practice')
+  await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
+  const viewport = page.getByLabel(/Drive the .* with WASD or the arrow keys/)
+  const debrief = page.getByRole('region', { name: 'Attempt debrief' })
+  await page.getByRole('button', { name: 'Watch an example correction' }).click()
+  await expect(debrief).toBeVisible()
+  await expect(viewport).toBeHidden()
+  await debrief.getByRole('button', { name: 'Back to street' }).click()
+  await expect(debrief).toBeHidden()
+  await expect(viewport).toBeFocused()
 })

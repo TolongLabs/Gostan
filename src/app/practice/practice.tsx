@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
@@ -246,6 +246,14 @@ export function Practice({
   useEffect(() => {
     if (!window.location.hash) host.current?.closest('section')?.scrollIntoView({ block: 'start' })
   }, [])
+  const wasReviewOpen = useRef(false)
+  useLayoutEffect(() => {
+    if (wasReviewOpen.current && !review) {
+      host.current?.focus({ preventScroll: true })
+      host.current?.scrollIntoView({ block: 'nearest' })
+    }
+    wasReviewOpen.current = !!review
+  }, [review])
   function changeSetup(nextSetup: PracticeSetup) {
     if (nextSetup.course === course && nextSetup.vehicle === vehicle) return
     runtime.current?.pause(true)
@@ -285,8 +293,10 @@ export function Practice({
     reviewing.current = false
     if (changedSetup) return
     runtime.current?.reset(next, level)
-    host.current?.focus({ preventScroll: true })
-    host.current?.scrollIntoView({ block: 'nearest' })
+    if (!review) {
+      host.current?.focus({ preventScroll: true })
+      host.current?.scrollIntoView({ block: 'nearest' })
+    }
   }
   function openReview(example: boolean) {
     const track = example ? replay(trigger, step, true, course, vehicle) : runtime.current?.track()
