@@ -72,7 +72,6 @@ export async function runStreet(
     raf = 0,
     redraw = true,
     horn = false,
-    reviewOnRelease = false,
     hasStarted = false,
     settleUntil = 0
   let lastSpeed = 0,
@@ -117,13 +116,10 @@ export async function runStreet(
           next.contact === 'kerb'
             ? 'Kerb touched · pull clear and keep going, or End and review.'
             : next.contact === 'pedestrian'
-              ? 'You reversed into someone crossing. Stop and review.'
+              ? 'You hit a person crossing. Stop and check the path before moving.'
               : 'Contact with ' + next.contact + '. Release and pull clear.'
         )
         cb.impact(next.contact)
-        // A kerb touch is counted and blocks the car, but the attempt goes on. Reversing into
-        // someone is a safety stop: the debrief opens once the drive is released.
-        if (next.contact === 'pedestrian') reviewOnRelease = true
       }
       if (!horn && setting.lengths === 1 && input.drive < 0) {
         horn = true
@@ -132,11 +128,6 @@ export async function runStreet(
       }
       if (next.complete && !state.complete) {
         cb.status(track.contact ? 'Parked. Retry for a contact-free park.' : 'Parked. Practice drill complete.')
-        paused = true
-        cb.finish(track)
-      }
-      if (!paused && reviewOnRelease && !input.drive) {
-        reviewOnRelease = false
         paused = true
         cb.finish(track)
       }
@@ -214,7 +205,6 @@ export async function runStreet(
       accumulator = 0
       redraw = true
       horn = false
-      reviewOnRelease = false
       hasStarted = false
       crowd = 0
       applied = 0

@@ -20,7 +20,7 @@ test('a reviewed custom drill appears in History and retries the same stage from
   await expect(conditions).toBeVisible()
   await street.focus()
   await page.keyboard.down('s')
-  const review = page.getByRole('button', { name: 'Review my attempt' })
+  const review = page.getByRole('button', { name: 'End and review' })
   try {
     await expect(review).toBeEnabled()
   } finally {
