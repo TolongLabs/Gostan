@@ -7,7 +7,7 @@ import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
 import { level, settle } from './weight'
 import { buildCockpit, seatEye } from './cockpit'
-import type { State } from '@/lib/street/simulation'
+import type { State, WalkerPose } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 
@@ -220,13 +220,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         mat.emissiveIntensity = 0.45
       }
     },
-    draw(
-      s: State,
-      perspective: Perspective = 'Training',
-      look = 0,
-      people: { x: number; z: number }[] = [],
-      speed = 0
-    ) {
+    draw(s: State, perspective: Perspective = 'Training', look = 0, people: (WalkerPose | null)[] = [], speed = 0) {
       speedKmh = speed
       // Visual weight transfer only: the body dips on braking and squats on take-off.
       const at = performance.now()
@@ -235,10 +229,13 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       chassis.rotation.z = weight.pitch
       cabin.group.rotation.z = weight.pitch
       canvas.dataset.pitch = weight.pitch.toFixed(3)
+      // Figure i is always walker i, so a figure never jumps to another person.
       walkers.forEach((figure, i) => {
         const p = people[i]
         figure.visible = !!p
-        if (p) figure.position.set(-p.x, 0, p.z)
+        if (!p) return
+        figure.position.set(-p.x, 0, p.z)
+        figure.rotation.y = Math.atan2(-Math.cos(p.heading), Math.sin(p.heading))
       })
       player.position.set(-s.x, 0, s.z)
       // Lets browser tests compare how far the car travels in each view.
