@@ -10,6 +10,7 @@ import type { Trigger } from '@/lib/street/simulation'
 import { ladderName, stepNames } from '@/lib/gostan/device'
 import { checkComposition, mix, primary, quotes } from '@/lib/street/compose'
 import { DrillReview, SavedDrillOffer, readyDrill, type Composed } from './drill-review'
+import { restoredDrill, returnToPlan, startDrive, useActiveDrive } from './plan-navigation'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -66,16 +67,17 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
   const [correct, setCorrect] = useState(false),
     [changed, setChanged] = useState(''),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
-    [start, setStart] = useState<Trigger | null>(null)
+    [busy, setBusy] = useState(false)
+  const start = useActiveDrive()
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
   // The drill composer runs beside the note reader; driving a ready-made drill never cancels it.
-  const [composed, setComposed] = useState<Composed | null>(null),
+  const [composed, setComposed] = useState<Composed | null>(() =>
+      remember ? restoredDrill('gostanReviewedDrill') : null
+    ),
     [composing, setComposing] = useState(false),
     [refusal, setRefusal] = useState(''),
     [composeError, setComposeError] = useState(''),
-    [driving, setDriving] = useState<Composed | null>(null),
     [waited, setWaited] = useState(false)
   const composer = useRef<AbortController | null>(null)
   useEffect(() => () => composer.current?.abort(), [])
@@ -122,7 +124,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
   function drive(next: Composed, whileWaiting = false) {
     if (next === readyDrill) chooseSetup({ course: next.drill.course, vehicle: next.drill.vehicle })
     setWaited(whileWaiting)
-    setDriving(next)
+    startDrive('custom', next, composed)
   }
   useEffect(() => {
     if (remember)
@@ -175,6 +177,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     }
   }
   // One object per drive, so a toast re-render never restarts the replay.
+  const driving = useMemo(() => (start === 'custom' ? restoredDrill('gostanDrill') : null), [start])
   const ladder = useMemo(() => (driving ? mix(driving.drill) : undefined), [driving])
   if (driving)
     return (
@@ -189,7 +192,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                   ? 'Your note could not become a drill.'
                   : 'The AI did not finish your drill.'}{' '}
             {!composing && (
-              <button className="ll-action" onClick={() => setDriving(null)}>
+              <button className="ll-action" onClick={returnToPlan}>
                 {composed ? 'See my drill' : 'See why'}
               </button>
             )}
@@ -204,11 +207,11 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           initialVehicle={setup.vehicle}
           onSetupChange={chooseSetup}
           reading={{ source: driving.source, cause: quotes(driving.drill).join('” · “') }}
-          onPlan={() => setDriving(null)}
+          onPlan={returnToPlan}
         />
       </>
     )
-  if (start)
+  if (start && start !== 'custom')
     return (
       <Practice
         livePortrait={livePortrait}
@@ -217,7 +220,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
         initialVehicle={setup.vehicle}
         onSetupChange={chooseSetup}
         reading={reading ? { source, cause: reading.cause } : undefined}
-        onPlan={() => setStart(null)}
+        onPlan={returnToPlan}
       />
     )
   const supported = reading && reading.trigger !== 'unsupported' ? reading.trigger : null
@@ -440,7 +443,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 ))}
               </ol>
               <PracticeSetupPicker setup={setup} onChange={chooseSetup} />
-              <button className="ll-action" onClick={() => setStart(supported)}>
+              <button className="ll-action" onClick={() => startDrive(supported)}>
                 Start practice
               </button>
             </>
