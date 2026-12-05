@@ -64,7 +64,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   const signs = buildDistrict(scene, course, look, renderer.capabilities.getMaxAnisotropy())
   // The street's photo textures arrive after the first frame, and an idle street does not redraw.
   if (look === 'real') void surfacesReady().then(() => context.isContextLost() || paint())
-  const { player, waiting } = addVehicles(scene, course, vehicle)
+  const { player, waiting } = addVehicles(scene, course, vehicle, look)
   const chassis = player.userData.chassis as T.Group
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   // The cabin follows the car rigidly (no exterior y scale); only the seated main view shows it.

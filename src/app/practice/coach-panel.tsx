@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { measuredChip, offlineAnswer, type CoachAnswer, type CoachLanguage } from '@/lib/coach/fake'
 import { connectLiveCoach, type LiveCoach } from '@/lib/coach/live'
 import type { CarSnapshot } from '@/lib/coach/snapshot'
@@ -17,6 +18,11 @@ type CoachPanelProps = {
   onTalkStart?: () => void
   /** A question asked on the paired phone. Each new `seq` is answered once, like a desktop Talk. */
   remoteQuestion?: { seq: number; text: string } | null
+  /**
+   * Renders the Talk button here instead of inside the panel, such as in the portrait bubbles.
+   * `null` means the target is not mounted yet, so Talk waits instead of rendering in the panel.
+   */
+  talkTarget?: Element | null
 }
 
 type TalkInput = number | 'keyboard'
@@ -29,7 +35,8 @@ export function CoachPanel({
   voice,
   disabled,
   onTalkStart,
-  remoteQuestion
+  remoteQuestion,
+  talkTarget
 }: CoachPanelProps) {
   const hold = useRef<{ input: TalkInput; coach: LiveCoach | null } | null>(null)
   const audio = useRef<HTMLAudioElement>(null)
@@ -191,31 +198,34 @@ export function CoachPanel({
 
   const listening = reply === 'listening'
   const answer = listening ? null : reply
+  const talk = (
+    <button
+      type="button"
+      className={'ll-soft ' + styles.talk}
+      aria-label="Hold to talk to GostanAI"
+      aria-keyshortcuts="T"
+      aria-pressed={listening}
+      disabled={disabled}
+      onPointerDown={(event) => {
+        if (disabled || hold.current !== null || event.button !== 0) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        start(event.pointerId)
+      }}
+      onPointerUp={(event) => end(event.pointerId)}
+      onPointerCancel={(event) => end(event.pointerId)}
+      onLostPointerCapture={(event) => end(event.pointerId)}
+    >
+      Talk
+    </button>
+  )
   return (
     <div className={styles.panel}>
       <div className={styles.controls}>
-        <button
-          type="button"
-          className={'ll-soft ' + styles.talk}
-          aria-label="Hold to talk to GostanAI"
-          aria-keyshortcuts="T"
-          aria-pressed={listening}
-          disabled={disabled}
-          onPointerDown={(event) => {
-            if (disabled || hold.current !== null || event.button !== 0) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            start(event.pointerId)
-          }}
-          onPointerUp={(event) => end(event.pointerId)}
-          onPointerCancel={(event) => end(event.pointerId)}
-          onLostPointerCapture={(event) => end(event.pointerId)}
-        >
-          Talk
-        </button>
+        {talkTarget ? createPortal(talk, talkTarget) : talkTarget === undefined && talk}
         <small>{mode === 'live' ? 'Coach live · OpenAI Realtime' : 'Coach offline · scripted answer'}</small>
       </div>
       <audio ref={audio} hidden autoPlay muted={!voice} />
-      <div role="status" hidden={!reply} lang={listening ? 'en' : language}>
+      <div role="status" hidden={!reply} lang={listening ? 'en' : language} data-listening={listening || undefined}>
         {asked && !listening && <p lang="en">You (phone): {asked}</p>}
         <p>{listening ? 'Listening…' : answer?.text}</p>
         {answer?.chip && (
