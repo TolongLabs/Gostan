@@ -172,3 +172,28 @@ export function RetryButton({ ticket }: { ticket: Ticket }) {
     </button>
   )
 }
+
+/** Moves the desktop to the next step after a passed attempt, the same as its Advance button. */
+export function NextStepButton({ ticket }: { ticket: Ticket }) {
+  const [label, setLabel] = useState('Next step')
+  const busy = useRef(false)
+  async function advance() {
+    if (busy.current) return
+    busy.current = true
+    setLabel('Sending…')
+    try {
+      await sendPhoneCommand(ticket, 'advance')
+      setLabel('Next step sent')
+    } catch (e) {
+      setLabel(e instanceof RelayRejected && e.status === 429 ? 'Wait a moment' : 'Next step unavailable')
+    } finally {
+      busy.current = false
+      setTimeout(() => setLabel('Next step'), 2500)
+    }
+  }
+  return (
+    <button type="button" className={styles.retry} aria-live="polite" onClick={() => void advance()}>
+      {label}
+    </button>
+  )
+}
