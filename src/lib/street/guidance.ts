@@ -1,6 +1,6 @@
 import { condition, type State } from './simulation'
 import { replay } from './replay'
-import type { CourseId, VehicleId } from './courses'
+import { courses, hill, type CourseId, type VehicleId } from './courses'
 
 /** Road-wheel full lock (radians) and the steering-wheel turn it takes: one and a quarter turns. */
 export const fullLock = 0.58
@@ -41,6 +41,13 @@ const deeper = 0.15
 
 /** Which step of the reference park the learner is in, and where the wheel should be. Pure. */
 export function guidance(state: Pick<State, 'x' | 'z' | 'heading' | 'course' | 'vehicle'>): Guidance {
+  // The hill start needs no turn: keep the wheel straight and work the pedals.
+  if (courses[state.course].kind === 'hill')
+    return {
+      phase: 'align',
+      targetDegrees: 0,
+      text: state.x < hill.stopX ? 'Wheel straight · stop at the STOP line' : 'Wheel straight · drive to the FINISH'
+    }
   const m = marks(state.course, state.vehicle)
   const turned = Math.abs(state.heading)
   if (turned < straight && state.x > m.cueX)
