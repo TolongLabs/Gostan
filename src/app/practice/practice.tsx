@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 import { PracticeSetupPicker, type PracticeSetup } from '@/components/gostan/practice-setup'
@@ -10,6 +10,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Glyph, ThemeSwitch } from '@/components/gostan/brand'
 import { SimulatorSettings } from '@/components/gostan/simulator-settings'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getPreferences, setPreferences, usePreferences, stepNames, saveAttempt } from '@/lib/gostan/device'
 import { speak, stopSpeech, transcript, type CoachCue } from '@/lib/gostan/speech'
 import { replay, turnError, type Attempt } from '@/lib/street/replay'
@@ -40,6 +43,8 @@ const controls = [
 // Like an automatic in gear: after W or S is released the car keeps rolling at 0.5 m/s
 // (1.6 m/s is full drive) until the brake. Recorded as a fractional drive, so replays stay exact.
 const creep = 0.5 / 1.6
+const overlayAppearance =
+  'll-product motion-reduce:animate-none [body:has(&)>[data-slot=dialog-overlay]]:bg-[var(--ll-scrim)] [body:has(&)>[data-slot=dialog-overlay]]:backdrop-blur-[5px]'
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
   return course === 'parallel'
@@ -84,10 +89,11 @@ export function Practice({
     () => false
   )
   const pairLabel = touch && connection === 'Keyboard ready' ? 'Pair another phone' : connection
-  const mapDialog = useRef<HTMLDialogElement>(null)
+  const [overlay, setOverlay] = useState<'map' | 'settings' | null>(null)
+  const overlayInvoker = useRef<HTMLElement | null>(null)
+  const pickerOpen = useRef(false)
   const [mapState, setMapState] = useState<State | null>(null)
-  const settings = useRef<HTMLDialogElement>(null),
-    attemptId = useRef(''),
+  const attemptId = useRef(''),
     held = useRef(false)
   const [started, setStarted] = useState(false)
   const [trigger, setTrigger] = useState(initialTrigger),
@@ -178,12 +184,13 @@ export function Practice({
       if (
         reviewing.current ||
         held.current ||
+        pickerOpen.current ||
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
         (e.target instanceof HTMLElement &&
           (e.target.isContentEditable ||
-            e.target.closest('input,textarea,select') ||
+            e.target.closest('input,textarea,select,[role=combobox],[role=listbox],[role=dialog]') ||
             // Space still activates a focused button or link.
             (k === ' ' && e.target.closest('button,a,summary'))))
       )
@@ -266,6 +273,7 @@ export function Practice({
         if (!run || controller.signal.aborted) return
         runtime.current = run
         run.reset(composed.current ?? config.current.trigger, config.current.step)
+        if (held.current) run.pause(true)
         const initial = run.is3D ? getPreferences().camera : 'Training'
         run.camera(initial)
         setCamera(initial)
@@ -324,7 +332,7 @@ export function Practice({
       window.history.replaceState(window.history.state, '', link)
     }
   }
-  function restart(next = trigger, level = step, changedSetup?: PracticeSetup) {
+  function restart(next = trigger, level = step, changedSetup?: PracticeSetup, focusStreet = true) {
     const last = runtime.current?.track()
     if (changedSetup || next !== trigger || level !== step) setPrior(null)
     else if (last && last.frames.length > 1) setPrior(last)
@@ -347,7 +355,7 @@ export function Practice({
     reviewing.current = false
     if (changedSetup) return
     runtime.current?.reset(drill ?? next, level)
-    if (!review) {
+    if (!review && focusStreet) {
       host.current?.focus({ preventScroll: true })
       host.current?.scrollIntoView({ block: 'nearest' })
     }
@@ -375,25 +383,47 @@ export function Practice({
     runtime.current?.pause(value)
   }
   const pausedBeforeOverlay = useRef(false)
-  function openMap() {
-    const pose = runtime.current?.pose()
-    if (!pose) return
-    pausedBeforeOverlay.current = held.current
-    togglePause(true)
-    setMapState(pose)
-    mapDialog.current?.showModal()
-  }
-  function openSettings() {
+  function pauseForOverlay() {
     pausedBeforeOverlay.current = held.current || reviewing.current
     if (!reviewing.current) togglePause(true)
-    settings.current?.showModal()
   }
-  function closeOverlay(dialog: HTMLDialogElement | null) {
-    if (!dialog?.open) return
-    dialog.close()
+  function restoreOverlayPause() {
     stopSpeech()
-    setMapState(null)
     if (!pausedBeforeOverlay.current) togglePause(false)
+  }
+  function openMap(event: MouseEvent<HTMLButtonElement>) {
+    const pose = runtime.current?.pose()
+    if (!pose) return
+    overlayInvoker.current = event.currentTarget
+    pauseForOverlay()
+    setMapState(pose)
+    setOverlay('map')
+  }
+  function openSettings(event?: MouseEvent<HTMLButtonElement>) {
+    overlayInvoker.current = event?.currentTarget ?? (document.activeElement as HTMLElement | null)
+    pauseForOverlay()
+    setOverlay('settings')
+  }
+  function closeOverlay(open: boolean) {
+    if (open) return
+    setOverlay(null)
+    setMapState(null)
+    restoreOverlayPause()
+  }
+  function restoreOverlayFocus(event: Event) {
+    event.preventDefault()
+    overlayInvoker.current?.focus({ preventScroll: true })
+    overlayInvoker.current = null
+  }
+  function changePickerOpen(open: boolean) {
+    pickerOpen.current = open
+    if (open) pauseForOverlay()
+    else restoreOverlayPause()
+  }
+  function changeExample(value: string) {
+    const wasPaused = pickerOpen.current ? pausedBeforeOverlay.current : held.current
+    restart(value as Trigger, 0, undefined, false)
+    if (wasPaused) togglePause(true)
   }
   return (
     <section className={'ll-product ' + styles.practice}>
@@ -420,18 +450,30 @@ export function Practice({
               </a>
             </div>
             <div className={styles.hudTools}>
-              <button
-                className={styles.gear}
+              <Button
+                variant="outline"
+                size="icon"
+                className={styles.gear + ' [--focus-ink:#f5f2e6]'}
+                aria-haspopup="dialog"
+                aria-expanded={overlay === 'map'}
                 aria-label="Open course map"
                 title="Course map"
                 onClick={openMap}
                 disabled={mode === 'Loading street'}
               >
                 <Glyph name="map-trifold" />
-              </button>
-              <button className={styles.gear} aria-label="Simulator settings" onClick={openSettings}>
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className={styles.gear + ' [--focus-ink:#f5f2e6]'}
+                aria-haspopup="dialog"
+                aria-expanded={overlay === 'settings'}
+                aria-label="Simulator settings"
+                onClick={openSettings}
+              >
                 <Glyph name="gear" />
-              </button>
+              </Button>
               <ThemeSwitch />
               <Link
                 className={styles.connection}
@@ -476,7 +518,10 @@ export function Practice({
                 head={
                   <>
                     <small>GostanAI</small>
-                    <button
+                    <Button
+                      variant={prefs.voice ? 'secondary' : 'outline'}
+                      size="icon-sm"
+                      className="[--focus-ink:#24291f] aria-pressed:bg-[var(--signal)]!"
                       aria-label={prefs.voice ? 'Mute coach voice' : 'Unmute coach voice'}
                       aria-pressed={!prefs.voice}
                       onClick={() => {
@@ -485,7 +530,7 @@ export function Practice({
                       }}
                     >
                       <Glyph name={prefs.voice ? 'speaker-high' : 'speaker-slash'} size={17} />
-                    </button>
+                    </Button>
                   </>
                 }
               >
@@ -524,10 +569,18 @@ export function Practice({
             <div className={styles.face}>
               <Portrait available={livePortrait} reaction={reaction} />
             </div>
-            <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
+            <Button
+              variant={paused ? 'default' : 'outline'}
+              className={
+                styles.pause +
+                ' [--focus-ink:#f5f2e6] aria-pressed:bg-[var(--signal)]! aria-pressed:text-[var(--asphalt)]!'
+              }
+              aria-pressed={paused}
+              onClick={() => togglePause(!paused)}
+            >
               <Glyph name={paused ? 'play' : 'pause'} size={17} />
               {paused ? 'Resume session' : 'Pause session'}
-            </button>
+            </Button>
           </div>
           {paused && <div className={styles.pauseNotice}>Session paused</div>}
         </div>
@@ -558,7 +611,8 @@ export function Practice({
           </div>
           <div className={styles.actions}>
             {controls.map(([symbol, key, label]) => (
-              <button
+              <Button
+                variant="outline"
                 className={styles.key}
                 key={key}
                 aria-label={label}
@@ -569,23 +623,32 @@ export function Practice({
                   e.currentTarget.setPointerCapture(e.pointerId)
                   if (key === ' ') gear.current = 0
                   keys.current.add(key)
+                  if (key === ' ') gear.current = 0
                 }}
-                onLostPointerCapture={() => keys.current.delete(key)}
+                onPointerUp={() => keys.current.delete(key)}
+                onPointerCancel={release}
+                onLostPointerCapture={() => {
+                  if (keys.current.has(key)) release()
+                }}
               >
                 {symbol}
-              </button>
+              </Button>
             ))}
             {rules.cue === 'request' && (
-              <button
+              <Button
+                variant="outline"
+                style={{ touchAction: 'none' }}
                 disabled={paused}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId)
                   keys.current.add('h')
                 }}
+                onPointerUp={() => keys.current.delete('h')}
+                onPointerCancel={() => keys.current.delete('h')}
                 onLostPointerCapture={() => keys.current.delete('h')}
               >
                 Hold for cue
-              </button>
+              </Button>
             )}
             <p className={styles.help}>
               {touch
@@ -595,7 +658,8 @@ export function Practice({
             </p>
           </div>
           <div className={styles.actions}>
-            <button
+            <Button
+              variant="outline"
               disabled={mode !== 'Street view'}
               onClick={() => {
                 const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
@@ -604,9 +668,11 @@ export function Practice({
               }}
             >
               View: {camera}
-            </button>
+            </Button>
             {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
-            <button
+            <Button
+              variant={muted ? 'outline' : 'secondary'}
+              className="aria-pressed:bg-[var(--select)]!"
               aria-pressed={muted}
               onClick={() => {
                 mute.current = !mute.current
@@ -619,13 +685,21 @@ export function Practice({
               }}
             >
               {muted ? 'Unmute sound' : 'Mute sound'}
-            </button>
-            <button disabled={!started} onClick={() => openReview(false)}>
+            </Button>
+            <Button variant="secondary" disabled={!started} onClick={() => openReview(false)}>
               Review my attempt
-            </button>
-            <button onClick={() => openReview(true)}>Watch an example correction</button>
-            <button onClick={() => restart()}>Reset attempt</button>
-            {connection !== 'Keyboard ready' && <button onClick={disconnectPhone}>Disconnect phone</button>}
+            </Button>
+            <Button variant="secondary" onClick={() => openReview(true)}>
+              Watch an example correction
+            </Button>
+            <Button variant="secondary" onClick={() => restart()}>
+              Reset attempt
+            </Button>
+            {connection !== 'Keyboard ready' && (
+              <Button variant="secondary" onClick={disconnectPhone}>
+                Disconnect phone
+              </Button>
+            )}
           </div>
           {phoneError && <p role="alert">{phoneError}</p>}
           <div className={styles.details}>
@@ -646,14 +720,21 @@ export function Practice({
               {reading.source} · “{reading.cause}”
             </p>
           ) : (
-            <label className={styles.drill}>
-              Saved example{' '}
-              <select value={trigger} onChange={(e) => restart(e.target.value as Trigger, 0)}>
-                <option value="traffic">When a car waits behind me, I rush the turn.</option>
-                <option value="marker">Waiting cars are fine. I lose my turn-in marker.</option>
-                <option value="pedestrian">People walking behind the car make me panic.</option>
-              </select>
-            </label>
+            <div className={styles.drill}>
+              <label htmlFor="saved-example">Saved example</label>
+              <Select value={trigger} onValueChange={changeExample} onOpenChange={changePickerOpen}>
+                <SelectTrigger id="saved-example" className="w-[min(440px,100%)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" className="ll-product">
+                  <SelectGroup>
+                    <SelectItem value="traffic">When a car waits behind me, I rush the turn.</SelectItem>
+                    <SelectItem value="marker">Waiting cars are fine. I lose my turn-in marker.</SelectItem>
+                    <SelectItem value="pedestrian">People walking behind the car make me panic.</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </section>
       </div>
@@ -677,56 +758,58 @@ export function Practice({
       )}
       <nav className={styles.foot} aria-label="Practice navigation">
         {onPlan ? (
-          <button onClick={onPlan}>Return to my practice plan</button>
+          <Button variant="secondary" onClick={onPlan}>
+            Return to my practice plan
+          </Button>
         ) : (
           <Link href="/plan">Create a practice plan</Link>
         )}
         <Link href="/journal">Practice journal ↗</Link>
       </nav>
-      <dialog
-        ref={mapDialog}
-        className={'ll-dialog ' + styles.mapDialog}
-        aria-labelledby="course-map-title"
-        onCancel={(event) => {
-          event.preventDefault()
-          closeOverlay(event.currentTarget)
-        }}
-      >
-        <div className={styles.mapHeader}>
-          <h2 id="course-map-title">Course Map</h2>
-          <button
-            className="ll-icon-button"
-            aria-label="Close course map"
-            onClick={() => closeOverlay(mapDialog.current)}
-          >
-            <Glyph name="x" />
-          </button>
-        </div>
-        {mapState && <CourseMap state={mapState} />}
-        <button className="ll-action" onClick={() => closeOverlay(mapDialog.current)}>
-          Return to session
-        </button>
-      </dialog>
-      <dialog
-        ref={settings}
-        className={'ll-dialog ' + styles.settings}
-        aria-labelledby="in-game-settings"
-        onCancel={(event) => {
-          event.preventDefault()
-          closeOverlay(event.currentTarget)
-        }}
-      >
-        <div>
-          <h2 id="in-game-settings">Simulator Settings</h2>
-          <button className="ll-icon-button" aria-label="Close settings" onClick={() => closeOverlay(settings.current)}>
-            <Glyph name="x" />
-          </button>
-        </div>
-        {(paused || review) && <SimulatorSettings />}
-        <button className="ll-action" onClick={() => closeOverlay(settings.current)}>
-          Return to session
-        </button>
-      </dialog>
+      <Dialog open={overlay === 'map'} onOpenChange={closeOverlay}>
+        <DialogContent
+          className={overlayAppearance + ' sm:max-w-[720px] ' + styles.mapDialog}
+          style={{ background: 'var(--surface)' }}
+          showCloseButton={false}
+          aria-describedby={undefined}
+          onCloseAutoFocus={restoreOverlayFocus}
+        >
+          <div className={styles.mapHeader}>
+            <DialogTitle>Course Map</DialogTitle>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon" aria-label="Close course map">
+                <Glyph name="x" />
+              </Button>
+            </DialogClose>
+          </div>
+          {mapState && <CourseMap state={mapState} />}
+          <DialogClose asChild>
+            <Button>Return to session</Button>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={overlay === 'settings'} onOpenChange={closeOverlay}>
+        <DialogContent
+          className={overlayAppearance + ' sm:max-w-[590px] overflow-y-auto ' + styles.settings}
+          style={{ background: 'var(--surface)' }}
+          showCloseButton={false}
+          aria-describedby={undefined}
+          onCloseAutoFocus={restoreOverlayFocus}
+        >
+          <div>
+            <DialogTitle>Simulator Settings</DialogTitle>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon" aria-label="Close settings">
+                <Glyph name="x" />
+              </Button>
+            </DialogClose>
+          </div>
+          <SimulatorSettings />
+          <DialogClose asChild>
+            <Button>Return to session</Button>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

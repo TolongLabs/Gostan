@@ -24,7 +24,8 @@ test('with no key, holding T asks GostanAI and shows a measured chip within 3 se
 
 test('holding the Talk button stops at release and leaves keyboard driving unchanged', async ({ page }) => {
   await page.goto('/practice')
-  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
+  await page.getByRole('combobox', { name: 'Saved example' }).click()
+  await page.getByRole('option', { name: 'Waiting cars are fine. I lose my turn-in marker.' }).click()
   const talk = page.getByRole('button', { name: 'Hold to talk to GostanAI' })
   await expect(talk).toBeEnabled()
   await talk.hover()
@@ -67,7 +68,8 @@ test('the coach collapses and expands, T still answers while collapsed, and new 
 
 test('clicking the coach toggle leaves keyboard driving unchanged', async ({ page }) => {
   await page.goto('/practice')
-  await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
+  await page.getByRole('combobox', { name: 'Saved example' }).click()
+  await page.getByRole('option', { name: 'Waiting cars are fine. I lose my turn-in marker.' }).click()
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI' })).toBeEnabled()
   await page.getByRole('button', { name: 'Hide coach' }).click()
   // Space is the brake, not a second press of the focused toggle.
