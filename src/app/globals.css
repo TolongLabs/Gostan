@@ -59,7 +59,7 @@
   --destructive: var(--ds-red-700);
   --border: var(--ds-gray-400);
   --input: var(--ds-gray-400);
-  --ring: var(--ds-blue-700);
+  --ring: var(--focus-ink);
   --chart-1: var(--ds-blue-700);
   --chart-2: var(--ds-red-700);
   --chart-3: var(--ds-gray-600);
@@ -287,5 +287,34 @@
   ::selection {
     background: var(--ds-gray-1000);
     color: var(--ds-background-100);
+  }
+}
+
+/* Leave a generous track around the smaller visible scrollbar thumb. */
+:root {
+  scrollbar-color: var(--ll-secondary) var(--surface);
+}
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--surface);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ll-secondary);
+    border: 3px solid var(--surface);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background: var(--text);
+  }
+  ::-webkit-scrollbar-corner {
+    background: var(--surface);
   }
 }
