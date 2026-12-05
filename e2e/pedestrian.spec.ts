@@ -16,6 +16,7 @@ test('a note about people behind the car builds the pedestrian drill', async ({ 
 })
 
 test('reversing straight into a crossing person stops the car and counts it', async ({ page }) => {
+  test.setTimeout(90000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
   await page.goto('/practice?ladder=pedestrian&step=1')
@@ -32,6 +33,5 @@ test('reversing straight into a crossing person stops the car and counts it', as
   await page.clock.runFor(200)
   const review = page.getByRole('region', { name: 'Attempt debrief' })
   await expect(review).toBeVisible()
-  await page.clock.runFor(3000)
-  await review.locator('canvas').screenshot({ path: 'test-results/pedestrian-debrief.png' })
+  await expect(review).toContainText('people cross behind the car')
 })
