@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { replay, demonstration, turnError, begin, record } from './replay'
 import { advance, condition, obstacle, start, walkersClear, type Mix, type Trigger } from './simulation'
 import { courses, vehicles } from './courses'
+import { fixedStages } from './compose'
 for (const trigger of ['traffic', 'marker'] as const)
   for (const step of [0, 1, 2]) {
     it('keeps reference and example replay reproducible for ' + trigger + ' ' + step, () => {
@@ -70,9 +71,11 @@ it.each(['parallel', 'reverse-bay'] as const)('keeps four centimetres around the
 })
 
 const triggers: (Trigger | Mix)[] = ['traffic', 'marker', 'pedestrian']
-for (const lengths of [1, 2, 3])
-  for (const cue of ['auto', 'request', 'off'] as const)
-    for (const people of [0, 1, 2]) triggers.push({ lengths, cue, people })
+// Composed drills: the fixed rising stages for every set of named worries.
+for (const people of [true, false])
+  for (const waitingCar of [true, false])
+    for (const turnCue of [true, false])
+      if (people || waitingCar || turnCue) triggers.push({ stages: fixedStages({ people, waitingCar, turnCue }) })
 
 const setups = [
   ['parallel', 'myvi', 211, 165],
@@ -118,7 +121,7 @@ it.each(setups)(
   (course, vehicle, referenceEnd, exampleEnd) => {
     expect(replay('traffic', 2, false, course, vehicle).frames.at(-1)?.frame).toBe(referenceEnd)
     expect(replay('traffic', 2, true, course, vehicle).frames.at(-1)?.frame).toBe(exampleEnd)
-    const trigger = { lengths: 1, cue: 'off', people: 2 } as const
+    const trigger = { stages: fixedStages({ people: true, waitingCar: true, turnCue: true }) }
     const setting = condition(trigger, 2, course, vehicle)
     const track = demonstration(trigger, 2, course, vehicle)
     let actual = start(course, vehicle)

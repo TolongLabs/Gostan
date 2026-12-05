@@ -414,7 +414,7 @@ export function Practice({
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
-              <h1>{drill ? drillStepNames[step] : stepNames[trigger][step]}</h1>
+              <h1>{drill ? (drill.names?.[step] ?? drillStepNames[step]) : stepNames[trigger][step]}</h1>
               <a className={styles.setupLink} href="#practice-setup">
                 {courses[course].name} · {finishes[vehicle].name} <Glyph name="caret-down" size={13} />
               </a>

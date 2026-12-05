@@ -134,9 +134,9 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
       if (res.status === 422 && typeof result.refusal === 'string') return setRefusal(result.refusal)
       if (!res.ok) throw Error(result.error || unfinished)
       // Code checks every value again before play.
-      const checked = checkComposition(asked, result.drill)
+      const checked = checkComposition(asked, result.composition)
       if (!checked.ok) return setRefusal(checked.refusal)
-      setComposed({ note: asked, drill: checked.drill, source: result.source })
+      setComposed({ note: asked, composition: result.composition, drill: checked.drill, source: result.source })
       chooseSetup({ course: checked.drill.course, vehicle: checked.drill.vehicle })
     } catch (e) {
       if (composer.current === controller)
@@ -277,7 +277,9 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
         <div className={styles.create}>
           <h1>What Makes Parking Hard?</h1>
           <p className={styles.intro}>
-            Describe the moment you hesitate. Mention what you already feel comfortable doing.
+            {remember
+              ? 'Describe the moment you hesitate. Mention what you already feel comfortable doing.'
+              : 'Preparing your practice plan…'}
           </p>
           <form
             onSubmit={(e) => {
@@ -322,14 +324,14 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 size="lg"
                 className={styles.submit}
                 aria-busy={busy}
-                disabled={busy || !note.trim()}
+                disabled={!remember || busy || !note.trim()}
               >
                 {busy ? 'Reading your note…' : 'Read my note'}
               </Button>
               <button
                 type="button"
                 className="ll-soft"
-                disabled={composing || !note.trim()}
+                disabled={!remember || composing || !note.trim()}
                 onClick={() => void compose()}
               >
                 {composing ? 'Building your drill…' : 'Build a drill from my words'}
@@ -365,13 +367,13 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           <div className={styles.examples}>
             <small>Or try a saved example</small>
             <div>
-              <button className="ll-soft" onClick={() => saved('traffic')}>
+              <button className="ll-soft" disabled={!remember} onClick={() => saved('traffic')}>
                 A car creeps closer <Glyph name="arrow-right" size={16} />
               </button>
-              <button className="ll-soft" onClick={() => saved('marker')}>
+              <button className="ll-soft" disabled={!remember} onClick={() => saved('marker')}>
                 I lose my turn marker <Glyph name="arrow-right" size={16} />
               </button>
-              <button className="ll-soft" onClick={() => saved('pedestrian')}>
+              <button className="ll-soft" disabled={!remember} onClick={() => saved('pedestrian')}>
                 People walk behind me <Glyph name="arrow-right" size={16} />
               </button>
             </div>
@@ -483,7 +485,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                             ? [
                                 'One person crosses behind the car. Wait, then reverse.',
                                 'Two people cross, one after the other.',
-                                'The second person starts later and walks slower.'
+                                'Three people cross close together.'
                               ]
                             : [
                                 'GostanAI calls out the turn-in point.',
