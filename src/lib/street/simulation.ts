@@ -5,7 +5,7 @@ export const car = vehicles.myvi
 export const kerb = courses.parallel.bounds.maxZ
 export const parked = courses.parallel.parked
 export const tick = 1 / 60
-export type Trigger = 'traffic' | 'marker'
+export type Trigger = 'traffic' | 'marker' | 'pedestrian'
 const fullLock = 0.58
 function turnMarkerX(course: CourseId, vehicle: VehicleId) {
   if (course === 'parallel') return courses[course].cueX
@@ -17,9 +17,61 @@ export function condition(trigger: Trigger, step: number, course?: CourseId, veh
   if (!Number.isInteger(step) || step < 0 || step > 2) throw Error('Invalid practice step')
   return {
     lengths: trigger === 'traffic' ? 3 - step : 3,
-    cue: trigger === 'traffic' ? 'off' : ['auto', 'request', 'off'][step],
+    cue: trigger === 'marker' ? ['auto', 'request', 'off'][step] : trigger === 'pedestrian' ? 'auto' : 'off',
+    walkers: trigger === 'pedestrian' ? walkerLadder[step] : [],
     ...(course && { cueX: turnMarkerX(course, vehicle) })
   }
+}
+// People cross the road just behind the car's starting position, on the simulation clock.
+// Step 1: one person. Step 2: a second follows. Step 3: the second starts later and walks slower.
+export type Walker = { startTick: number; speed: number }
+const walkerLadder: Walker[][] = [
+  [{ startTick: 30, speed: 1.3 }],
+  [
+    { startTick: 30, speed: 1.3 },
+    { startTick: 150, speed: 1.3 }
+  ],
+  [
+    { startTick: 30, speed: 1.3 },
+    { startTick: 120, speed: 1.05 }
+  ]
+]
+export const walkerRadius = 0.3
+function crossing(course: CourseId, vehicle: VehicleId) {
+  const { start, bounds, bay } = courses[course]
+  const x = start.x - vehicles[vehicle].length / 2 - 1.2
+  const fromZ = bounds.minZ + 0.5
+  // On the parallel street they reach the pavement; at the market they stop at the stall line.
+  const toZ = course === 'parallel' ? bounds.maxZ - 0.4 : bay.z - bay.length / 2 - 0.3
+  return { x, fromZ, toZ }
+}
+/** Positions of the people on the road at a simulation tick. Pure, so replays repeat exactly. */
+export function walkersAt(walkers: Walker[], clock: number, course: CourseId, vehicle: VehicleId) {
+  const { x, fromZ, toZ } = crossing(course, vehicle)
+  const people: { x: number; z: number }[] = []
+  for (const w of walkers) {
+    const walked = (clock - w.startTick) * tick * w.speed
+    if (walked < 0 || fromZ + walked > toZ) continue
+    people.push({ x, z: fromZ + walked })
+  }
+  return people
+}
+/** Tick after which every person has left the road. */
+export function walkersClear(walkers: Walker[], course: CourseId, vehicle: VehicleId) {
+  const { fromZ, toZ } = crossing(course, vehicle)
+  return Math.max(0, ...walkers.map((w) => w.startTick + Math.ceil((toZ - fromZ) / (w.speed * tick))))
+}
+function touchesPerson(p: Pose, body: Footprint, people: { x: number; z: number }[], margin: number) {
+  const [fx, fz] = forward(p.heading),
+    [sx, sz] = side(p.heading)
+  return people.some(({ x, z }) => {
+    const dx = x - p.x,
+      dz = z - p.z
+    return (
+      Math.abs(dx * fx + dz * fz) <= body.length / 2 + walkerRadius + margin &&
+      Math.abs(dx * sx + dz * sz) <= body.width / 2 + walkerRadius + margin
+    )
+  })
 }
 export type State = Pose & {
   course: CourseId
@@ -30,6 +82,7 @@ export type State = Pose & {
   cueFired: boolean
   complete: boolean
   waitingX: number
+  clock: number
 }
 export function start(course: CourseId = 'parallel', vehicle: VehicleId = 'myvi'): State {
   return {
@@ -41,7 +94,8 @@ export function start(course: CourseId = 'parallel', vehicle: VehicleId = 'myvi'
     contact: '',
     cueFired: false,
     complete: false,
-    waitingX: courses[course].bay.x - 4 * vehicles[vehicle].length
+    waitingX: courses[course].bay.x - 4 * vehicles[vehicle].length,
+    clock: 0
   }
 }
 type Axis = [number, number]
@@ -117,10 +171,18 @@ export function advance(
   const desiredX = layout.bay.x - (setting.lengths + 1) * body.length
   const creepX = Math.min(desiredX, s.waitingX + 0.7 * tick)
   const waitingX = overlaps(s, body, { x: creepX, z: layout.waitingZ, heading: 0 }, 0.12) ? s.waitingX : creepX
-  const hit = obstacle(next, waitingX, 0, s.course, s.vehicle)
+  const clock = s.clock + 1
+  const people = setting.walkers.length ? walkersAt(setting.walkers, clock, s.course, s.vehicle) : []
+  // A person counts only when the car moves into them; a stopped car is never blamed.
+  const hit =
+    obstacle(next, waitingX, 0, s.course, s.vehicle) ||
+    (distance !== 0 && touchesPerson(next, body, people, 0) ? 'pedestrian' : '')
   const pose = hit ? { x: s.x, z: s.z, heading: s.heading } : next
-  const contact =
-    hit || (s.contact && obstacle(pose, waitingX, 0.03, s.course, s.vehicle) === s.contact ? s.contact : '')
+  const still =
+    s.contact === 'pedestrian'
+      ? touchesPerson(pose, body, people, 0.03)
+      : !!s.contact && obstacle(pose, waitingX, 0.03, s.course, s.vehicle) === s.contact
+  const contact = hit || (still ? s.contact : '')
   const complete = !contact && (s.course === 'parallel' || drive < 0) && inGoal(pose, s.course, s.vehicle)
   const cueX = setting.cueX ?? turnMarkerX(s.course, s.vehicle)
   return {
@@ -129,6 +191,7 @@ export function advance(
     vehicle: s.vehicle,
     steering,
     waitingX,
+    clock,
     contact,
     complete,
     touches: s.touches + Number(hit === 'kerb' && s.contact !== 'kerb'),

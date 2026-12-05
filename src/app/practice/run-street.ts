@@ -1,4 +1,4 @@
-import { advance, condition, start, tick, type Trigger, type State } from '@/lib/street/simulation'
+import { advance, condition, start, tick, walkersAt, type Trigger, type State } from '@/lib/street/simulation'
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { planView } from './plan-view'
@@ -24,7 +24,7 @@ export async function runStreet(
 ) {
   let canvas = document.createElement('canvas')
   let view: {
-      draw: (state: State, perspective: Perspective, look?: number) => void
+      draw: (state: State, perspective: Perspective, look?: number, people?: { x: number; z: number }[]) => void
       theme: (dark: boolean) => void
       dispose: () => void
     },
@@ -47,7 +47,8 @@ export async function runStreet(
     frame = 0,
     paused = false,
     camera: Perspective = 'Training',
-    look = 0
+    look = 0,
+    crowd = 0
   let previous = performance.now(),
     accumulator = 0,
     raf = 0,
@@ -89,10 +90,12 @@ export async function runStreet(
         cb.status(
           next.contact === 'kerb'
             ? 'Kerb touched. Review your turn or pull clear.'
-            : 'Contact with ' + next.contact + '. Release and pull clear.'
+            : next.contact === 'pedestrian'
+              ? 'You reversed into someone crossing. Stop and review.'
+              : 'Contact with ' + next.contact + '. Release and pull clear.'
         )
         cb.impact(next.contact)
-        if (next.contact === 'kerb') reviewOnRelease = true
+        if (next.contact === 'kerb' || next.contact === 'pedestrian') reviewOnRelease = true
       }
       if (!horn && setting.lengths === 1 && input.drive < 0) {
         horn = true
@@ -111,6 +114,12 @@ export async function runStreet(
       }
       state = next
     }
+    const people = setting.walkers.length ? walkersAt(setting.walkers, state.clock, course, vehicle) : []
+    if (people.length !== crowd) {
+      if (people.length > crowd) cb.status('Someone is crossing behind the car. Wait before you reverse.')
+      else if (!people.length) cb.status('The road behind is clear.')
+      crowd = people.length
+    }
     const moved = before.x !== state.x || before.z !== state.z
     if (moved) settleUntil = now + 400
     if (paused) speed(0)
@@ -119,10 +128,11 @@ export async function runStreet(
       redraw ||
       moved ||
       turned ||
+      people.length > 0 ||
       state.waitingX !== before.waitingX ||
       (camera !== 'Training' && now < settleUntil)
     ) {
-      view.draw(state, camera, look)
+      view.draw(state, camera, look, people)
       redraw = false
     }
     raf = requestAnimationFrame(loop)
@@ -166,6 +176,7 @@ export async function runStreet(
       horn = false
       reviewOnRelease = false
       hasStarted = false
+      crowd = 0
       speed(0)
       cb.travel(false)
     },

@@ -45,6 +45,19 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   camera.lookAt(0, 0, centreZ)
   const signs = buildDistrict(scene, course)
   const { player, waiting } = addVehicles(scene, course, vehicle)
+  // Two simple walkers, reused: body, head and a bright shirt so they read from every camera.
+  const walkers = [0xbc4f2f, 0x2f6fbc].map((shirt) => {
+    const figure = new T.Group()
+    const body = new T.Mesh(new T.CapsuleGeometry(0.22, 0.85, 4, 10), new T.MeshStandardMaterial({ color: shirt }))
+    body.position.y = 0.75
+    const head = new T.Mesh(new T.SphereGeometry(0.15, 12, 10), new T.MeshStandardMaterial({ color: 0x8a5a3c }))
+    head.position.y = 1.55
+    body.castShadow = head.castShadow = true
+    figure.add(body, head)
+    figure.visible = false
+    scene.add(figure)
+    return figure
+  })
   const ambient = new T.HemisphereLight(0xfff4de, 0x8b9290, 1.45)
   scene.add(ambient)
   const sun = new T.DirectionalLight(0xffe1b0, 2.35)
@@ -117,7 +130,12 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         mat.emissiveIntensity = 0.45
       }
     },
-    draw(s: State, perspective: Perspective = 'Training', look = 0) {
+    draw(s: State, perspective: Perspective = 'Training', look = 0, people: { x: number; z: number }[] = []) {
+      walkers.forEach((figure, i) => {
+        const p = people[i]
+        figure.visible = !!p
+        if (p) figure.position.set(-p.x, 0, p.z)
+      })
       player.position.set(-s.x, 0, s.z)
       player.rotation.y = Math.PI + s.heading
       waiting.position.set(-s.waitingX, 0, layout.waitingZ)

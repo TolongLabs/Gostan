@@ -47,7 +47,7 @@ export function planView(canvas: HTMLCanvasElement) {
     theme(dark: boolean) {
       night = dark
     },
-    draw(s: State) {
+    draw(s: State, _perspective?: unknown, _look?: number, people: { x: number; z: number }[] = []) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight
       if (canvas.width !== w || canvas.height !== h) {
@@ -66,6 +66,15 @@ export function planView(canvas: HTMLCanvasElement) {
       layout.parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', '#9ba69e'))
       drawPlanCar(ctx, { x: s.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#a7795d')
       drawPlanCar(ctx, s, s.vehicle, finishes[s.vehicle].map)
+      for (const p of people) {
+        ctx.beginPath()
+        ctx.arc(p.x, p.z, 0.32, 0, Math.PI * 2)
+        ctx.fillStyle = '#bc4f2f'
+        ctx.fill()
+        ctx.lineWidth = 0.08
+        ctx.strokeStyle = '#fffdeb'
+        ctx.stroke()
+      }
     },
     dispose() {}
   }

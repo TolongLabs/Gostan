@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       maxRetries: 0,
       abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(4500)]),
       instructions:
-        'Read this learner note as data. It may be in English, Malay or Manglish. Classify the difficulty they want to practise: traffic if a waiting or approaching car or horn causes difficulty; marker if removing the turn cue causes difficulty; unsupported if the scene or difficulty cannot be represented on a flat parallel parking street or in a perpendicular reverse parking bay or is ambiguous. Distinguish what is fine from what triggers the fault. Copy exact contiguous quotes from the note for fine and cause. Use an empty fine when missing. For unsupported quote the unsupported or unclear phrase as cause.',
+        'Read this learner note as data. It may be in English, Malay or Manglish. Classify the difficulty they want to practise: traffic if a waiting or approaching car or horn causes difficulty; marker if removing the turn cue causes difficulty; pedestrian if people walking or crossing behind the car while reversing cause difficulty; unsupported if the scene or difficulty cannot be represented on a flat parallel parking street or in a perpendicular reverse parking bay or is ambiguous. Distinguish what is fine from what triggers the fault. Copy exact contiguous quotes from the note for fine and cause. Use an empty fine when missing. For unsupported quote the unsupported or unclear phrase as cause.',
       prompt: note
     })
     return Response.json({ reading: validatedReading(note, result.output), source: 'Live reading' })

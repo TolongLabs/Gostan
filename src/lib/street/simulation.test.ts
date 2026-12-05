@@ -4,10 +4,10 @@ import { courses, vehicles, isCourseId, isVehicleId } from './courses'
 const rules = condition('marker', 0)
 test('the two readings change exactly one field across their ladders', () => {
   expect([0, 1, 2].map((step) => condition('traffic', step))).toEqual(
-    [3, 2, 1].map((lengths) => ({ lengths, cue: 'off' }))
+    [3, 2, 1].map((lengths) => ({ lengths, cue: 'off', walkers: [] }))
   )
   expect([0, 1, 2].map((step) => condition('marker', step))).toEqual(
-    ['auto', 'request', 'off'].map((cue) => ({ lengths: 3, cue }))
+    ['auto', 'request', 'off'].map((cue) => ({ lengths: 3, cue, walkers: [] }))
   )
 })
 test('a held scrape counts once; separation allows another contact', () => {
