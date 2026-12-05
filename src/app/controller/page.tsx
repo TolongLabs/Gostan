@@ -148,12 +148,21 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
       if (!quiet) setError((e as Error).message)
     }
   }
+  async function holdLandscape() {
+    // Browsers lock orientation only in fullscreen, so enter it first where the page can.
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
+    if (!orientation?.lock) return
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
+      await orientation.lock('landscape')
+    } catch {
+      // iPhone and desktop browsers cannot lock; the rotate prompt covers them.
+    }
+  }
   async function arm() {
     // Same tap: ask for motion access so the phone steers, and try to hold landscape.
     if (!tilt) void enableTilt(true)
-    void (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })
-      .lock?.('landscape')
-      .catch(() => {})
+    void holdLandscape()
     setBusy(true)
     setError('')
     clear()
@@ -339,7 +348,9 @@ function PhoneController({ sharedCode }: { sharedCode: string }) {
             <strong>Accelerator</strong>
           </HoldButton>
         </div>
-        <p className={styles.rotate}>Turn your phone sideways to drive.</p>
+        <p className={styles.rotate}>
+          Turn your phone sideways to drive. If the screen stays upright, turn off rotation lock.
+        </p>
         <footer>
           <button onClick={stop}>Pause controls</button>
           {tiltButton}
