@@ -117,11 +117,10 @@ export default function PairPage() {
     }
   }, [ticket])
 
-  async function approve(t: Ticket) {
+  function approve(t: Ticket) {
     setPending(true)
     setError('')
     try {
-      await relay('approve', t)
       if (left.current || liveTicket.current !== t) {
         setPending(false)
         return

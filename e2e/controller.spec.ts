@@ -88,8 +88,12 @@ test('a landscape phone drives with brake, lever and accelerator, and the brake 
     await phone.getByRole('button', { name: 'Join desktop' }).click()
     await page.getByRole('button', { name: 'Approve phone' }).click()
     await expect(page).toHaveURL(/\/practice(?:\?|$)/)
+    // Wait for the street, then enable the phone once rather than retrying the tap.
+    await expect(page.getByRole('button', { name: 'Forward' })).toBeEnabled({ timeout: 15000 })
+    await expect(phone.getByRole('button', { name: 'Enable controls' })).toBeVisible()
     await phone.getByRole('button', { name: 'Enable controls' }).click()
     await expect(page.getByRole('link', { name: 'Phone connected' })).toBeVisible()
+    await expect(phone.getByRole('button', { name: 'Accelerator' })).toBeVisible()
     await expect(phone.getByText('Turn your phone sideways to drive.')).toBeHidden()
     await phone.getByRole('radio', { name: /Forward/ }).click()
     await expect(phone.getByRole('radio', { name: /Forward/ })).toHaveAttribute('aria-checked', 'true')

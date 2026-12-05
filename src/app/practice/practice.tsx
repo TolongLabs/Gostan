@@ -85,12 +85,13 @@ export function Practice({
     [prior, setPrior] = useState<Attempt | null>(null)
   const [reaction, setReaction] = useState<'relaxed' | 'determined' | 'sheepish' | 'happy'>('relaxed')
   const practiceControl = useRef({ revision: 0, held: false, reviewed: false })
+  const streetReady = useRef(false)
   const host = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()),
     gear = useRef(0),
     stalled = useRef(false),
     phone = useRef(neutral())
-  const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, setConnection)
+  const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
     config = useRef({ trigger: initialTrigger, step: initialStep })
   const audio = useRef<ReturnType<typeof drivingSound> | null>(null),
@@ -246,7 +247,13 @@ export function Practice({
         const initial = run.is3D ? getPreferences().camera : 'Training'
         run.camera(initial)
         setCamera(initial)
-        setMode(run.is3D ? 'Street view' : 'Plan view')
+        // runStreet queues its first draw before resolving. Wait for that draw
+        // before allowing the phone to start its short input lease.
+        requestAnimationFrame(() => {
+          if (controller.signal.aborted) return
+          streetReady.current = true
+          setMode(run.is3D ? 'Street view' : 'Plan view')
+        })
       })
       .catch(() => {
         if (!controller.signal.aborted) setStatus('Street could not load. Reload this page to retry.')
@@ -258,6 +265,7 @@ export function Practice({
     return () => {
       stopSpeech()
       controller.abort()
+      streetReady.current = false
       runtime.current = undefined
       release()
       audio.current?.dispose()

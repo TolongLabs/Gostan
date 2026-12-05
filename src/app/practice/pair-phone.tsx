@@ -28,6 +28,7 @@ function readTicket(): Ticket | null {
 export function usePhoneRelay(
   inputRef: RefObject<Packet>,
   practice: RefObject<PracticeControl>,
+  ready: RefObject<boolean>,
   onConnection: (label: string) => void
 ) {
   const disconnectRef = useRef<(() => void) | null>(null)
@@ -45,7 +46,7 @@ export function usePhoneRelay(
     let inFlight = 0,
       newest = 0,
       syncing = false,
-      approved = true
+      approved = false
     function schedule() {
       if (!controller.signal.aborted) timer = setTimeout(tick, approved ? 120 : 700)
     }
@@ -61,7 +62,7 @@ export function usePhoneRelay(
         if (controller.signal.aborted || sent < newest) return
         newest = sent
         const cycle = practice.current
-        armed = s.active && !cycle.held && s.revision === cycle.revision
+        armed = ready.current && s.active && !cycle.held && s.revision === cycle.revision
         inputRef.current = armed ? { drive: s.drive, steer: s.steer, expires: sent + s.remaining } : neutral()
         if (s.revision < cycle.revision && !syncing) {
           syncing = true
@@ -72,9 +73,19 @@ export function usePhoneRelay(
           }
           return
         }
+        // The pairing page stores the user's approval intent. Do not let the phone arm
+        // until the street has rendered and practice's current revision is synced.
+        if (!s.approved && ready.current) {
+          await relay('approve', ticket, controller.signal)
+          if (controller.signal.aborted) return
+          approved = true
+          retries = 0
+          onConnection('Phone paired')
+          return
+        }
         retries = 0
         approved = s.approved
-        onConnection(s.active ? 'Phone connected' : s.approved ? 'Phone paired' : 'Pairing phone')
+        onConnection(armed ? 'Phone connected' : s.approved ? 'Phone paired' : 'Pairing phone')
       } catch (e) {
         if (!controller.signal.aborted) {
           inputRef.current = neutral()
@@ -93,7 +104,7 @@ export function usePhoneRelay(
         inFlight--
       }
     }
-    onConnection('Phone paired')
+    onConnection('Pairing phone')
     disconnectRef.current = disconnect
     void poll()
     schedule()
@@ -139,6 +150,6 @@ export function usePhoneRelay(
         if (!disconnectRef.current) close()
       })
     }
-  }, [inputRef, practice, onConnection])
+  }, [inputRef, practice, ready, onConnection])
   return { disconnectPhone: () => disconnectRef.current?.(), phoneError }
 }
