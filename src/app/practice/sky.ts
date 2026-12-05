@@ -1,4 +1,40 @@
 import * as T from 'three'
+import { Sky } from 'three/addons/objects/Sky.js'
+
+// The analytic (Preetham) daylight sky with soft cumulus, rendered once into a cube map. The
+// sun sits where the street's key light shines from, so reflections and shadows agree.
+export function analyticSky(renderer: T.WebGLRenderer, sunDirection: T.Vector3) {
+  const sky = new Sky()
+  sky.scale.setScalar(100)
+  const uniforms = sky.material.uniforms
+  uniforms.turbidity.value = 7
+  uniforms.rayleigh.value = 1.6
+  uniforms.mieCoefficient.value = 0.006
+  uniforms.mieDirectionalG.value = 0.86
+  uniforms.cloudCoverage.value = 0.42
+  uniforms.cloudDensity.value = 0.5
+  uniforms.cloudScale.value = 0.00035
+  uniforms.sunPosition.value.copy(sunDirection).normalize()
+  // Bring the physical radiance down to the street's light scale, so the cube can serve as
+  // both the backdrop and the soft fill without bleaching the paintwork.
+  sky.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <tonemapping_fragment>',
+      'gl_FragColor.rgb *= 0.42;\n#include <tonemapping_fragment>'
+    )
+  }
+  const stage = new T.Scene()
+  stage.add(sky)
+  const target = new T.WebGLCubeRenderTarget(512, { type: T.HalfFloatType, generateMipmaps: true })
+  target.texture.minFilter = T.LinearMipmapLinearFilter
+  const cube = new T.CubeCamera(1, 1000, target)
+  cube.update(renderer, stage)
+  sky.geometry.dispose()
+  sky.material.dispose()
+  const texture = target.texture
+  texture.addEventListener('dispose', () => target.dispose())
+  return texture
+}
 
 // A small local sky supplies both the horizon and the reflections in car glass.
 export function districtSky(night: boolean) {
