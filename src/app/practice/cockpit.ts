@@ -253,7 +253,8 @@ export function buildCockpit(vehicle: VehicleId) {
     // Sail-mounted at the A-pillar base, slightly larger than life so the glass reads on a small screen.
     // The nearside one sits a little further back, clear of the left A-pillar from the leaning-in eye.
     const reach = sign < 0 ? 0.9 : 1.0
-    strut(cabin, leather, [reach + 0.02, -0.245, skin], [reach, -0.16, sign * (side + 0.17)], 0.037, 0.021)
+    // The stalk meets the housing ahead of the glass, so it never crosses the driver's view of it.
+    strut(cabin, leather, [reach + 0.08, -0.25, skin], [reach + 0.06, -0.2, sign * (side + 0.12)], 0.037, 0.021)
     // Each glass is angled toward the driver; the far nearside one turns the most.
     return mirror(reach, -0.14, sign * (width / 2 + 0.17), 0.3, 0.19, 0.1, sign < 0 ? 0.45 : -0.3)
   }
