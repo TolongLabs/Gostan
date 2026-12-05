@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { createRealtimeSecret } from '@/lib/ai'
+import { env } from '@/lib/env'
 
 const inputSchema = z.object({
   trigger: z.enum(['traffic', 'marker', 'pedestrian']),
@@ -34,8 +35,13 @@ export async function POST(request: Request) {
   if (!input.success) return json({ error: 'Invalid practice trigger or note.' }, 400)
   // Next can build request.url from the listener address even when the browser used a LAN hostname.
   const host = request.headers.get('host')
-  if (!loopback.test(new URL(request.url).hostname) || (host !== null && !loopback.test(host))) {
-    return json({ error: 'The live coach runs on the presenting laptop for now.' }, 403)
+  const local = loopback.test(new URL(request.url).hostname) && (host === null || loopback.test(host))
+  // On the deployed site, only the site's own pages may mint a session (same-origin browser request).
+  const siteHost = new URL(env.NEXT_PUBLIC_APP_URL).host
+  const origin = request.headers.get('origin')
+  const sameSite = host === siteHost && origin !== null && new URL(origin).host === siteHost
+  if (!local && !sameSite) {
+    return json({ error: 'The live coach runs on the Gostan site or the presenting laptop.' }, 403)
   }
   const client = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local'
   const release = reserve(client)

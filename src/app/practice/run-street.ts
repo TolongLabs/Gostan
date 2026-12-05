@@ -115,13 +115,15 @@ export async function runStreet(
       if (next.contact && next.contact !== state.contact) {
         cb.status(
           next.contact === 'kerb'
-            ? 'Kerb touched. Review your turn or pull clear.'
+            ? 'Kerb touched · pull clear and keep going, or End and review.'
             : next.contact === 'pedestrian'
               ? 'You reversed into someone crossing. Stop and review.'
               : 'Contact with ' + next.contact + '. Release and pull clear.'
         )
         cb.impact(next.contact)
-        if (next.contact === 'kerb' || next.contact === 'pedestrian') reviewOnRelease = true
+        // A kerb touch is counted and blocks the car, but the attempt goes on. Reversing into
+        // someone is a safety stop: the debrief opens once the drive is released.
+        if (next.contact === 'pedestrian') reviewOnRelease = true
       }
       if (!horn && setting.lengths === 1 && input.drive < 0) {
         horn = true
