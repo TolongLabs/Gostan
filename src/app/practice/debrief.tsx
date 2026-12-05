@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { condition, walkersAt, type Mix, type Trigger } from '@/lib/street/simulation'
+import { condition, walkerPoses, type Mix, type Trigger } from '@/lib/street/simulation'
 import { courses, vehicles } from '@/lib/street/courses'
 import { roadMarkings } from '@/lib/street/markings'
 import { drawPavement, drawPlanCar } from './plan-view'
@@ -112,7 +112,8 @@ export function Debrief({
           if (walkers.length && current.clock !== undefined) {
             const shown = Math.min(Math.round(f * lastFrame), actual.frames.at(-1)!.frame)
             const clock = current.clock + Math.max(0, shown - current.frame)
-            for (const p of walkersAt(walkers, clock, actual.course, actual.vehicle)) {
+            for (const p of walkerPoses(walkers, clock, actual.course, actual.vehicle)) {
+              if (!p) continue
               ctx.beginPath()
               ctx.arc(p.x, p.z, 0.32, 0, Math.PI * 2)
               ctx.fillStyle = '#bc4f2f'

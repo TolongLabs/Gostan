@@ -1,4 +1,15 @@
-import { advance, condition, start, tick, walkersAt, type Mix, type Trigger, type State } from '@/lib/street/simulation'
+import {
+  advance,
+  condition,
+  start,
+  tick,
+  walkerPoses,
+  walkersAt,
+  type Mix,
+  type Trigger,
+  type State,
+  type WalkerPose
+} from '@/lib/street/simulation'
 import type { CourseId, VehicleId } from '@/lib/street/courses'
 import { begin, record, type Attempt } from '@/lib/street/replay'
 import { planView } from './plan-view'
@@ -28,7 +39,7 @@ export async function runStreet(
         state: State,
         perspective: Perspective,
         look?: number,
-        people?: { x: number; z: number }[],
+        people?: (WalkerPose | null)[],
         speed?: number
       ) => boolean | void
       theme: (dark: boolean) => void
@@ -123,7 +134,10 @@ export async function runStreet(
       state = next
     }
     const people = setting.walkers.length ? walkersAt(setting.walkers, state.clock, course, vehicle) : []
-    if (people.length !== crowd) {
+    // Drawn people walk on past the road and off the map; redraw while any is shown and when the crowd changes.
+    const shown = setting.walkers.length ? walkerPoses(setting.walkers, state.clock, course, vehicle) : []
+    const crowdChanged = people.length !== crowd
+    if (crowdChanged) {
       if (people.length > crowd) cb.status('Someone is crossing behind the car. Wait before you reverse.')
       else if (!people.length) cb.status('The road behind is clear.')
       crowd = people.length
@@ -138,14 +152,16 @@ export async function runStreet(
       turned ||
       // The seated view draws the cockpit wheel, which turns even while the car stands still.
       (camera === "Driver's Seat" && state.steering !== before.steering) ||
-      people.length > 0 ||
+      crowdChanged ||
+      shown.some(Boolean) ||
       state.waitingX !== before.waitingX ||
       (camera !== 'Training' && now < settleUntil) ||
       // Keep drawing while the body settles after a speed change (visual only).
       settling ||
       lastSpeed !== drawnSpeed
     ) {
-      settling = !!view.draw(state, camera, look, people, lastSpeed)
+      settling = !!view.draw(state, camera, look, shown, lastSpeed)
+      canvas.dataset.walkers = JSON.stringify(shown.flatMap((p) => (p ? [[+p.x.toFixed(2), +p.z.toFixed(2)]] : [])))
       drawnSpeed = lastSpeed
       redraw = false
     }
