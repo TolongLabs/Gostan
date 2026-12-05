@@ -78,7 +78,6 @@ export default function HomePage() {
             <Link href="/practice?course=parallel">Parallel Parking</Link>
             <Link href="/practice?course=reverse-bay">Reverse Bay Parking</Link>
             <Link href="/practice?course=training-range">JPJ-Style Training Range</Link>
-            <Link href="/practice?course=range-hill">Hill Start</Link>
             <Link href="/journal/history">Session History</Link>
           </div>
           <div>
