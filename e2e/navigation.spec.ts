@@ -46,3 +46,40 @@ for (const viewport of [
     }
   })
 }
+
+test('resizing an open mobile drawer focuses the desktop current link without losing the plan', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/plan')
+  const note = 'I lose my turn marker when a car is waiting.'
+  const field = page.getByRole('textbox')
+  const trigger = page.getByRole('button', { name: 'Open workspace navigation' })
+  const drawer = page.locator('dialog.ll-drawer')
+  const currentLink = page.locator('.ll-rail').getByRole('link', { name: 'Practice Plan', exact: true })
+
+  await field.fill(note)
+  await trigger.click()
+  await expect(drawer).toBeVisible()
+  await page.setViewportSize({ width: 1024, height: 844 })
+  await expect(drawer).toHaveJSProperty('open', false)
+  await expect(currentLink).toBeVisible()
+  await expect(currentLink).toHaveAttribute('aria-current', 'page')
+  await expect(currentLink).toBeFocused()
+  await expect(field).toHaveValue(note)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await trigger.click()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveJSProperty('open', false)
+  await expect(trigger).toBeFocused()
+
+  await trigger.click()
+  await drawer.getByRole('button', { name: 'Close workspace navigation' }).click()
+  await expect(drawer).toHaveJSProperty('open', false)
+  await expect(trigger).toBeFocused()
+
+  await field.focus()
+  await page.setViewportSize({ width: 1024, height: 844 })
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue(note)
+})
