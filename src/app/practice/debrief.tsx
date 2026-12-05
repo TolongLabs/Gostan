@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Trigger } from '@/lib/street/simulation'
+import { condition, walkersAt, type Trigger } from '@/lib/street/simulation'
 import { courses, vehicles } from '@/lib/street/courses'
 import { roadMarkings } from '@/lib/street/markings'
 import { drawPavement, drawPlanCar } from './plan-view'
@@ -50,6 +50,7 @@ export function Debrief({
     let id = 0
     const lastFrame = Math.max(1, actual.frames.at(-1)!.frame, reference.frames.at(-1)!.frame)
     const layout = courses[actual.course]
+    const walkers = condition(trigger, step).walkers
     const lines = roadMarkings(actual.course)
     const poses = [...actual.frames, ...reference.frames, ...layout.parked, layout.bay]
     // Fit the whole personal path, including drives to the far ends of the district.
@@ -104,13 +105,27 @@ export function Debrief({
         if (!dash) {
           drawPlanCar(ctx, { x: current.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#9c7461')
           drawPlanCar(ctx, current, actual.vehicle, 'rgba(255,218,90,.85)')
+          // People crossing at the same moment of the learner's attempt.
+          if (walkers.length && current.clock !== undefined) {
+            const shown = Math.min(Math.round(f * lastFrame), actual.frames.at(-1)!.frame)
+            const clock = current.clock + Math.max(0, shown - current.frame)
+            for (const p of walkersAt(walkers, clock, actual.course, actual.vehicle)) {
+              ctx.beginPath()
+              ctx.arc(p.x, p.z, 0.32, 0, Math.PI * 2)
+              ctx.fillStyle = '#bc4f2f'
+              ctx.fill()
+              ctx.lineWidth = 0.08
+              ctx.strokeStyle = '#fffdeb'
+              ctx.stroke()
+            }
+          }
         }
       }
       if (f < 1) id = requestAnimationFrame(paint)
     }
     id = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(id)
-  }, [actual, reference, play])
+  }, [actual, reference, play, trigger, step])
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
   const lesson =
     trigger === 'traffic'

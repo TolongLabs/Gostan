@@ -1,6 +1,7 @@
 import { advance, condition, start, walkersClear, type State, type Trigger, type Pose } from './simulation'
 import type { CourseId, VehicleId } from './courses'
-export type Frame = Pose & { frame: number; drive: number; steer: number; waitingX: number }
+// clock: simulation ticks since reset, so a replay can place people crossing at the same moment.
+export type Frame = Pose & { frame: number; drive: number; steer: number; waitingX: number; clock?: number }
 export type Attempt = {
   course: CourseId
   vehicle: VehicleId
@@ -34,7 +35,7 @@ export function record(a: Attempt, s: State, frame: number, drive: number, steer
     drive !== last.drive ||
     steer !== last.steer
   ) {
-    a.frames.push({ frame, x: s.x, z: s.z, heading: s.heading, waitingX: s.waitingX, drive, steer })
+    a.frames.push({ frame, x: s.x, z: s.z, heading: s.heading, waitingX: s.waitingX, drive, steer, clock: s.clock })
   }
   a.touches = s.touches
   a.complete = s.complete
