@@ -1,19 +1,25 @@
-/* Phone first: Taiga large on top, her speech bubble below. */
+/* A compact strip at the top of the review: Taiga's head on the left, her speech bubble beside her. */
 .review {
   display: grid;
-  gap: 18px;
-  margin: 0 0 clamp(20px, 3vw, 36px);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  margin: 0 0 clamp(20px, 3vw, 32px);
 }
 .coach {
   position: relative;
-  height: clamp(300px, 44svh, 460px);
-  border-radius: 16px;
+  width: 120px;
+  height: 120px;
+  border-radius: 20px;
   overflow: hidden;
+  border: 2px solid #f9f8ed;
+  box-shadow: 0 2px 14px #1114;
   /* The stills carry this backdrop, so the live model sits on the same colour. */
   background-color: #383e48;
   background-repeat: no-repeat;
-  background-size: auto 150%;
-  background-position: 50% 4%;
+  /* Same head-and-shoulders crop as the live coach portrait. */
+  background-size: 340%;
+  background-position: 50% 8%;
 }
 .coach iframe {
   position: absolute;
@@ -28,27 +34,27 @@
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--edge);
-  border-radius: 16px;
-  padding: clamp(16px, 2vw, 28px);
+  border-radius: 14px;
+  padding: 12px 14px;
 }
-/* The tail points up at Taiga. */
+/* The tail points left at Taiga. */
 .bubble::before {
   content: '';
   position: absolute;
-  left: 50%;
-  top: -9px;
-  width: 16px;
-  height: 16px;
+  left: -8px;
+  top: 40px;
+  width: 14px;
+  height: 14px;
   background: inherit;
   border-left: 1px solid var(--edge);
-  border-top: 1px solid var(--edge);
-  transform: translateX(-50%) rotate(45deg);
+  border-bottom: 1px solid var(--edge);
+  transform: rotate(45deg);
 }
 .source {
   display: block;
   font: 12px/1.4 var(--mono);
   opacity: 0.8;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .pending {
   animation: pulse 1.4s ease-in-out infinite;
@@ -68,43 +74,50 @@
 }
 .lines {
   display: grid;
-  gap: 14px;
+  gap: 8px;
   margin: 0;
 }
 .lines > div {
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
 .lines dt {
-  font: 600 12px/1.4 var(--mono);
+  font: 600 11px/1.4 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.75;
 }
 .lines dd {
   margin: 0;
-  font-size: clamp(17px, 1.5vw, 24px);
+  font-size: clamp(15px, 1.2vw, 18px);
   line-height: 1.4;
 }
-
-/* Desktop: a two-column hero, Taiga on the left and the bubble pointing at her. */
-@media (min-width: 1024px) {
+@media (max-width: 480px) {
   .review {
-    grid-template-columns: 43% 1fr;
-    align-items: center;
-    gap: 34px;
+    gap: 12px;
   }
   .coach {
-    height: clamp(520px, 66vh, 680px);
+    width: 96px;
+    height: 120px;
+  }
+}
+@media (min-width: 1024px) {
+  .review {
+    gap: 20px;
+  }
+  .coach {
+    width: 144px;
+    height: 144px;
+  }
+  .bubble {
+    padding: 14px 18px;
   }
   .bubble::before {
-    left: -9px;
-    top: 50%;
-    border-top: 0;
-    border-bottom: 1px solid var(--edge);
-    transform: translateY(-50%) rotate(45deg);
+    top: 52px;
   }
-  .lines {
-    gap: 20px;
+  .lines > div {
+    grid-template-columns: 7.5em 1fr;
+    gap: 10px;
+    align-items: baseline;
   }
 }
