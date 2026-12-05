@@ -4,6 +4,7 @@ import { buildDistrict } from './district'
 import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
 import type { State } from '@/lib/street/simulation'
+import type { Perspective } from './run-street'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 
 export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle: VehicleId) {
@@ -28,11 +29,15 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   scene.environmentIntensity = 0.27
   scene.fog = haze
   const follow = new T.PerspectiveCamera(50, 1, 0.1, 160)
+  // Right-hand drive: the eye sits on the offside of the cabin, above the steering column.
+  const driver = new T.PerspectiveCamera(70, 1, 0.05, 160)
+  const body = vehicles[vehicle]
   const mirror = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 65)
   const target = new T.Vector3(),
     eye = new T.Vector3(),
     focus = new T.Vector3()
   let following = false,
+    seated = false,
     lastPaint = 0
   const camera = new T.OrthographicCamera(-14, 14, 7, -7, 0.1, 100)
   const centreZ = (layout.bounds.minZ + layout.bounds.maxZ) / 2
@@ -61,8 +66,11 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       renderer.shadowMap.needsUpdate = true
       lastShadow = now
     }
-    renderer.render(scene, following ? follow : camera)
-    if (!following) return
+    // Hide the body from inside the cabin; the rear inset still shows it.
+    player.visible = !seated
+    renderer.render(scene, seated ? driver : following ? follow : camera)
+    player.visible = true
+    if (!following && !seated) return
     const left = Math.round(w * 0.014),
       top = Math.round(h * 0.205)
     const width = Math.max(1, Math.round(w * 0.22)),
@@ -85,6 +93,8 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
     camera.updateProjectionMatrix()
     follow.aspect = w / h
     follow.updateProjectionMatrix()
+    driver.aspect = w / h
+    driver.updateProjectionMatrix()
     renderer.setSize(w, h, false)
     paint()
   })
@@ -107,7 +117,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         mat.emissiveIntensity = 0.45
       }
     },
-    draw(s: State, perspective: 'Training' | 'Follow' = 'Training') {
+    draw(s: State, perspective: Perspective = 'Training') {
       player.position.set(-s.x, 0, s.z)
       player.rotation.y = Math.PI + s.heading
       waiting.position.set(-s.waitingX, 0, layout.waitingZ)
@@ -126,8 +136,18 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
         focus.lerp(target, t)
         follow.lookAt(focus)
       }
+      if (perspective === "Driver's Seat") {
+        const dx = -Math.cos(s.heading),
+          dz = Math.sin(s.heading)
+        // Offside (right) of the cabin, a little behind the centre, at seated eye height.
+        const side = body.width * 0.22,
+          back = body.length * 0.08
+        driver.position.set(-s.x - back * dx - dz * side, body.height * 0.8, s.z - back * dz + dx * side)
+        driver.lookAt(driver.position.x + 10 * dx, body.height * 0.8 - 0.9, driver.position.z + 10 * dz)
+      }
       lastPaint = now
       following = perspective === 'Follow'
+      seated = perspective === "Driver's Seat"
       paint()
     },
     dispose() {
