@@ -5,7 +5,7 @@ test.use({
   viewport: { width: 740, height: 660 }
 })
 
-test('switching to Follow preserves the same personal turn and keeps it drivable', async ({ page }) => {
+test("switching to Follow or the driver's seat preserves the same turn and keeps it drivable", async ({ page }) => {
   test.setTimeout(90000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
@@ -40,6 +40,9 @@ test('switching to Follow preserves the same personal turn and keeps it drivable
   await expect(page.getByText('Rear view', { exact: true })).toBeVisible()
   await page.keyboard.up('a')
   await page.keyboard.up('s')
+  expect(await snapshot()).toBe(training)
+  await press('View: Follow')
+  await expect(page.getByTestId('mirrors').locator('i')).toHaveCount(3)
   expect(await snapshot()).toBe(training)
   await page.keyboard.down('s')
   await page.clock.runFor(320)
@@ -81,7 +84,7 @@ test('the full-course map locates the driven MPV in the 3D market court', async 
   await expect(page.getByRole('button', { name: 'Review my attempt' })).toBeEnabled()
 })
 
-test("the driver's seat view turns the on-screen wheel with the steering keys", async ({ page }) => {
+test("the driver's seat view turns the cockpit wheel with the steering keys", async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
   await page.goto('/practice')
@@ -91,22 +94,23 @@ test("the driver's seat view turns the on-screen wheel with the steering keys", 
   await press('View: Training')
   await press('View: Follow')
   await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
-  await expect(page.getByText('Rear view', { exact: true })).toBeVisible()
-  // The seat clears the street: the coach, the brake and the way out stay.
+  // The seat clears the street: the coach, the brake and the way out stay; mirrors replace the overview.
+  await expect(page.getByText('Rear view', { exact: true })).toBeHidden()
+  await expect(page.getByTestId('mirrors').locator('i')).toHaveCount(3)
+  await expect(page.getByTestId('steering-wheel')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pause session' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open course map' })).toBeHidden()
   await expect(page.getByText('GostanAI', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
-  const wheel = page.getByTestId('steering-wheel')
-  await expect(wheel).toHaveCount(1)
+  const canvas = page.locator('div[tabindex="0"] canvas')
   await page.clock.runFor(64)
-  await expect(wheel).toHaveAttribute('data-angle', '0')
+  await expect(canvas).toHaveAttribute('data-wheel', '0')
   await page.locator('[aria-label*="Drive the"]').focus()
   await page.keyboard.down('a')
   await page.clock.runFor(320)
   await page.keyboard.up('a')
   await page.clock.runFor(32)
-  expect(Number(await wheel.getAttribute('data-angle'))).toBeLessThan(-100)
+  expect(Number(await canvas.getAttribute('data-wheel'))).toBeLessThan(-100)
   await page.screenshot({ path: 'test-results/driver-seat.png' })
   await press("View: Driver's Seat")
   await expect(page.getByRole('button', { name: 'View: Training', exact: true })).toBeVisible()

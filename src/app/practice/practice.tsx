@@ -375,8 +375,15 @@ export function Practice({
               courses[course].name + '. Drive the ' + vehicles[vehicle].name + ' with WASD or the arrow keys.'
             }
           />
-          {camera !== 'Training' && <span className={styles.rearLabel}>Rear view</span>}
-          {camera === "Driver's Seat" && <SteeringWheel read={readSteering} seated />}
+          {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
+          {camera === "Driver's Seat" && (
+            // Frames for the left, rear-view and right mirror insets that street-view.ts draws.
+            <div className={styles.mirrors} aria-hidden="true" data-testid="mirrors">
+              <i />
+              <i />
+              <i />
+            </div>
+          )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
               <small>Practice Step {step + 1} of 3</small>
