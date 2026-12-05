@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import type { Cue, State } from '@/lib/street/simulation'
-import { guidance, wheelDegrees, wheelTurn, type Guidance } from '@/lib/street/guidance'
+import { guidance, showGuide, wheelDegrees, wheelTurn, type Guidance } from '@/lib/street/guidance'
 import styles from './steer-guide.module.css'
 
 type Shown = { degrees: number; guide: Guidance | null }
@@ -18,23 +18,33 @@ function describe(degrees: number) {
 }
 
 /**
- * Driver's Seat steering readout: the wheel angle in degrees, and, when the drill's turn cue allows,
- * the angle the reference park holds at this point with a one-line instruction. Display only.
+ * Driver's Seat steering readout: the wheel angle in degrees, and the angle the reference park holds
+ * at this point with a one-line instruction, unless the drill is testing the turn cue. Display only.
  */
-export function SteerGuide({ read, hint, cue }: { read: () => State | undefined; hint: () => boolean; cue: Cue }) {
+export function SteerGuide({
+  read,
+  hint,
+  cue,
+  testsTurnCue
+}: {
+  read: () => State | undefined
+  hint: () => boolean
+  cue: Cue
+  testsTurnCue: boolean
+}) {
   const [shown, setShown] = useState<Shown>({ degrees: 0, guide: null })
-  const latest = useRef({ read, hint, cue })
+  const latest = useRef({ read, hint, cue, testsTurnCue })
   useEffect(() => {
-    latest.current = { read, hint, cue }
+    latest.current = { read, hint, cue, testsTurnCue }
   })
   useEffect(() => {
     let raf = 0
     const frame = () => {
-      const { read, hint, cue } = latest.current
+      const { read, hint, cue, testsTurnCue } = latest.current
       const state = read()
       if (state) {
         const degrees = Math.round(wheelDegrees(state.steering))
-        const guide = cue === 'auto' || (cue === 'request' && hint()) ? guidance(state) : null
+        const guide = showGuide(cue, testsTurnCue, hint()) ? guidance(state) : null
         setShown((prev) => (prev.degrees === degrees && prev.guide?.text === guide?.text ? prev : { degrees, guide }))
       }
       raf = requestAnimationFrame(frame)

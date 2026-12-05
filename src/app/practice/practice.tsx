@@ -454,7 +454,12 @@ export function Practice({
           />
           {camera === 'Follow' && <span className={styles.rearLabel}>Rear view</span>}
           {camera === "Driver's Seat" && mode === 'Street view' && (
-            <SteerGuide read={() => runtime.current?.pose()} hint={() => keys.current.has('h')} cue={rules.cue} />
+            <SteerGuide
+              read={() => runtime.current?.pose()}
+              hint={() => keys.current.has('h')}
+              cue={rules.cue}
+              testsTurnCue={!!drill || trigger === 'marker'}
+            />
           )}
           <div className={styles.hudTop}>
             <div className={styles.identity}>
@@ -601,6 +606,14 @@ export function Practice({
               </button>
             </CoachHub>
           </div>
+          {touches > 0 && !review && (
+            // After a kerb touch the attempt goes on; this stays in every view so a stuck learner can stop.
+            <div className={styles.kerbPrompt} role="group" aria-label="After a kerb touch">
+              <span>Pull clear and keep going, or</span>
+              <button onClick={() => openReview(false)}>End and review</button>
+              <button onClick={() => restart()}>Restart</button>
+            </div>
+          )}
           {paused && (
             <div className={styles.pauseNotice}>
               Session paused <small>Press P or open GostanAI to resume</small>
@@ -705,7 +718,7 @@ export function Practice({
               {muted ? 'Unmute sound' : 'Mute sound'}
             </button>
             <button disabled={!started} onClick={() => openReview(false)}>
-              Review my attempt
+              End and review
             </button>
             <button onClick={() => openReview(true)}>Watch an example correction</button>
             <button onClick={() => restart()}>Reset attempt</button>
