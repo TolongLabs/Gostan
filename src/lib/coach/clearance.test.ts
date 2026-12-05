@@ -7,7 +7,7 @@ import { offlineAnswer } from './fake'
 import { captureSnapshot, type CarSnapshot } from './snapshot'
 
 describe('kerbClearance', () => {
-  for (const course of ['parallel', 'reverse-bay'] as const) {
+  for (const course of ['parallel', 'reverse-bay', 'training-range'] as const) {
     for (const vehicle of ['myvi', 'sedan', 'mpv'] as const) {
       it(`measures the rotated ${vehicle} against the ${course} kerb`, () => {
         const { bounds, start } = courses[course]

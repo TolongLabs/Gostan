@@ -45,7 +45,13 @@ const controls = [
 const creep = 0.5 / 1.6
 function guide(course: CourseId, vehicle: VehicleId) {
   const car = finishes[vehicle].cue
-  return course === 'parallel'
+  if (course === 'training-range')
+    return (
+      'Reverse the ' +
+      car +
+      ' into the yellow box between the striped poles. Steer left to enter, then right to straighten. Practice only, not official JPJ scoring.'
+    )
+  return courses[course].kind === 'parallel'
     ? 'Reverse the ' + car + ' into the marked bay. Steer left to enter, then right to straighten.'
     : 'Reverse the ' +
         car +
@@ -113,7 +119,12 @@ export function Practice({
     stalled = useRef(false),
     phone = useRef(neutral())
   const { disconnectPhone, phoneError } = usePhoneRelay(phone, practiceControl, streetReady, setConnection)
-  const phoneQuestion = usePhoneQuestions(connection === 'Phone paired' || connection === 'Phone connected')
+  // Retry on the phone is the desktop's own Retry: it closes a review and restarts the same step.
+  const phoneQuestion = usePhoneQuestions(connection === 'Phone paired' || connection === 'Phone connected', (c) => {
+    if (c.kind !== 'retry') return
+    restart()
+    setStatus('Retry from phone')
+  })
   const runtime = useRef<Awaited<ReturnType<typeof runStreet>>>(undefined),
     config = useRef({ trigger: initialTrigger, step: initialStep }),
     composed = useRef(drill)
@@ -486,41 +497,64 @@ export function Practice({
               </div>
             </div>
             <div className={styles.hudTools}>
-              <button
-                className={styles.gear}
-                aria-label="Open course map"
-                title="Course map"
-                onClick={openMap}
-                disabled={mode === 'Loading street'}
-              >
-                <Glyph name="map-trifold" />
-              </button>
-              <button className={styles.gear} aria-label="Simulator settings" onClick={openSettings}>
-                <Glyph name="gear" />
-              </button>
-              <ThemeSwitch />
-              <Link
-                className={styles.connection}
-                title={pairLabel}
-                href="/pair"
-                onNavigate={(event) => {
-                  event.preventDefault()
-                  disconnectPhone()
-                  const params = new URLSearchParams(window.location.search)
-                  if (onPlan) {
-                    params.set('ladder', trigger)
-                    params.set('step', String(step + 1))
-                    params.set('course', course)
-                    params.set('vehicle', vehicle)
-                  }
-                  const query = params.toString()
-                  const next = '/practice' + (query ? '?' + query : '')
-                  router.push('/pair?next=' + encodeURIComponent(next))
-                }}
-              >
-                <Glyph name={!touch && connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
-                {pairLabel}
-              </Link>
+              <div className={styles.hudExtras}>
+                <button
+                  className={styles.gear}
+                  aria-label="Open course map"
+                  title="Course map"
+                  onClick={openMap}
+                  disabled={mode === 'Loading street'}
+                >
+                  <Glyph name="map-trifold" />
+                </button>
+                <button className={styles.gear} aria-label="Simulator settings" onClick={openSettings}>
+                  <Glyph name="gear" />
+                </button>
+                <ThemeSwitch />
+              </div>
+              {/* Pairing, then the View button flush right, in every view. */}
+              <div className={styles.hudPrimary}>
+                <Link
+                  className={styles.connection}
+                  title={pairLabel}
+                  href="/pair"
+                  onNavigate={(event) => {
+                    event.preventDefault()
+                    disconnectPhone()
+                    const params = new URLSearchParams(window.location.search)
+                    if (onPlan) {
+                      params.set('ladder', trigger)
+                      params.set('step', String(step + 1))
+                      params.set('course', course)
+                      params.set('vehicle', vehicle)
+                    }
+                    const query = params.toString()
+                    const next = '/practice' + (query ? '?' + query : '')
+                    router.push('/pair?next=' + encodeURIComponent(next))
+                  }}
+                >
+                  <Glyph name={!touch && connection === 'Keyboard ready' ? 'keyboard' : 'device-mobile'} size={17} />
+                  {pairLabel}
+                </Link>
+                <button
+                  className={styles.viewSwitch}
+                  title="Change the camera view"
+                  disabled={mode !== 'Street view'}
+                  onClick={(event) => {
+                    const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
+                    runtime.current?.camera(next)
+                    setCamera(next)
+                    // After a mouse press, give Space back to the brake instead of this button.
+                    if (event.detail > 0) event.currentTarget.blur()
+                  }}
+                >
+                  <Glyph name="arrows-counter-clockwise" size={16} />
+                  <span>
+                    <span className={styles.viewPrefix}>View: </span>
+                    {camera}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
           <div className={styles.bottomStack}>
@@ -647,20 +681,6 @@ export function Practice({
               </div>
               <div className={styles.actionBar} role="group" aria-label="Practice controls">
                 <span className={styles.modeChip}>{mode}</span>
-                <Button
-                  variant="secondary"
-                  title="Change the camera view"
-                  disabled={mode !== 'Street view'}
-                  onClick={(event) => {
-                    const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
-                    runtime.current?.camera(next)
-                    setCamera(next)
-                    // After a mouse press, give Space back to the brake instead of this button.
-                    if (event.detail > 0) event.currentTarget.blur()
-                  }}
-                >
-                  View: {camera}
-                </Button>
 
                 {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
                 <Button
