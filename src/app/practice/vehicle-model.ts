@@ -2,11 +2,53 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { courses, vehicles, type VehicleId, type CourseId } from '@/lib/street/courses'
+import type { Look } from './scenery/look'
 
-export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId) {
-  const paint = new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.27 })
-  const glazing = new T.MeshStandardMaterial({ roughness: 0.18, metalness: 0.45, envMapIntensity: 2.5 })
-  const trim = new T.MeshStandardMaterial({ roughness: 0.62, metalness: 0.08 })
+// Part colours that name a finish in the real look: lamps, rubber and bright metal.
+const headlamps = new Set([0xffe3b1, 0xffe6ba, 0xffe8be])
+const taillamps = new Set([0xb94e43, 0x893b3b, 0xac453f, 0xab463c, 0xc85545])
+const brightwork = new Set([
+  0x6b7576, 0xb5bdbc, 0xacb2ad, 0xa3adb0, 0xb4c2c4, 0xc2c7c2, 0xb4bdb6, 0xadbbba, 0xbbc5bf, 0xd2cbb6, 0xd3cbb2, 0xddcfaf
+])
+
+export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId, look: Look = 'classic') {
+  const real = look === 'real'
+  // The real look uses clearcoat paint and glossy tinted glass that mirror the sky's environment map.
+  const paint = real
+    ? new T.MeshPhysicalMaterial({ roughness: 0.45, metalness: 0.12, clearcoat: 0.8, clearcoatRoughness: 0.08 })
+    : new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.27 })
+  const glazing = real
+    ? new T.MeshPhysicalMaterial({
+        color: 0x9fb4bb,
+        roughness: 0.04,
+        metalness: 0.2,
+        clearcoat: 1,
+        clearcoatRoughness: 0.02,
+        envMapIntensity: 1.8
+      })
+    : new T.MeshStandardMaterial({ roughness: 0.18, metalness: 0.45, envMapIntensity: 2.5 })
+  const trim = real
+    ? new T.MeshStandardMaterial({ roughness: 0.48, metalness: 0.1 })
+    : new T.MeshStandardMaterial({ roughness: 0.62, metalness: 0.08 })
+  const rubber = new T.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.93, metalness: 0 })
+  const chrome = new T.MeshStandardMaterial({ roughness: 0.22, metalness: 1, envMapIntensity: 1.4 })
+  const headlamp = new T.MeshStandardMaterial({
+    roughness: 0.1,
+    metalness: 0.2,
+    emissive: 0xfff1d6,
+    emissiveIntensity: 0.55
+  })
+  const taillamp = new T.MeshStandardMaterial({ roughness: 0.18, emissive: 0xc8281e, emissiveIntensity: 0.45 })
+  function finish(c: number, color: number) {
+    if (c === color) return paint
+    if (c === 0x2d4857 || c === 0x2c434a || c === 0x253940 || c === 0x263840 || c === 0x26383a) return glazing
+    if (!real) return trim
+    if (headlamps.has(c)) return headlamp
+    if (taillamps.has(c)) return taillamp
+    if (brightwork.has(c)) return chrome
+    if (c === 0x2b3031) return rubber
+    return trim
+  }
   const shell = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
   const wheel = new T.CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2)
   // Cross-sections trace the bonnet, windscreen and tapered hatch in metres.
@@ -107,7 +149,7 @@ export function addVehicles(scene: T.Scene, id: CourseId, model: VehicleId) {
       c: number,
       geo: T.BufferGeometry = shell
     ) {
-      const material = c === color ? paint : c === 0x2d4857 || c === 0x2c434a ? glazing : trim
+      const material = real ? finish(c, color) : c === color ? paint : c === 0x2d4857 || c === 0x2c434a ? glazing : trim
       const byMaterial = batches.get(geo) ?? new Map<T.Material, { part: T.Object3D; color: T.Color }[]>()
       const instances = byMaterial.get(material) ?? []
       const part = new T.Object3D()
