@@ -4,7 +4,7 @@ import { courses, vehicles } from '@/lib/street/courses'
 import { finishes } from '@/lib/street/vehicle-appearance'
 import { roadMarkings } from '@/lib/street/markings'
 import type { State } from '@/lib/street/simulation'
-import { drawPavement, drawPlanCar } from './plan-view'
+import { drawParked, drawPavement, drawPlanCar } from './plan-view'
 import styles from './practice.module.css'
 
 export function CourseMap({ state }: { state: State }) {
@@ -36,7 +36,9 @@ export function CourseMap({ state }: { state: State }) {
       ctx.translate(xAt(0), zAt(0))
       ctx.scale(-scale, scale)
       ctx.fillStyle = block
-      for (let x = -36; x < 36; x += 4) {
+      // The training range is an open yard: no shop blocks around it.
+      const range = state.course === 'training-range'
+      for (let x = -36; x < 36 && !range; x += 4) {
         if (state.course === 'parallel' && (Math.abs(x - 15.4) < 2 || Math.abs(x + 26.95) < 2)) continue
         if (state.course === 'parallel' || Math.abs(x) > 16) ctx.fillRect(x, bounds.minZ - 7, 3.7, 5.4)
         if (Math.abs(x) > 17) ctx.fillRect(x, bounds.maxZ + 2, 3.7, 4)
@@ -50,7 +52,7 @@ export function CourseMap({ state }: { state: State }) {
         }
       }
       ctx.fillStyle = dark ? '#647f68' : '#92a88b'
-      for (const x of [20.4, -23.6]) {
+      for (const x of range ? [] : [20.4, -23.6]) {
         ctx.beginPath()
         ctx.arc(x, bounds.maxZ + 2.4, 1.45, 0, 2 * Math.PI)
         ctx.fill()
@@ -62,7 +64,7 @@ export function CourseMap({ state }: { state: State }) {
       ctx.fillStyle = '#e6cc6e69'
       ctx.fillRect(-bay.length / 2, -bay.width / 2, bay.length, bay.width)
       ctx.restore()
-      layout.parked.forEach((p) => drawPlanCar(ctx, p, 'myvi', '#abb2a7'))
+      drawParked(ctx, state.course, '#abb2a7', dark ? '#f1efe4' : '#57625d')
       drawPlanCar(ctx, { x: state.waitingX, z: layout.waitingZ, heading: 0 }, 'myvi', '#b8977d')
       drawPlanCar(ctx, state, state.vehicle, finishes[state.vehicle].map)
       ctx.restore()
@@ -93,7 +95,7 @@ export function CourseMap({ state }: { state: State }) {
       ctx.fillStyle = '#fffdf0'
       ctx.fill()
       ctx.restore()
-      const bayEdge = zAt(bay.z + (state.course === 'parallel' ? bay.width : bay.length) / 2)
+      const bayEdge = zAt(bay.z + (courses[state.course].kind === 'parallel' ? bay.width : bay.length) / 2)
       ctx.strokeStyle = dark ? '#f3d675' : '#826710'
       ctx.lineWidth = 1.5
       ctx.beginPath()
@@ -107,7 +109,8 @@ export function CourseMap({ state }: { state: State }) {
       ctx.textAlign = 'center'
       ctx.fillStyle = dark ? '#eff1e1' : '#3c5049'
       ctx.font = '600 14px sans-serif'
-      ctx.fillText(state.course === 'parallel' ? 'Five-foot way' : 'Pasar Pagi', width / 2, width < 560 ? 20 : 30)
+      const place = range ? 'Litar Latihan Memandu' : state.course === 'parallel' ? 'Five-foot way' : 'Pasar Pagi'
+      ctx.fillText(place, width / 2, width < 560 ? 20 : 30)
       if (state.course === 'parallel') {
         ctx.font = '14px sans-serif'
         const laneLabelY = width < 560 ? 40 : 32

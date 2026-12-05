@@ -5,7 +5,11 @@ import { Glyph } from './brand'
 
 export type PracticeSetup = { course: CourseId; vehicle: VehicleId }
 export const defaultSetup: PracticeSetup = { course: 'parallel', vehicle: 'myvi' }
-const locations: Record<CourseId, string> = { parallel: 'Shophouse street', 'reverse-bay': 'Market court' }
+const locations: Record<CourseId, string> = {
+  parallel: 'Shophouse street',
+  'reverse-bay': 'Market court',
+  'training-range': 'Driving school circuit'
+}
 
 export function PracticeSetupPicker({
   setup,
@@ -30,7 +34,7 @@ export function PracticeSetupPicker({
       <fieldset>
         <legend>Parking Course</legend>
         <div className="ll-course-options">
-          {(['parallel', 'reverse-bay'] as const).map((id) => (
+          {(['parallel', 'reverse-bay', 'training-range'] as const).map((id) => (
             <label key={id} className="ll-course-option">
               <input
                 type="radio"

@@ -34,7 +34,7 @@ it('preserves the measured Myvi parallel lesson', () => {
   expect(reference.turnX).toBeCloseTo(5.0333325553, 9)
 })
 
-for (const course of ['parallel', 'reverse-bay'] as const)
+for (const course of ['parallel', 'reverse-bay', 'training-range'] as const)
   for (const vehicle of ['myvi', 'sedan', 'mpv'] as const) {
     it(`drives the ${course} reference and kerb example for every ${vehicle} ladder step`, () => {
       for (const trigger of ['traffic', 'marker'] as const)
@@ -65,10 +65,13 @@ it('compares first-turn distance only within the same course and car', () => {
   expect(turnError(original, replay('traffic', 0, false, 'parallel', 'sedan'))).toBeNull()
 })
 
-it.each(['parallel', 'reverse-bay'] as const)('keeps four centimetres around the MPV throughout %s', (course) => {
-  const { frames } = replay('traffic', 2, false, course, 'mpv')
-  expect(frames.find((frame) => obstacle(frame, frame.waitingX, 0.04, course, 'mpv'))).toBeUndefined()
-})
+it.each(['parallel', 'reverse-bay', 'training-range'] as const)(
+  'keeps four centimetres around the MPV throughout %s',
+  (course) => {
+    const { frames } = replay('traffic', 2, false, course, 'mpv')
+    expect(frames.find((frame) => obstacle(frame, frame.waitingX, 0.04, course, 'mpv'))).toBeUndefined()
+  }
+)
 
 const triggers: (Trigger | Mix)[] = ['traffic', 'marker', 'pedestrian']
 // Composed drills: the fixed rising stages for every set of named worries.
@@ -83,7 +86,10 @@ const setups = [
   ['parallel', 'mpv', 232, 165],
   ['reverse-bay', 'myvi', 355, 400],
   ['reverse-bay', 'sedan', 357, 402],
-  ['reverse-bay', 'mpv', 361, 405]
+  ['reverse-bay', 'mpv', 361, 405],
+  ['training-range', 'myvi', 211, 165],
+  ['training-range', 'sedan', 231, 165],
+  ['training-range', 'mpv', 232, 165]
 ] as const
 
 it.each(setups)('teaches a centred, straight park in %s with the %s', (course, vehicle) => {
