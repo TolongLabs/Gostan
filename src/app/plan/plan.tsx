@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { PracticeSetupPicker, defaultSetup, type PracticeSetup } from '@/components/gostan/practice-setup'
 import { isCourseId, isVehicleId } from '@/lib/street/courses'
 import { Practice } from '../practice/practice'
@@ -82,6 +82,17 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
     }
   }
   const { note, reading, source, supplied, personalNote } = draft
+  const noteField = useRef<HTMLTextAreaElement>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
+  function requestNoteFocus() {
+    setFocusRequest((count) => count + 1)
+  }
+  useLayoutEffect(() => {
+    const field = noteField.current
+    if (!focusRequest || !field) return
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+  }, [focusRequest])
   const [correct, setCorrect] = useState(false),
     [changed, setChanged] = useState(''),
     [error, setError] = useState(''),
@@ -171,11 +182,13 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
   function edit() {
     cancel()
     setDraft({ ...draft, reading: null, source: '' })
+    requestNoteFocus()
   }
   function returnToNote() {
     if (personalNote === null) return
     cancel()
     setDraft({ note: personalNote, reading: null, source: '', supplied: false, personalNote: null })
+    requestNoteFocus()
   }
   function saved(trigger: Trigger) {
     cancel()
@@ -270,7 +283,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
           exampleNote={supplied}
           setup={setup}
           onSetup={chooseSetup}
-          onEdit={resetCompose}
+          onEdit={edit}
           onStart={() => drive(composed)}
         />
       ) : !reading ? (
@@ -292,6 +305,7 @@ function PlanEditor({ livePortrait, remember }: { livePortrait: boolean; remembe
                 <small>{supplied ? 'Example Note' : 'Your Words'}</small>
               </Label>
               <Textarea
+                ref={noteField}
                 id="parking-note"
                 className={styles.words}
                 disabled={!remember}
