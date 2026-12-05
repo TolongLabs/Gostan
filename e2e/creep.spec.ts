@@ -13,7 +13,7 @@ test('speed builds up, eases to a creep on release and takes distance to brake',
   const gauges = page.locator('[class*="gauges"]')
   await page.getByLabel(/Drive the .* with WASD/).focus()
   await page.keyboard.down('s')
-  // Speed builds up to the full 1.6 m/s over about 0.6 s.
+  // Speed builds up to the full 1.6 m/s over about 0.45 s.
   await page.clock.runFor(160)
   await expect(gauges).not.toContainText('0 km/h')
   await expect(gauges).not.toContainText('6 km/h')
