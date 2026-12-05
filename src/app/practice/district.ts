@@ -59,7 +59,8 @@ export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classi
   pitchedRoof.translate(0, 0, -0.5).rotateY(Math.PI / 2)
 
   const staticMaterial = new T.MeshStandardMaterial({ roughness: 0.88 })
-  const kerb = real ? surface('pavement', 0.42, 0.42, 1, anisotropy, 0xffffff, 2.4) : staticMaterial
+  // The paint is the instance colour, multiplied over the concrete photo in the real look.
+  const kerb = real ? surface('pavement', 0.42, 0.42, 1, anisotropy, 0xffffff, 3.4) : staticMaterial
   const transform = new T.Object3D()
   const batches = new Map<T.Material, Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color }[]>>()
   function part(
@@ -120,7 +121,8 @@ export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classi
       scene.add(pavement)
     } else part(0, 0.04, edge + side * 2, 150, 0.18, 4, 0xbdb6a3)
     for (let x = -54; x <= 54; x++) {
-      part(x, 0.12, edge + side * 0.08, 0.977, 0.19, 0.16, x % 9 === 0 ? 0xb6b8aa : 0xd4ccba, box, 0, kerb)
+      // Black and white blocks, as on Malaysian kerbs, so the main hazard reads from every view.
+      part(x, 0.12, edge + side * 0.08, 0.977, 0.19, 0.16, x % 2 === 0 ? 0xf4f2ec : 0x1d1f20, box, 0, kerb)
       if (x % 2 === 0 && !real) part(x, 0.134, edge + side * 2, 0.016, 0.006, 3.96, 0x9b9588)
     }
   }
