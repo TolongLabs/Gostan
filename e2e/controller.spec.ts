@@ -119,7 +119,7 @@ test('a paired landscape phone steers through full turns and re-centres the desk
 }) => {
   test.setTimeout(90000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/practice')
+  await page.goto('/pair?next=%2Fpractice')
   await page.getByRole('button', { name: 'Pair phone', exact: true }).click()
   const address = (await page.getByRole('link', { name: 'Open phone controller' }).getAttribute('href'))!
   const mobile = await browser.newContext({
@@ -132,6 +132,7 @@ test('a paired landscape phone steers through full turns and re-centres the desk
     await phone.goto(address)
     await phone.getByRole('button', { name: 'Join desktop' }).click()
     await page.getByRole('button', { name: 'Approve phone' }).click()
+    await expect(page).toHaveURL(/\/practice$/)
     await phone.getByRole('button', { name: 'Use tilt steering' }).click()
     await expect(phone.getByRole('button', { name: 'Centre tilt' })).toBeVisible()
     // Rotate a screen held 65° above horizontal. The coupled Euler angles stay in
@@ -152,7 +153,7 @@ test('a paired landscape phone steers through full turns and re-centres the desk
     await expect(wheel).toHaveAttribute('data-angle', '0')
     await phone.getByRole('button', { name: 'Centre tilt' }).click()
     await phone.getByRole('button', { name: 'Enable controls' }).click()
-    await expect(page.getByText('Phone controls active')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Phone connected' })).toBeVisible()
 
     let centre = 110
     async function steer(roll: number, command: number) {
