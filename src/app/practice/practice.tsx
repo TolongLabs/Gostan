@@ -462,7 +462,6 @@ export function Practice({
                               : 'Hold H for the turn cue'
                             : 'No turn cue'}
                 </span>
-                <span>{mode}</span>
               </div>
             </div>
             <div className={styles.hudTools}>
@@ -621,6 +620,7 @@ export function Practice({
               </p>
             </div>
             <div className={styles.actionBar} role="group" aria-label="Practice controls">
+              <span className={styles.modeChip}>{mode}</span>
               <Button
                 variant="secondary"
                 disabled={mode !== 'Street view'}

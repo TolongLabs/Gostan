@@ -667,3 +667,11 @@
     transition: none;
   }
 }
+
+.modeChip {
+  align-self: center;
+  padding: 0 8px;
+  font: 12px/1.4 var(--mono);
+  white-space: nowrap;
+  opacity: 0.85;
+}
