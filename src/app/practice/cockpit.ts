@@ -9,9 +9,22 @@ function anchor(vehicle: VehicleId) {
   return new T.Vector3(-length * 0.08, height * 0.8, width * 0.22)
 }
 
+// Each car keeps the same builder but its own cabin character: seat height against the dash, finishes,
+// end vents, centre screen width and wheel hub depth.
+const cabins = {
+  myvi: { rise: 0, upper: 0x4a4e53, lower: 0xa9aaa6, roundVents: true, screen: 1, hub: 1 },
+  // A lower seat and a warm two-tone dash with slim end vents.
+  sedan: { rise: -0.03, upper: 0x3d3834, lower: 0xb8a689, roundVents: false, screen: 1, hub: 1 },
+  // A higher, commanding seat, an all-grey dash, a wider screen and a thicker hub.
+  mpv: { rise: 0.03, upper: 0x5a5e62, lower: 0x9b9e9c, roundVents: true, screen: 1.3, hub: 1.3 }
+} satisfies Record<
+  VehicleId,
+  { rise: number; upper: number; lower: number; roundVents: boolean; screen: number; hub: number }
+>
+
 // The driver's eye: about 1.2 m up in the Myvi, on the right, with the wheel hub 0.6 m ahead.
 export function seatEye(vehicle: VehicleId): T.Vector3 {
-  return anchor(vehicle)
+  return anchor(vehicle).add(new T.Vector3(0, cabins[vehicle].rise, 0))
 }
 
 type Point = [number, number]
@@ -116,12 +129,13 @@ export function buildCockpit(vehicle: VehicleId, paint = 0xb5b0a4) {
   const trim = plastic(0xbec3c6, 0.38, 0.67)
   const chrome = plastic(0xd4dadc, 0.25, 0.9)
   const charcoal = plastic(0x41454a)
-  const upperDash = plastic(0x4a4e53, 0.8)
+  const style = cabins[vehicle]
+  const upperDash = plastic(style.upper, 0.8)
   upperDash.normalMap = dashGrain()
   upperDash.normalScale.set(0.18, 0.18)
   upperDash.vertexColors = true
   upperDash.addEventListener('dispose', () => upperDash.normalMap?.dispose())
-  const lowerDash = plastic(0xa9aaa6)
+  const lowerDash = plastic(style.lower)
   upperDash.side = lowerDash.side = trim.side = T.DoubleSide
   const upholstery = plastic(0x3d4042, 0.58)
   const fabric = plastic(0x393d41, 0.98)
@@ -453,7 +467,8 @@ export function buildCockpit(vehicle: VehicleId, paint = 0xb5b0a4) {
   vent(0.074, 0.142)
   const endVent = new T.CircleGeometry(0.043, 40)
   const ventRim = new T.TorusGeometry(0.042, 0.0028, 8, 48)
-  for (const sign of [-1, 1]) {
+  if (!style.roundVents) for (const sign of [-1, 1]) vent(sign * (side - 0.098), 0.11)
+  for (const sign of style.roundVents ? [-1, 1] : []) {
     const z = sign * (side - 0.098)
     const frame = panel(0.713 + sweep(z), -0.316, z, -0.06, Math.atan((-0.076 * z) / (span * span)))
     mesh(frame, endVent, recess, 0, 0, 0)
@@ -467,6 +482,7 @@ export function buildCockpit(vehicle: VehicleId, paint = 0xb5b0a4) {
 
   // A slim bonded-glass display stands on a short plinth just above the dash.
   const display = panel(0.805, -0.203, 0, -0.12, 0.12)
+  display.scale.x = style.screen
   box(display, charcoal, 0, -0.067, -0.014, 0.121, 0.048, 0.033)
   mesh(display, mould(roundedRect(0.238, 0.116, 0.012) as T.Shape, 0.012, 0.0035), recess, 0, 0, -0.012)
   mesh(display, new T.ShapeGeometry(roundedRect(0.225, 0.102, 0.008) as T.Shape), screen, 0, 0.001, 0.004)
@@ -657,8 +673,8 @@ export function buildCockpit(vehicle: VehicleId, paint = 0xb5b0a4) {
     padPoints.setX(i, padPoints.getX(i) * (1 + 0.29 * y))
   }
   pad.computeVertexNormals()
-  mesh(steeringWheel, pad, recess, 0, -0.004, 0.002).scale.set(0.084, 0.068, 0.024)
-  mesh(steeringWheel, pad, upholstery, 0, -0.003, 0.011).scale.set(0.081, 0.065, 0.028)
+  mesh(steeringWheel, pad, recess, 0, -0.004, 0.002).scale.set(0.084, 0.068, 0.024 * style.hub)
+  mesh(steeringWheel, pad, upholstery, 0, -0.003, 0.011).scale.set(0.081, 0.065, 0.028 * style.hub)
 
   function update(wheel: number, speedKmh: number) {
     steeringWheel.rotation.z = -wheel
