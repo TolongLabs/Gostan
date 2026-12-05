@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guidance, wheelDegrees } from './guidance'
+import { guidance, showGuide, wheelDegrees } from './guidance'
 import { replay } from './replay'
 import { start } from './simulation'
 import type { CourseId, VehicleId } from './courses'
@@ -16,6 +16,17 @@ describe('steering guidance', () => {
   it('maps the steering value to wheel degrees, full lock to 450', () => {
     expect(wheelDegrees(-0.58)).toBeCloseTo(-450)
     expect(wheelDegrees(0.29)).toBeCloseTo(225)
+  })
+
+  it('always guides a drill that does not test the turn cue', () => {
+    for (const cue of ['auto', 'request', 'off'] as const) expect(showGuide(cue, false, false)).toBe(true)
+  })
+
+  it('follows the turn cue when the drill tests it', () => {
+    expect(showGuide('auto', true, false)).toBe(true)
+    expect(showGuide('request', true, true)).toBe(true)
+    expect(showGuide('request', true, false)).toBe(false)
+    expect(showGuide('off', true, true)).toBe(false)
   })
 
   it('starts by asking for a straight reverse to the marker', () => {
