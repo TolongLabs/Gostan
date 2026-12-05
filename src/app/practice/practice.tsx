@@ -627,19 +627,23 @@ export function Practice({
             </div>
             <div>
               <b>
-                {drill
-                  ? summary(rules)
-                  : trigger === 'traffic'
-                    ? 'Waiting car · ' + rules.lengths + ' lengths'
-                    : trigger === 'pedestrian'
-                      ? rules.walkers.length + (rules.walkers.length === 1 ? ' person' : ' people') + ' crossing behind'
-                      : rules.cue === 'auto'
-                        ? 'Automatic turn cue'
-                        : rules.cue === 'request'
-                          ? touch
-                            ? 'Hold the cue button when you need help turning'
-                            : 'Hold H for the turn cue'
-                          : 'No turn cue'}
+                {courses[course].kind === 'turn'
+                  ? 'Two kerbs · Brake to finish'
+                  : drill
+                    ? summary(rules)
+                    : trigger === 'traffic'
+                      ? 'Waiting car · ' + rules.lengths + ' lengths'
+                      : trigger === 'pedestrian'
+                        ? rules.walkers.length +
+                          (rules.walkers.length === 1 ? ' person' : ' people') +
+                          ' crossing behind'
+                        : rules.cue === 'auto'
+                          ? 'Automatic turn cue'
+                          : rules.cue === 'request'
+                            ? touch
+                              ? 'Hold the cue button when you need help turning'
+                              : 'Hold H for the turn cue'
+                            : 'No turn cue'}
               </b>
               <span>{mode}</span>
             </div>
