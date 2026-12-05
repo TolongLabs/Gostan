@@ -38,11 +38,13 @@ it('lets only the approved phone ask and only its desktop read, newest after a s
   expect(listed.headers.get('Cache-Control')).toBe('no-store')
   expect(await listed.json()).toEqual({
     questions: [
-      { seq: 1, text: 'How far is the kerb?' },
-      { seq: 2, text: 'When should I turn?' }
+      { seq: 1, kind: 'question', text: 'How far is the kerb?' },
+      { seq: 2, kind: 'question', text: 'When should I turn?' }
     ]
   })
-  expect(await (await read(code, host, 1)).json()).toEqual({ questions: [{ seq: 2, text: 'When should I turn?' }] })
+  expect(await (await read(code, host, 1)).json()).toEqual({
+    questions: [{ seq: 2, kind: 'question', text: 'When should I turn?' }]
+  })
 
   // A bad ticket gets a 403 and changes nothing; the host ticket cannot ask and the phone cannot read.
   expect((await ask({ code, ticket: host, text: 'Hi' })).status).toBe(403)
@@ -75,6 +77,41 @@ it('rate-limits a session to 10 questions a minute and keeps only the last 10', 
   expect(await (await ask({ code, ticket: phone, text: 'Q11' })).json()).toEqual({ seq: 11 })
   const { questions } = await (await read(code, host)).json()
   expect(questions.map((q: { seq: number }) => q.seq)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+})
+
+it('takes only allowlisted commands from the approved phone and lists them with their kind', async () => {
+  const { code, host, phone } = await pair()
+  expect(await (await ask({ code, ticket: phone, text: 'How far is the kerb?' })).json()).toEqual({ seq: 1 })
+  const sent = await ask({ code, ticket: phone, command: 'retry' })
+  expect(sent.status).toBe(200)
+  expect(sent.headers.get('Cache-Control')).toBe('no-store')
+  expect(await sent.json()).toEqual({ seq: 2 })
+  expect((await ask({ code, ticket: host, command: 'retry' })).status).toBe(403)
+  expect((await ask({ code, ticket: 'x'.repeat(48), command: 'retry' })).status).toBe(403)
+  for (const command of ['close', 'drive', '', 1])
+    expect((await ask({ code, ticket: phone, command })).status).toBe(400)
+  expect(await (await read(code, host)).json()).toEqual({
+    questions: [
+      { seq: 1, kind: 'question', text: 'How far is the kerb?' },
+      { seq: 2, kind: 'retry', text: 'retry' }
+    ]
+  })
+})
+
+it('keeps Talk working and reports commands unavailable before the kind column exists', async () => {
+  const { code, host, phone } = await pair()
+  await db.execute(sql`alter table controller_questions drop column kind`)
+  try {
+    const sent = await ask({ code, ticket: phone, command: 'retry' })
+    expect(sent.status).toBe(503)
+    expect(await sent.json()).toMatchObject({ unavailable: true })
+    expect((await ask({ code, ticket: phone, text: 'When should I turn?' })).status).toBe(200)
+    expect(await (await read(code, host)).json()).toEqual({
+      questions: [{ seq: 1, kind: 'question', text: 'When should I turn?' }]
+    })
+  } finally {
+    await db.execute(sql`alter table controller_questions add column kind text not null default 'question'`)
+  }
 })
 
 it('reports Talk unavailable when the table is missing, and pairing still works', async () => {

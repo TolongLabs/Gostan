@@ -3,7 +3,7 @@ import { advance, condition, start, walkerPoses, walkersAt, walkersClear } from 
 import { replay } from './replay'
 import { courses, type CourseId, type VehicleId } from './courses'
 
-const setups: [CourseId, VehicleId][] = (['parallel', 'reverse-bay'] as const).flatMap((c) =>
+const setups: [CourseId, VehicleId][] = (['parallel', 'reverse-bay', 'training-range'] as const).flatMap((c) =>
   (['myvi', 'sedan', 'mpv'] as const).map((v): [CourseId, VehicleId] => [c, v])
 )
 
@@ -42,7 +42,8 @@ describe('pedestrians behind the car', () => {
     'draws each person walking away off the map, never waiting in the bay, for %s with the %s',
     (course, vehicle) => {
       const { bay } = courses[course]
-      const [halfX, halfZ] = course === 'parallel' ? [bay.length / 2, bay.width / 2] : [bay.width / 2, bay.length / 2]
+      const [halfX, halfZ] =
+        courses[course].kind === 'parallel' ? [bay.length / 2, bay.width / 2] : [bay.width / 2, bay.length / 2]
       for (const step of [0, 1, 2]) {
         const walkers = condition('pedestrian', step, course, vehicle).walkers
         const clear = walkersClear(walkers, course, vehicle)

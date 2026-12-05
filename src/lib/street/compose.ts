@@ -14,7 +14,7 @@ export const stageSchema = z.object({
   cue: z.string()
 })
 export const compositionSchema = z.object({
-  course: z.string().describe('parallel or reverse-bay'),
+  course: z.string().describe('parallel, reverse-bay or training-range'),
   vehicle: z.string().describe('myvi, sedan or mpv'),
   people: block,
   waitingCar: block,
@@ -184,7 +184,9 @@ export function checkComposition(note: string, raw: unknown): Checked {
   if (!parsed.success) return refuse('The answer was not a drill this app can build, so nothing was built.')
   const c = parsed.data
   if (!isCourseId(c.course))
-    return refuse('The AI chose a parking course this app does not have. Courses are a street and a market bay.')
+    return refuse(
+      'The AI chose a parking course this app does not have. Courses are a street, a market bay and a training range.'
+    )
   if (!isVehicleId(c.vehicle))
     return refuse('The AI chose a car this app does not have. Cars are a Myvi, a compact sedan and a family MPV.')
   const words = [c.people, c.waitingCar, c.turnCue, c.unsupported].filter((b) => b !== null).map((b) => b.quote)

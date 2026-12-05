@@ -1,4 +1,16 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+// The top bar ends with pairing, then the View button flush top right, in every view.
+async function topRight(page: Page, view: string) {
+  const pairing = page.getByRole('link', { name: 'Keyboard ready' })
+  await expect(pairing).toBeVisible()
+  const button = (await page.getByRole('button', { name: view, exact: true }).boundingBox())!
+  const pair = (await pairing.boundingBox())!
+  expect(page.viewportSize()!.width - (button.x + button.width)).toBeLessThanOrEqual(24)
+  expect(button.x - (pair.x + pair.width)).toBeGreaterThanOrEqual(0)
+  expect(button.x - (pair.x + pair.width)).toBeLessThanOrEqual(12)
+  expect(Math.abs(button.y - pair.y)).toBeLessThanOrEqual(6)
+}
 test.use({
   launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] },
   reducedMotion: 'reduce',
@@ -11,7 +23,8 @@ test.describe('a first visit with no saved settings', () => {
   test("starts in the driver's seat", async ({ page }) => {
     test.setTimeout(90000)
     await page.goto('/practice')
-    await expect(page.getByText('Street view', { exact: true })).toBeVisible()
+    // The first frame builds the cockpit and its mirrors, which is slow on CI's software renderer.
+    await expect(page.getByText('Street view', { exact: true })).toBeVisible({ timeout: 30000 })
     await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
     await expect(page.getByText('Hold Q or E to look', { exact: false })).toBeVisible()
   })
@@ -105,6 +118,7 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   await expect(page.getByText('Street view', { exact: true })).toBeVisible()
   const press = (name: string) =>
     page.getByRole('button', { name, exact: true }).evaluate((el: HTMLButtonElement) => el.click())
+  await topRight(page, 'View: Training')
   await press('View: Training')
   await press('View: Follow')
   await expect(page.getByRole('button', { name: "View: Driver's Seat", exact: true })).toBeVisible()
@@ -114,6 +128,8 @@ test("the driver's seat view turns the cockpit wheel with the steering keys", as
   await expect(page.getByTestId('steering-wheel')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pause session' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open course map' })).toBeHidden()
+  // Pairing and the View button stay flush top right, not stranded where the hidden tools were.
+  await topRight(page, "View: Driver's Seat")
   await expect(page.getByRole('button', { name: 'GostanAI coach controls' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Brake', exact: true })).toBeVisible()
   const canvas = page.locator('div[tabindex="0"] canvas')

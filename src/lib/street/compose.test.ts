@@ -131,13 +131,20 @@ describe('replays of generated stages', () => {
     { lengths: 1, cue: 'off', walkers: Array(3).fill({ startTick: stageBounds.lastTick, speed: stageBounds.slowest }) },
     { lengths: 1, cue: 'off', walkers: Array(3).fill({ startTick: 0, speed: stageBounds.fastest }) }
   )
-  it.each(['parallel', 'reverse-bay'] as const)('park cleanly and repeat exactly on %s for every car', (course) => {
-    for (const vehicle of ['myvi', 'sedan', 'mpv'] as const)
-      for (const stage of sweep) {
-        const drill = { stages: [stage, stage, stage] }
-        const first = replay(drill, 2, false, course, vehicle)
-        expect(first, `${vehicle} ${JSON.stringify(stage)}`).toMatchObject({ complete: true, contacts: [], touches: 0 })
-        expect(replay(drill, 2, false, course, vehicle)).toEqual(first)
-      }
-  })
+  it.each(['parallel', 'reverse-bay', 'training-range'] as const)(
+    'park cleanly and repeat exactly on %s for every car',
+    (course) => {
+      for (const vehicle of ['myvi', 'sedan', 'mpv'] as const)
+        for (const stage of sweep) {
+          const drill = { stages: [stage, stage, stage] }
+          const first = replay(drill, 2, false, course, vehicle)
+          expect(first, `${vehicle} ${JSON.stringify(stage)}`).toMatchObject({
+            complete: true,
+            contacts: [],
+            touches: 0
+          })
+          expect(replay(drill, 2, false, course, vehicle)).toEqual(first)
+        }
+    }
+  )
 })

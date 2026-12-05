@@ -13,7 +13,7 @@ export function roadMarkings(id: CourseId): PaintLine[] {
     right = bay.x + halfX,
     front = bay.z - halfZ,
     back = bay.z + halfZ
-  if (id === 'reverse-bay') {
+  if (courses[id].kind === 'bay') {
     for (let i = -8; i <= 8; i++) {
       if (i === 0 || i === 1) continue
       const x = left + i * bay.width

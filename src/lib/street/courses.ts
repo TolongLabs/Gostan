@@ -1,10 +1,13 @@
 // Road coordinates in metres. +x is the starting direction; +z is toward the bay.
 export type Pose = { x: number; z: number; heading: number }
-export type CourseId = 'parallel' | 'reverse-bay'
+export type CourseId = 'parallel' | 'reverse-bay' | 'training-range'
+// How the course is parked and scored: alongside the kerb, or reversed into a perpendicular bay.
+export type CourseKind = 'parallel' | 'bay'
 export type VehicleId = 'myvi' | 'sedan' | 'mpv'
 
 type Course = {
   name: string
+  kind: CourseKind
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }
   start: Pose
   bay: Pose & { length: number; width: number }
@@ -16,21 +19,37 @@ type Course = {
 export const courses: Record<CourseId, Course> = {
   parallel: {
     name: 'Parallel Parking',
-    bounds: { minX: -36, maxX: 36, minZ: -4.2, maxZ: 2.8 },
-    start: { x: 5.3, z: -0.3, heading: 0 },
-    bay: { x: 0, z: 1.695, heading: 0, length: 6.3, width: 2.07 },
-    parked: [-5.25, 5.25].map((x) => ({ x, z: 1.8, heading: 0 })),
-    waitingZ: -0.3,
-    cueX: 5.2
+    kind: 'parallel',
+    ...kerbside()
   },
   'reverse-bay': {
     name: 'Reverse Bay Parking',
+    kind: 'bay',
     bounds: { minX: -36, maxX: 36, minZ: -8, maxZ: 6.45 },
     start: { x: 5.9, z: -2.6, heading: 0 },
     bay: { x: 0, z: 3.5, heading: -Math.PI / 2, length: 5.6, width: 3.2 },
     parked: [-3.2, 3.2].map((x) => ({ x, z: 3.5, heading: -Math.PI / 2 })),
     waitingZ: -2.6,
     cueX: 5.35
+  },
+  // A driving-school yard with the parallel street's exact geometry, so its reference parks hold.
+  // Practice only, not official JPJ scoring.
+  'training-range': {
+    name: 'JPJ-Style Training Range',
+    kind: 'parallel',
+    ...kerbside()
+  }
+}
+
+// The parallel street's layout: bounds, start, bay, parked-car footprints, waiting lane and cue.
+function kerbside() {
+  return {
+    bounds: { minX: -36, maxX: 36, minZ: -4.2, maxZ: 2.8 },
+    start: { x: 5.3, z: -0.3, heading: 0 },
+    bay: { x: 0, z: 1.695, heading: 0, length: 6.3, width: 2.07 },
+    parked: [-5.25, 5.25].map((x) => ({ x, z: 1.8, heading: 0 })),
+    waitingZ: -0.3,
+    cueX: 5.2
   }
 }
 

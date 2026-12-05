@@ -62,22 +62,33 @@ test('the marker hides the cue unless requested in step two and always hides it 
 })
 
 test('the course and vehicle selectors accept only catalog IDs', () => {
-  expect(['parallel', 'reverse-bay', null, 'constructor'].map(isCourseId)).toEqual([true, true, false, false])
+  expect(['parallel', 'reverse-bay', 'training-range', null, 'constructor'].map(isCourseId)).toEqual([
+    true,
+    true,
+    true,
+    false,
+    false
+  ])
   expect(['myvi', 'sedan', 'mpv', null, 'toString'].map(isVehicleId)).toEqual([true, true, true, false, false])
 })
 
-test.each(['parallel', 'reverse-bay'] as const)('%s uses the full court and its visible boundaries', (course) => {
-  const { bounds, parked, waitingZ } = courses[course]
-  const probe = (x: number, z: number, heading = 0) => obstacle({ x, z, heading, course }, -27)
-  expect(probe(22, -1)).toBe('')
-  expect(probe(-22, -1)).toBe('')
-  for (const x of [bounds.minX + car.length / 2, bounds.maxX - car.length / 2]) expect(probe(x, -1)).toBe('street end')
-  for (const z of [bounds.minZ + car.width / 2, bounds.maxZ - car.width / 2]) expect(probe(22, z)).toBe('kerb')
-  for (const other of parked) expect(probe(other.x, other.z, other.heading)).toBe('parked car')
-  expect(probe(-27, waitingZ)).toBe('waiting car')
-  expect(probe(22, -5)).toBe(course === 'parallel' ? 'kerb' : '')
-  expect(probe(22, 3.7)).toBe(course === 'parallel' ? 'kerb' : '')
-})
+test.each(['parallel', 'reverse-bay', 'training-range'] as const)(
+  '%s uses the full court and its visible boundaries',
+  (course) => {
+    const { bounds, parked, waitingZ } = courses[course]
+    const probe = (x: number, z: number, heading = 0) => obstacle({ x, z, heading, course }, -27)
+    expect(probe(22, -1)).toBe('')
+    expect(probe(-22, -1)).toBe('')
+    for (const x of [bounds.minX + car.length / 2, bounds.maxX - car.length / 2])
+      expect(probe(x, -1)).toBe('street end')
+    for (const z of [bounds.minZ + car.width / 2, bounds.maxZ - car.width / 2]) expect(probe(22, z)).toBe('kerb')
+    for (const other of parked) expect(probe(other.x, other.z, other.heading)).toBe('parked car')
+    expect(probe(-27, waitingZ)).toBe('waiting car')
+    const kerbside = courses[course].kind === 'parallel'
+    expect(probe(22, -5)).toBe(kerbside ? 'kerb' : '')
+    expect(probe(22, 3.7)).toBe(kerbside ? 'kerb' : '')
+  }
+)
 
 test('the sedan has its own swept body and turning radius beside a Myvi-sized parked car', () => {
   const myvi = start()

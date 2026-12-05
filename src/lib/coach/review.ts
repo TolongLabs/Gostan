@@ -54,7 +54,9 @@ export function summarise(actual: Attempt, reference: Attempt, trigger: Trigger 
     contacts,
     turnOffset,
     clearance:
-      actual.course === 'parallel' ? round2(Math.max(0, kerbClearance(last, actual.course, actual.vehicle))) : null,
+      courses[actual.course].kind === 'parallel'
+        ? round2(Math.max(0, kerbClearance(last, actual.course, actual.vehicle)))
+        : null,
     angle: Math.min(90, Math.round((off * 180) / Math.PI)),
     walkers,
     waited,

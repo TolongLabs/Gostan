@@ -4,8 +4,11 @@ import { roadMarkings } from '@/lib/street/markings'
 import type { Look } from './scenery/look'
 import { surface } from './scenery/surfaces'
 import { buildShophouseRow, type ShopUnit } from './scenery/shophouses'
+import { buildRange } from './scenery/range'
 
 export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classic', anisotropy = 1) {
+  // The driving-school yard has its own scenery around the parallel street's geometry.
+  if (id === 'training-range') return buildRange(scene, look, anisotropy)
   const real = look === 'real'
   const { bounds } = courses[id]
   const market = id === 'reverse-bay'
@@ -59,8 +62,43 @@ export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classi
   pitchedRoof.translate(0, 0, -0.5).rotateY(Math.PI / 2)
 
   const staticMaterial = new T.MeshStandardMaterial({ roughness: 0.88 })
-  // The paint is the instance colour, multiplied over the concrete photo in the real look.
-  const kerb = real ? surface('pavement', 0.42, 0.42, 1, anisotropy, 0xffffff, 3.4) : staticMaterial
+  // Kerb paint: 1 m black and white blocks drawn once on a power-of-two strip with soft edges.
+  // Mipmaps and anisotropy let the far kerb fade to grey instead of breaking into stair-steps.
+  const stripes = document.createElement('canvas')
+  stripes.width = 256
+  stripes.height = 16
+  const stripeInk = stripes.getContext('2d')
+  if (stripeInk) {
+    const paint = stripeInk.createLinearGradient(0, 0, 256, 0)
+    const white = '#f4f2ec',
+      black = '#1d1f20',
+      mid = '#888884'
+    for (const [at, colour] of [
+      [0, mid],
+      [3, white],
+      [125, white],
+      [128, mid],
+      [131, black],
+      [253, black],
+      [256, mid]
+    ] as const)
+      paint.addColorStop(at / 256, colour)
+    stripeInk.fillStyle = paint
+    stripeInk.fillRect(0, 0, 256, 16)
+  }
+  const kerbLength = 109
+  const kerbMap = new T.CanvasTexture(stripes)
+  kerbMap.colorSpace = T.SRGBColorSpace
+  kerbMap.wrapS = T.RepeatWrapping
+  kerbMap.repeat.set(kerbLength / 2, 1)
+  kerbMap.anisotropy = anisotropy
+  kerbMap.minFilter = T.LinearMipmapLinearFilter
+  // In the real look the concrete photo's relief stays under the paint.
+  const kerb = real
+    ? surface('pavement', kerbLength, 0.19, 0.42, anisotropy, 0xffffff, 1)
+    : new T.MeshStandardMaterial({ roughness: 0.88 })
+  kerb.map?.dispose()
+  kerb.map = kerbMap
   const transform = new T.Object3D()
   const batches = new Map<T.Material, Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color }[]>>()
   function part(
@@ -120,9 +158,13 @@ export function buildDistrict(scene: T.Scene, id: CourseId, look: Look = 'classi
       pavement.receiveShadow = true
       scene.add(pavement)
     } else part(0, 0.04, edge + side * 2, 150, 0.18, 4, 0xbdb6a3)
+    // One kerb per side. Its road face sits 8 mm proud of the pavement's side face, so the two never z-fight.
+    const kerbLine = new T.Mesh(box, kerb)
+    kerbLine.position.set(0, 0.12, edge + side * 0.072)
+    kerbLine.scale.set(kerbLength, 0.19, 0.16)
+    kerbLine.castShadow = kerbLine.receiveShadow = true
+    scene.add(kerbLine)
     for (let x = -54; x <= 54; x++) {
-      // Black and white blocks, as on Malaysian kerbs, so the main hazard reads from every view.
-      part(x, 0.12, edge + side * 0.08, 0.977, 0.19, 0.16, x % 2 === 0 ? 0xf4f2ec : 0x1d1f20, box, 0, kerb)
       if (x % 2 === 0 && !real) part(x, 0.134, edge + side * 2, 0.016, 0.006, 3.96, 0x9b9588)
     }
   }
