@@ -183,13 +183,28 @@
   min-height: 44px;
   padding: 8px 13px;
 }
-/* Driver's Seat clears the street: only the coach stays on top. The panels keep their space,
-   so the coach does not move. */
-.street[data-seated] .hudTop,
+/* Driver's Seat clears the street: only the coach stays on top, docked compactly over the passenger
+   side of the windscreen so it never covers the wheel, cluster or mirrors. */
+.street[data-seated] .hudTop {
+  visibility: hidden;
+}
 .street[data-seated] .gauges,
 .street[data-seated] .face,
 .street[data-seated] .pause {
-  visibility: hidden;
+  display: none;
+}
+.street[data-seated] .hudBottom {
+  top: 2.5%;
+  bottom: auto;
+  align-items: flex-start;
+}
+.street[data-seated] .coach {
+  min-width: 0;
+  max-width: min(340px, 38%);
+  padding: 7px 11px;
+}
+.street[data-seated] .coach p {
+  font-size: clamp(12px, 1.05vw, 15px);
 }
 .pauseNotice {
   position: absolute;

@@ -2,9 +2,15 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { vehicles, type VehicleId } from '@/lib/street/courses'
 
-export function seatEye(vehicle: VehicleId): T.Vector3 {
+// The seated head position the cabin is laid out from, in car-local metres.
+function anchor(vehicle: VehicleId) {
   const { length, width, height } = vehicles[vehicle]
   return new T.Vector3(-length * 0.08, height * 0.8, width * 0.22)
+}
+
+// The driver's eye leans in from the anchor, so the wheel fills the lower frame.
+export function seatEye(vehicle: VehicleId): T.Vector3 {
+  return anchor(vehicle).add(new T.Vector3(0.2, -0.043, 0))
 }
 
 type Point = [number, number]
@@ -48,7 +54,7 @@ function dialMarkings() {
 
 export function buildCockpit(vehicle: VehicleId) {
   const { length, width, height } = vehicles[vehicle]
-  const eye = seatEye(vehicle)
+  const eye = anchor(vehicle)
   const group = new T.Group()
   // Cabin x and y are offsets from the eye. Its z stays on the car centreline.
   const cabin = new T.Group()
@@ -61,18 +67,21 @@ export function buildCockpit(vehicle: VehicleId) {
   const floor = height * 0.17 - eye.y
   const back = -length * 0.28
 
+  // A mild self-light keeps the cabin readable in the car's shade without touching the street's lights.
   const plastic = (color: number, roughness = 0.85, metalness = 0) =>
-    new T.MeshStandardMaterial({ color, roughness, metalness })
-  const leather = plastic(0x1f231e)
-  const fascia = plastic(0x2a2f29)
-  const moulding = plastic(0x343a33)
-  const liner = plastic(0x3a3c36)
-  const trim = plastic(0x6b7576, 0.38, 0.5)
+    new T.MeshStandardMaterial({ color, roughness, metalness, emissive: color, emissiveIntensity: 0.3 })
+  const leather = plastic(0x34362f, 0.45)
+  const fascia = plastic(0x5b5e57, 0.8)
+  const moulding = plastic(0x7a7d74)
+  const beige = plastic(0xc9c0ad)
+  const liner = plastic(0x8f8a7f)
+  const trim = plastic(0xc3c8c8, 0.3, 0.55)
   // Placeholder glass until the caller gives each pane its own mirror image.
   const glass = new T.MeshBasicMaterial({ color: 0x5d6f78 })
   const screen = new T.MeshStandardMaterial({ color: 0x232b2b, emissive: 0x10191c, roughness: 0.22 })
   const paper = new T.MeshBasicMaterial({ color: 0xf4f0e5 })
-  const yellow = new T.MeshBasicMaterial({ color: 0xf5ea4c })
+  const ink = new T.MeshBasicMaterial({ color: 0x23261f })
+  const needleTint = new T.MeshBasicMaterial({ color: 0xd2552c })
   const cube = new T.BoxGeometry()
   const rounded = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
 
@@ -177,15 +186,54 @@ export function buildCockpit(vehicle: VehicleId) {
     liner
   )
 
-  // The caller renders each mirror camera into its pane's map. A mirror swaps left and right, so the
-  // pane's u coordinate is flipped.
+  function roundedRect(w: number, h: number, r: number, shape: T.Path = new T.Shape()) {
+    const x = w / 2,
+      y = h / 2
+    shape.moveTo(-x + r, -y)
+    shape.lineTo(x - r, -y)
+    shape.quadraticCurveTo(x, -y, x, -y + r)
+    shape.lineTo(x, y - r)
+    shape.quadraticCurveTo(x, y, x - r, y)
+    shape.lineTo(-x + r, y)
+    shape.quadraticCurveTo(-x, y, -x, y - r)
+    shape.lineTo(-x, -y + r)
+    shape.quadraticCurveTo(-x, -y, -x + r, -y)
+    return shape
+  }
+  function ring(w: number, h: number, r: number, inset: number) {
+    const shape = roundedRect(w, h, r) as T.Shape
+    shape.holes.push(roundedRect(w - 2 * inset, h - 2 * inset, Math.max(0.004, r - inset), new T.Path()))
+    return shape
+  }
+  const shade = new T.MeshBasicMaterial({ color: 0x0b1012, transparent: true, opacity: 0.38, depthWrite: false })
+  const sheen = new T.MeshStandardMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.07,
+    roughness: 0.15,
+    metalness: 0.9,
+    depthWrite: false
+  })
+
+  // The caller renders each mirror camera into its pane's map at pane.userData.aspect. The glass follows
+  // the housing outline inside a thin dark lip, 4 mm back, and its u is flipped as a mirror swaps sides.
   function mirror(x: number, y: number, z: number, w: number, h: number, depth: number, yaw: number) {
     const frame = panel(x, y, z, 0, yaw)
-    box(frame, fascia, 0, 0, -depth / 2 - 0.003, w, h, depth)
-    const surface = new T.PlaneGeometry(w - 0.02, h - 0.016)
-    const uv = surface.getAttribute('uv')
-    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i))
-    const pane = mesh(frame, surface, glass, 0, 0, 0.002)
+    const r = Math.min(w, h) * 0.3,
+      bezel = 0.011
+    mesh(frame, extrude(roundedRect(w, h, r) as T.Shape, depth), leather, 0, 0, -depth - 0.002)
+    mesh(frame, extrude(ring(w, h, r, bezel), 0.006), leather, 0, 0, -0.002)
+    const gw = w - 2 * bezel,
+      gh = h - 2 * bezel
+    const surface = new T.ShapeGeometry(roundedRect(gw, gh, r - bezel) as T.Shape, 6)
+    const position = surface.getAttribute('position'),
+      uv = surface.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 - position.getX(i) / gw, 0.5 + position.getY(i) / gh)
+    const pane = mesh(frame, surface, glass, 0, 0, 0)
+    pane.userData.aspect = gw / gh
+    // A darker edge band and a faint sheen read as glass rather than a flat picture.
+    mesh(frame, new T.ShapeGeometry(ring(gw, gh, r - bezel, 0.012), 6), shade, 0, 0, 0.001)
+    mesh(frame, surface, sheen, 0, 0, 0.0015)
     return { position: frame.getWorldPosition(new T.Vector3()), pane }
   }
 
@@ -193,9 +241,9 @@ export function buildCockpit(vehicle: VehicleId) {
     const sill = sign * side
     const rail = sign * roofSide
     const skin = sign * (side + 0.015)
-    box(cabin, fascia, (back + 1.045) / 2, (floor - 0.225) / 2, skin, 1.045 - back, -0.225 - floor, 0.075, cube)
+    box(cabin, beige, (back + 1.045) / 2, (floor - 0.225) / 2, skin, 1.045 - back, -0.225 - floor, 0.075, cube)
     box(cabin, moulding, (back + 1.045) / 2, -0.239, sill, 1.045 - back, 0.039, 0.08)
-    box(cabin, moulding, 0.09, -0.458, sign * (side - 0.019), 1.12, 0.31, 0.06)
+    box(cabin, beige, 0.09, -0.458, sign * (side - 0.019), 1.12, 0.31, 0.06)
     box(cabin, fascia, -0.015, -0.432, sign * (side - 0.056), 0.57, 0.064, 0.105)
     box(cabin, leather, 0.341, -0.337, sign * (side - 0.048), 0.162, 0.065, 0.025)
     box(cabin, trim, 0.345, -0.329, sign * (side - 0.062), 0.109, 0.016, 0.014).rotation.z = 0.09
@@ -203,19 +251,22 @@ export function buildCockpit(vehicle: VehicleId) {
     strut(cabin, moulding, [-0.48, -0.23, sill], [-0.43, roof + 0.021, rail], 0.062, 0.05)
     box(cabin, liner, (back + header) / 2, roof + 0.009, rail, header - back, 0.056, 0.092)
     // Sail-mounted at the A-pillar base, slightly larger than life so the glass reads on a small screen.
-    strut(cabin, fascia, [0.95, -0.245, skin], [0.93, -0.16, sign * (side + 0.17)], 0.037, 0.021)
+    // The nearside one sits a little further back, clear of the left A-pillar from the leaning-in eye.
+    const reach = sign < 0 ? 0.9 : 1.0
+    strut(cabin, leather, [reach + 0.02, -0.245, skin], [reach, -0.16, sign * (side + 0.17)], 0.037, 0.021)
     // Each glass is angled toward the driver; the far nearside one turns the most.
-    return mirror(0.92, -0.14, sign * (width / 2 + 0.16), 0.26, 0.16, 0.1, sign < 0 ? 0.45 : -0.3)
+    return mirror(reach, -0.14, sign * (width / 2 + 0.17), 0.3, 0.19, 0.1, sign < 0 ? 0.45 : -0.3)
   }
 
   const left = door(-1)
   const right = door(1)
-  strut(cabin, fascia, [header - 0.007, roof + 0.032, 0.06], [0.575, roof - 0.117, 0.06], 0.017, 0.012)
-  const rear = mirror(0.55, roof - 0.125, 0.06, 0.28, 0.085, 0.037, 0.15)
+  // Hung low and forward on the windscreen so it stays in the close-in view, clear of the docked coach.
+  strut(cabin, leather, [header + 0.01, roof + 0.03, 0.15], [0.69, roof - 0.15, 0.15], 0.017, 0.012)
+  const rear = mirror(0.7, roof - 0.19, 0.15, 0.3, 0.09, 0.037, 0.15)
 
   function vent(frame: T.Group, x: number, y: number, w: number, h: number) {
     box(frame, leather, x, y, 0, w, h, 0.016)
-    for (const offset of [-0.22, 0.22]) box(frame, moulding, x, y + offset * h, 0.009, w * 0.88, 0.004, 0.006)
+    for (const offset of [-0.22, 0.22]) box(frame, trim, x, y + offset * h, 0.009, w * 0.88, 0.004, 0.006)
   }
 
   const stack = panel(0.524, -0.375, 0, -0.2)
@@ -228,7 +279,7 @@ export function buildCockpit(vehicle: VehicleId) {
   vent(passenger, -side / 2 + 0.132, 0.012, 0.128, 0.045)
   box(passenger, trim, 0.066, 0.015, 0, side - 0.35, 0.007, 0.008)
   box(cabin, leather, 0.55, -0.401, -side / 2, 0.02, 0.007, side - 0.2)
-  box(cabin, moulding, 0.07, floor + 0.095, 0, 1.07, 0.2, 0.237)
+  box(cabin, beige, 0.07, floor + 0.095, 0, 1.07, 0.2, 0.237)
   const consoleTop = floor + 0.195
   box(cabin, trim, 0.288, consoleTop, 0, 0.181, 0.015, 0.13)
   box(cabin, leather, 0.288, consoleTop + 0.01, 0, 0.154, 0.014, 0.102)
@@ -236,7 +287,8 @@ export function buildCockpit(vehicle: VehicleId) {
   box(cabin, leather, 0.28, consoleTop + 0.127, 0, 0.067, 0.054, 0.051)
   strut(cabin, leather, [-0.12, consoleTop, 0.057], [0.048, consoleTop + 0.063, 0.057], 0.026, 0.021)
 
-  const cluster = panel(0.79, -0.208, eye.z, T.MathUtils.degToRad(-15))
+  // The seated view turns slightly toward the cabin; shift the cluster and wheel so they sit centred in it.
+  const cluster = panel(0.79, -0.208, eye.z - 0.1, T.MathUtils.degToRad(-15))
   function arch(shape: T.Shape, w: number, h: number) {
     shape.lineTo(-w, 0.013)
     shape.quadraticCurveTo(-w, h, -0.081, h)
@@ -260,7 +312,7 @@ export function buildCockpit(vehicle: VehicleId) {
   hood.quadraticCurveTo(-0.152, 0.064, -0.152, 0.013)
   hood.lineTo(-0.152, -0.081)
   hood.closePath()
-  mesh(cluster, extrude(hood, 0.135), moulding, 0, 0, -0.116)
+  mesh(cluster, extrude(hood, 0.135), fascia, 0, 0, -0.116)
 
   const dialFace = new T.CircleGeometry(0.049, 40)
   const dialRing = new T.RingGeometry(0.0485, 0.052, 40)
@@ -276,10 +328,10 @@ export function buildCockpit(vehicle: VehicleId) {
     ])
   )
   function dial(x: number) {
-    mesh(cluster, dialFace, fascia, x, 0, 0)
+    mesh(cluster, dialFace, paper, x, 0, 0)
     mesh(cluster, dialRing, trim, x, 0, 0.0005)
-    mesh(cluster, ticks, paper, x, 0, 0.001)
-    const needle = mesh(cluster, pointer, yellow, x, 0, 0.002)
+    mesh(cluster, ticks, ink, x, 0, 0.001)
+    const needle = mesh(cluster, pointer, needleTint, x, 0, 0.002)
     mesh(cluster, boss, trim, x, 0, 0.003)
     return needle
   }
@@ -293,11 +345,13 @@ export function buildCockpit(vehicle: VehicleId) {
   const upperRight = box(cluster, paper, 0.008, 0.011, 0.005, 0.0026, 0.012, 0.002)
   const bottom = box(cluster, paper, 0, -0.011, 0.005, 0.015, 0.0026, 0.002)
 
-  const column = panel(0.49, -0.306, eye.z, T.MathUtils.degToRad(23))
+  const column = panel(0.45, -0.326, eye.z - 0.05, T.MathUtils.degToRad(23))
   strut(column, leather, [0, 0, -0.076], [0, 0, -0.014], 0.041, 0.033)
   strut(column, fascia, [0, 0, -0.068], [0, -0.117, -0.165], 0.042, 0.055)
   strut(column, leather, [0.026, 0, -0.069], [0.155, 0.035, -0.079], 0.009, 0.014)
   const steeringWheel = new T.Group()
+  // A touch larger than life, as in a cab view, so the rim frames the lower screen.
+  steeringWheel.scale.setScalar(1.2)
   column.add(steeringWheel)
   mesh(steeringWheel, new T.TorusGeometry(0.168, 0.017, 10, 48), leather, 0, 0, 0)
   const spoke = outline([
@@ -310,7 +364,7 @@ export function buildCockpit(vehicle: VehicleId) {
   ])
   const spokeGeometry = extrude(spoke, 0.018)
   for (const sign of [-1, 1]) {
-    mesh(steeringWheel, spokeGeometry, moulding, 0, 0, -0.009).scale.x = sign
+    mesh(steeringWheel, spokeGeometry, trim, 0, 0, -0.009).scale.x = sign
     box(steeringWheel, trim, sign * 0.111, -0.007, 0.01, 0.078, 0.005, 0.004).rotation.z = sign * 0.19
   }
   mesh(
@@ -324,7 +378,7 @@ export function buildCockpit(vehicle: VehicleId) {
       ]),
       0.018
     ),
-    moulding,
+    trim,
     0,
     0,
     -0.01

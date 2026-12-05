@@ -3,17 +3,20 @@ import { districtSky } from './sky'
 import { buildDistrict } from './district'
 import { addVehicles } from './vehicle-model'
 import { frameRearView } from './rear-view'
-import { buildCockpit } from './cockpit'
+import { buildCockpit, seatEye } from './cockpit'
 import type { State } from '@/lib/street/simulation'
 import type { Perspective } from './run-street'
 import { courses, vehicles, type CourseId, type VehicleId } from '@/lib/street/courses'
 
 // Road-wheel full lock (0.58 rad) is one and a quarter turns of the steering wheel, as on the overlay wheel.
 const wheelTurns = (2.5 * Math.PI) / 0.58
-// Each mirror camera, in car-local terms: outward yaw and downward pitch (radians), vertical fov and image width.
-const mirrorAim = { left: [-0.14, 0.12, 24, 256], rear: [0, 0.03, 13, 384], right: [0.14, 0.08, 24, 256] } as const
-// Turn the seated eye a little toward the cabin, so the nearside mirror is in view without looking left.
-const seatYaw = -0.17
+// Each mirror camera, in car-local terms: outward yaw and downward pitch (radians), horizontal fov (degrees)
+// and image width. The small outward yaw keeps the car's flank in the inner fifth of each wing mirror.
+const mirrorAim = { left: [-0.055, 0.12, 22, 448], rear: [0, 0.03, 40, 512], right: [0.055, 0.08, 22, 448] } as const
+// The seated view: turned a little toward the cabin so the nearside mirror is in view without looking left,
+// and pitched down so the horizon sits about 37% from the top above the close-in wheel.
+const seatYaw = -0.2,
+  seatPitch = 0.222
 
 export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle: VehicleId) {
   const layout = courses[course]
@@ -38,8 +41,7 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   scene.fog = haze
   const follow = new T.PerspectiveCamera(50, 1, 0.1, 160)
   // Right-hand drive: the eye sits on the offside of the cabin, above the steering column.
-  const driver = new T.PerspectiveCamera(75, 1, 0.05, 160)
-  const body = vehicles[vehicle]
+  const driver = new T.PerspectiveCamera(82, 1, 0.05, 160)
   const mirror = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 65)
   const target = new T.Vector3(),
     eye = new T.Vector3(),
@@ -54,21 +56,24 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
   const signs = buildDistrict(scene, course)
   const { player, waiting } = addVehicles(scene, course, vehicle)
   // The cabin follows the car rigidly (no exterior y scale); only the seated main view shows it.
-  const cabin = buildCockpit(vehicle)
+  const cabin = buildCockpit(vehicle),
+    seat = seatEye(vehicle)
   cabin.group.visible = false
   scene.add(cabin.group)
-  // Each mirror camera renders into a small target shown on its glass; the pane flips it like a mirror.
+  // Each mirror camera renders into a target with its glass's aspect, so the image is neither cropped nor
+  // stretched; the pane flips it like a mirror and tints it slightly cool.
   const mirrors = (['left', 'rear', 'right'] as const).map((side) => {
-    const [, , fov, across] = mirrorAim[side]
+    const [, , across, pixels] = mirrorAim[side]
     const pane = cabin.panes[side]
-    const { width, height } = (pane.geometry as T.PlaneGeometry).parameters
-    const image = new T.WebGLRenderTarget(across, Math.round((across * height) / width), {
+    const aspect = pane.userData.aspect as number
+    const image = new T.WebGLRenderTarget(pixels, Math.round(pixels / aspect), {
       type: T.HalfFloatType,
       samples: software ? 0 : 4
     })
     ;(pane.material as T.Material).dispose()
-    pane.material = new T.MeshBasicMaterial({ map: image.texture })
-    return { side, image, view: new T.PerspectiveCamera(fov, width / height, 0.05, 90) }
+    pane.material = new T.MeshBasicMaterial({ map: image.texture, color: 0xdce6ec })
+    const fov = (2 * Math.atan(Math.tan((across * Math.PI) / 360) / aspect) * 180) / Math.PI
+    return { side, image, view: new T.PerspectiveCamera(fov, aspect, 0.05, 90) }
   })
   const carFrame = new T.Matrix4(),
     glass = new T.Vector3(),
@@ -216,15 +221,15 @@ export function streetView(canvas: HTMLCanvasElement, course: CourseId, vehicle:
       if (perspective === "Driver's Seat") {
         const dx = -Math.cos(s.heading),
           dz = Math.sin(s.heading)
-        // Offside (right) of the cabin, a little behind the centre, at seated eye height.
-        const side = body.width * 0.22,
-          back = body.length * 0.08
-        driver.position.set(-s.x - back * dx - dz * side, body.height * 0.8, s.z - back * dz + dx * side)
+        // Offside (right) of the cabin, leaning in toward the wheel (see seatEye in cockpit.ts).
+        carFrame.makeRotationY(player.rotation.y).setPosition(player.position)
+        driver.position.copy(seat).applyMatrix4(carFrame)
         // Positive look turns the head to the right: rotate the heading toward the offside.
         const turn = look + seatYaw
         const lx = dx * Math.cos(turn) - dz * Math.sin(turn),
           lz = dz * Math.cos(turn) + dx * Math.sin(turn)
-        driver.lookAt(driver.position.x + 10 * lx, body.height * 0.8 - 0.9, driver.position.z + 10 * lz)
+        const { x, y, z } = driver.position
+        driver.lookAt(x + 10 * lx, y - 10 * Math.tan(seatPitch), z + 10 * lz)
         cabin.group.position.copy(player.position)
         cabin.group.rotation.y = player.rotation.y
         const wheel = s.steering * wheelTurns
