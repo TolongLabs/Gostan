@@ -68,6 +68,33 @@ export function Practice({
   const prefs = usePreferences()
   const [setup, setSetup] = useState<PracticeSetup>({ course: initialCourse, vehicle: initialVehicle })
   const { course, vehicle } = setup
+  // The coach dialogue appears when GostanAI says something and fades about 6 s later,
+  // unless the pointer or focus is on it. The portrait opens the session bubbles.
+  const coachBox = useRef<HTMLDivElement>(null)
+  const [coachShown, setCoachShown] = useState(false),
+    [coachPinned, setCoachPinned] = useState(false),
+    [faceOpen, setFaceOpen] = useState(false)
+  useEffect(() => {
+    const node = coachBox.current
+    if (!node) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new MutationObserver(() => {
+      setCoachShown(true)
+      clearTimeout(timer)
+      timer = setTimeout(() => setCoachShown(false), 6000)
+    })
+    observer.observe(node, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden']
+    })
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+    }
+  }, [])
   const [speed, setSpeed] = useState(0),
     [paused, setPaused] = useState(false),
     [subtitle, setSubtitle] = useState<CoachCue | null>(null)
@@ -404,6 +431,18 @@ export function Practice({
             </div>
             <div className={styles.hudTools}>
               <button
+                className={styles.gear + ' ' + styles.viewSwitch}
+                disabled={mode !== 'Street view'}
+                onClick={() => {
+                  const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
+                  runtime.current?.camera(next)
+                  setCamera(next)
+                }}
+              >
+                <Glyph name="steering-wheel" size={17} />
+                View: {camera}
+              </button>
+              <button
                 className={styles.gear}
                 aria-label="Open course map"
                 title="Course map"
@@ -453,7 +492,16 @@ export function Practice({
                 <b>{speed < 0 ? 'R' : speed > 0 ? 'D' : 'N'}</b>
               </div>
             </div>
-            <div className={styles.coach}>
+            <div
+              ref={coachBox}
+              className={styles.coach + (coachShown || coachPinned || faceOpen ? '' : ' ' + styles.idle)}
+              onPointerEnter={() => setCoachPinned(true)}
+              onPointerLeave={() => setCoachPinned(false)}
+              onFocus={() => setCoachPinned(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setCoachPinned(false)
+              }}
+            >
               <CoachFold
                 headClassName={styles.coachHead}
                 head={
@@ -504,13 +552,30 @@ export function Practice({
                 />
               </CoachFold>
             </div>
-            <div className={styles.face}>
-              <Portrait available={livePortrait} reaction={reaction} />
+            <div
+              className={styles.face + (faceOpen ? ' ' + styles.faceOpen : '')}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setFaceOpen(true)}
+              onPointerLeave={(e) => e.pointerType === 'mouse' && setFaceOpen(false)}
+              onFocus={() => setFaceOpen(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFaceOpen(false)
+              }}
+            >
+              <div className={styles.bubbles}>
+                <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
+                  <Glyph name={paused ? 'play' : 'pause'} size={17} />
+                  {paused ? 'Resume session' : 'Pause session'}
+                </button>
+              </div>
+              <button
+                className={styles.faceButton}
+                aria-label="GostanAI coach options"
+                aria-expanded={faceOpen}
+                onClick={() => setFaceOpen((open) => !open)}
+              >
+                <Portrait available={livePortrait} reaction={reaction} />
+              </button>
             </div>
-            <button className={styles.pause} aria-pressed={paused} onClick={() => togglePause(!paused)}>
-              <Glyph name={paused ? 'play' : 'pause'} size={17} />
-              {paused ? 'Resume session' : 'Pause session'}
-            </button>
           </div>
           {paused && <div className={styles.pauseNotice}>Session paused</div>}
         </div>
@@ -573,16 +638,6 @@ export function Practice({
             </p>
           </div>
           <div className={styles.actions}>
-            <button
-              disabled={mode !== 'Street view'}
-              onClick={() => {
-                const next = perspectives[(perspectives.indexOf(camera) + 1) % perspectives.length]
-                runtime.current?.camera(next)
-                setCamera(next)
-              }}
-            >
-              View: {camera}
-            </button>
             {camera !== "Driver's Seat" && <SteeringWheel read={readSteering} seated={false} />}
             <button
               aria-pressed={muted}

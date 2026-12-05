@@ -49,6 +49,8 @@ test('the coach collapses and expands, T still answers while collapsed, and new 
   await expect(talk).toBeEnabled()
   const hide = page.getByRole('button', { name: 'Hide coach' })
   await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  // Focus pins the quiet coach open (#75), so the toggle can be used at any time.
+  await hide.focus()
   await hide.click()
   const show = page.getByRole('button', { name: 'Show coach' })
   await expect(show).toHaveAttribute('aria-expanded', 'false')
@@ -69,6 +71,7 @@ test('clicking the coach toggle leaves keyboard driving unchanged', async ({ pag
   await page.goto('/practice')
   await page.getByRole('combobox', { name: 'Saved example' }).selectOption('marker')
   await expect(page.getByRole('button', { name: 'Hold to talk to GostanAI' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Hide coach' }).focus()
   await page.getByRole('button', { name: 'Hide coach' }).click()
   // Space is the brake, not a second press of the focused toggle.
   await page.keyboard.press(' ')
@@ -123,3 +126,26 @@ for (const size of [
     }
   })
 }
+
+test('the coach stays quiet until it speaks, and the portrait opens the pause bubble', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
+  await page.goto('/practice')
+  const talk = page.getByRole('button', { name: 'Hold to talk to GostanAI' })
+  await expect(talk).toBeEnabled()
+  const box = page
+    .locator('div', { has: talk })
+    .filter({ has: page.getByText('GostanAI', { exact: true }) })
+    .last()
+  await page.clock.runFor(7000)
+  await expect(box).toHaveClass(/idle/)
+  await page.keyboard.down('t')
+  await page.keyboard.up('t')
+  await expect(box).not.toHaveClass(/idle/)
+  await expect(page.locator('span').filter({ hasText: /^Kerb clearance \d+\.\d\d m$/ })).toBeVisible()
+  const face = page.getByRole('button', { name: 'GostanAI coach options' })
+  await expect(face).toHaveAttribute('aria-expanded', 'false')
+  await face.hover()
+  await expect(face).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: 'Pause session' }).click()
+  await expect(page.getByRole('button', { name: 'Resume session' })).toBeVisible()
+})
