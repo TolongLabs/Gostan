@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { condition, walkersAt, type Trigger } from '@/lib/street/simulation'
+import { condition, walkersAt, type Mix, type Trigger } from '@/lib/street/simulation'
 import { courses, vehicles } from '@/lib/street/courses'
 import { roadMarkings } from '@/lib/street/markings'
 import { drawPavement, drawPlanCar } from './plan-view'
@@ -23,7 +23,7 @@ export function Debrief({
   cue?: string | null
   actual: Attempt
   prior: Attempt | null
-  trigger: Trigger
+  trigger: Trigger | Mix
   step: number
   example: boolean
   onAdvance?: () => void
@@ -131,11 +131,13 @@ export function Debrief({
   }, [actual, example, reference, play, trigger, step])
   const comparisonTouches = prior && !example ? prior.touches : reference.touches
   const lesson =
-    trigger === 'traffic'
-      ? 'Can we repeat the park with a car waiting behind me and check when I turn?'
-      : trigger === 'pedestrian'
-        ? 'Can we practise reversing where people cross behind the car, so I learn to stop and wait?'
-        : 'Can I try the turn before you give me the marker?'
+    typeof trigger === 'object'
+      ? 'Can we drive my drill again, with the same people and cars, and check when I turn?'
+      : trigger === 'traffic'
+        ? 'Can we repeat the park with a car waiting behind me and check when I turn?'
+        : trigger === 'pedestrian'
+          ? 'Can we practise reversing where people cross behind the car, so I learn to stop and wait?'
+          : 'Can I try the turn before you give me the marker?'
   return (
     <section className={styles.review} aria-label="Attempt debrief">
       <header className={styles.reviewHead}>
