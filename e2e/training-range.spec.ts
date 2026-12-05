@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test'
 
+// Like the parking runs in courses.spec.ts: the plan view drives the same simulation without a GPU.
+test.use({ launchOptions: { args: ['--disable-webgl'] } })
+
 // The training range clones the parallel street's geometry, so the parallel MPV timings park it too.
 test('the JPJ-style training range names itself and parks the MPV in the box', async ({ page }) => {
+  test.setTimeout(90000)
   await page.clock.install({ time: new Date('2026-12-05T01:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-05T01:03:00Z'))
   await page.goto('/practice?ladder=marker&course=training-range&vehicle=mpv')
-  await expect(page.getByText(/^(Plan|Street) view$/)).toBeVisible()
+  await expect(page.getByText('Plan view', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'JPJ-Style Training Range' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Practice controls' })).toContainText('Driving school circuit')
   const press = (name: string) =>
